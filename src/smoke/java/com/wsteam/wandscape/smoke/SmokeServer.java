@@ -41,9 +41,10 @@ public final class SmokeServer {
     private GatherScenario gather;
     private boolean gatheringComplete;
     private SynthesizeScenario synthesize;
+    private WorkControlScenario controls;
 
     public SmokeServer() {
-        if (runId == null || !List.of("negative", "create", "reload", "gather", "gather-synthesize", "gather-synthesize-shortage").contains(mode)) throw new IllegalArgumentException("Explicit smoke mode and run ID required");
+        if (runId == null || !List.of("negative", "create", "reload", "gather", "gather-synthesize", "gather-synthesize-shortage", "work-controls").contains(mode)) throw new IllegalArgumentException("Explicit smoke mode and run ID required");
         NeoForge.EVENT_BUS.addListener(this::tick);
     }
 
@@ -59,7 +60,10 @@ public final class SmokeServer {
             observed.put("port", server.getPort());
             observed.put("loadedMods", net.neoforged.fml.ModList.get().getMods().stream().map(mod -> mod.getModId() + "@" + mod.getVersion()).toList());
             if (mode.equals("negative")) check("intentional negative control", false, "Dedicated server completed 40 actual world ticks");
-            if (mode.equals("gather") || mode.startsWith("gather-synthesize")) {
+            if (mode.equals("work-controls")) {
+                if (controls == null) controls = new WorkControlScenario(evidence, this::check);
+                if (!controls.tick(server, ticks, observed)) return;
+            } else if (mode.equals("gather") || mode.startsWith("gather-synthesize")) {
                 if (gather == null) gather = new GatherScenario(evidence, this::check);
                 if (!gatheringComplete) gatheringComplete = gather.tick(server, ticks, observed);
                 if (!gatheringComplete) return;
@@ -83,7 +87,7 @@ public final class SmokeServer {
             report.put("sourceRevision", System.getProperty("wandscape.smoke.source"));
             report.put("completedAt", Instant.now().toString());
             report.put("status", failure == null ? "PASS" : "FAIL");
-            report.put("scope", mode.startsWith("gather") ? "dedicated-server-bound-worker-" + mode : "dedicated-server-bank-persistence-and-entity");
+            report.put("scope", (mode.startsWith("gather") || mode.equals("work-controls")) ? "dedicated-server-bound-worker-" + mode : "dedicated-server-bank-persistence-and-entity");
             report.put("ticks", ticks);
             report.put("observed", observed);
             report.put("assertions", assertions);

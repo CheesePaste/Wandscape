@@ -56,7 +56,7 @@ def run(mode):
                '-PsmokeGameDir=' + str(game), '-PsmokeEvidence=' + str(evidence),
                '-PsmokeSource=' + revision, 'runSmokeServer' if server else 'runSmokeClient']
     frozen = None
-    if server and 'gather-synthesize-shortage' in arguments:
+    if server and any(value in arguments for value in ('gather-synthesize-shortage', 'work-controls')):
         # Compile and prepare first. The actual game launch excludes these producers,
         # and every class/resource/runtime JAR is hashed on both sides of execution.
         init = evidence / 'freeze-runtime.gradle'
@@ -116,8 +116,8 @@ def run(mode):
 
 modes = ['negative', 'create', 'reload']
 if arguments:
-    if arguments[0] not in ('negative', 'create', 'gather', 'gather-synthesize', 'gather-synthesize-shortage') or (arguments[0].startswith('gather') and not server): raise SystemExit('Argument must be negative, create, --server gather, --server gather-synthesize, or --server gather-synthesize-shortage; omit to run the complete sequence')
-    modes = ['negative', arguments[0]] if arguments[0] == 'gather-synthesize-shortage' else [arguments[0]]
+    if arguments[0] not in ('negative', 'create', 'gather', 'gather-synthesize', 'gather-synthesize-shortage', 'work-controls') or ((arguments[0].startswith('gather') or arguments[0] == 'work-controls') and not server): raise SystemExit('Argument must be negative, create, --server gather, --server gather-synthesize, or --server gather-synthesize-shortage, or --server work-controls; omit to run the complete sequence')
+    modes = ['negative', arguments[0]] if arguments[0] in ('gather-synthesize-shortage', 'work-controls') else [arguments[0]]
 passed = True
 try:
     for mode in modes:
