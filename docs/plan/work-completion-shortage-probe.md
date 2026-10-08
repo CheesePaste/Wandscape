@@ -43,3 +43,18 @@
 完整`./gradlew build`通过；39项JUnit报告为0失败、0错误、0跳过，但`:test FROM-CACHE`，这里明确记为缓存验证，真实新增执行证据来自两次专服场景。纯smoke变化没有修改生产规则或持久化格式；完成代码/证据/文档对照review。独立探针操作入口和输出契约在本记录中保存，不向尚无.aidesk的W仓引入新文档体系。
 
 原始证据在本工作树`build/smoke-evidence/<run-id>/`。持久副本保存在DreamLand主仓`.aidesk/tmp/wandscape-26.1/game-verification/20261008T091658Z-3f77c6d0/`，包含原始JSONL、世界NBT、每阶段工件hash、独立审计、源与编译输出快照及失败尝试。按此runId的外层manifest核验副本，避免把复制后路径当成新的游戏运行。
+
+
+入口边界补充（2026-10-08，源码复核）：本run在`SynthesizeScenario.java:137`调用`world.taskPool.addTask(new TaskRequest(...))`，没有`buildingId`/`isBuildingHead`或BuildingTaskPool队头归属。物理工位与仓库是真实夹具，但这不是玩家GUI的完整建筑队列路径。因此同taskId等待、epoch=2和恢复step的实际结果只归于这条无building-head入口。
+
+常规建筑队列的源码分支不同：`BuildingTaskSource.java:82–94`识别生产队头的元素/容量短缺，先把同配方参数包装成WorkItem重新enqueue，再cancel旧head并推进建筑队列；`:160–181`后续按资源资格重新发布，`GlobalTaskPool.addTaskFromBuilding`为新任务写入building归属。旧task进入COMPLETED但不发TaskCompleted事件，新的task获得新identity；旧remaining已经-1，重新生成的task没有正checkpoint，故源码推导为完整channel重做。此建筑队列生命周期尚未在本run实际验证。DreamLand后续可以采纳完整重做政策，但应独立定义自己的action identity与receipt边界，不把本run冒充全部GUI流程。
+
+本次补充只读源范围及SHA256（生产源与34ff3c62基线相同）：
+
+- `src/main/java/com/wsteam/wandscape/content/building/source/BuildingTaskSource.java`，范围82–94、160–181、350–369，`ed76a35d0fa30913a2c2e40506b09c32963e8fd4a6d157d3fed3c4fd2cbfd126`。
+
+- `src/main/java/com/wsteam/wandscape/content/task/engine/pool/GlobalTaskPool.java`，范围171–179、300–327，`366a94ebaf321b4160e0b17e9066ac1ae099315094eee6c32bef6b8803b4ff32`。
+
+- `src/main/java/com/wsteam/wandscape/content/task/boundary/WandscapeBlockInteractExecutor.java`，范围160–176、231–253，`f4984e4e38061983472a3cd0c3ec0d455f11a101e4854a5c9fe35c8e5bb7de57`。
+
+- `src/smoke/java/com/wsteam/wandscape/smoke/SynthesizeScenario.java`，范围113–144，`6ee53e6e5846beec319932aeb3405593eac47998c7bd1175948becd0ee0a4511`。
