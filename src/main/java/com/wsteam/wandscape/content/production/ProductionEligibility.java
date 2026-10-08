@@ -13,8 +13,6 @@ import com.wsteam.wandscape.content.production.data.SynthesizeRecipe;
 import com.wsteam.wandscape.content.element.data.ElementType;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -69,12 +67,7 @@ public final class ProductionEligibility {
         if (unitCost.isEmpty() || count <= 0) return unitCost;
 
         double multiplier = Config.ELEMENT_CRAFT_COST_MULTIPLIER.get();
-        Map<ElementType, Long> required = new LinkedHashMap<>();
-        for (var e : unitCost.entrySet()) {
-            long scaled = (long) Math.ceil(e.getValue() * count * multiplier);
-            if (scaled > 0) required.put(e.getKey(), scaled);
-        }
-        return required;
+        return ProductionRules.requiredElements(unitCost, count, multiplier);
     }
 
     /** Element unit cost of a production recipe, or empty for non-element blueprints / unknown recipes. */
@@ -100,13 +93,7 @@ public final class ProductionEligibility {
     /** Elements whose required amount exceeds the available balance, in required-key order. */
     public static List<ElementType> missingElements(Map<ElementType, Long> required,
                                                     @Nullable Map<ElementType, Long> available) {
-        List<ElementType> missing = new ArrayList<>();
-        if (required == null || required.isEmpty()) return missing;
-        for (var e : required.entrySet()) {
-            long avail = available != null ? available.getOrDefault(e.getKey(), 0L) : 0L;
-            if (avail < e.getValue()) missing.add(e.getKey());
-        }
-        return missing;
+        return ProductionRules.missingElements(required, available);
     }
 
     /** True when no required element exceeds the available balance. */

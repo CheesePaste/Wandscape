@@ -1,5 +1,5 @@
 package com.wsteam.wandscape.content.production.data;
-import com.wsteam.wandscape.foundation.registry.WandscapeConstants;
+import com.wsteam.wandscape.content.production.ProductionRules;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -19,7 +19,8 @@ public record SynthesizeRecipe(
      * 覆盖）；取消低价值物品 0 tick 秒合成的特判，合成与分解一律按件计 channel。
      */
     public int calculateChannelTicks(int quantity) {
-        return com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * quantity;
+        return ProductionRules.channelTicks(quantity,
+                com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
     }
 
     /** Build a SynthesizeRecipe from an ElementMappingConfig that has a non-empty build cost. */

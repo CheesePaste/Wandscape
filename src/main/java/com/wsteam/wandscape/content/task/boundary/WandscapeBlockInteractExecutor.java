@@ -1,5 +1,7 @@
 package com.wsteam.wandscape.content.task.boundary;
 import com.wsteam.wandscape.content.production.ProductionEligibility;
+import com.wsteam.wandscape.content.production.ProductionRules;
+import com.wsteam.wandscape.content.task.engine.ChannelTiming;
 import com.wsteam.wandscape.impl.EngineBootstrap;
 import com.wsteam.wandscape.content.task.boundary.EntityOps;
 import com.wsteam.wandscape.content.task.component.Position;
@@ -163,9 +165,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
             GlobalTask task = world.taskPool.get(exec.globalTaskId);
             if (task != null) {
                 taskId = task.id;
-                if (task.channelRemainingTicks > 0) {
-                    total = Math.min(task.channelRemainingTicks, total);
-                }
+                total = ChannelTiming.resume(total, task.channelRemainingTicks);
                 epoch = ++task.channelEpoch; // invalidate any stale channel from an earlier execution
             }
         }
@@ -197,8 +197,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
     /** Effective channel duration for this NPC: base channelTicks divided by WORK_SPEED. */
     private static int effectiveChannel(World world, long npcId, int baseTicks) {
         float work = (world.entityOps != null) ? world.entityOps.getWorkSpeed(npcId) : 1f;
-        if (work <= 1f) return baseTicks;
-        return Math.max(1, (int) Math.ceil(baseTicks / work));
+        return ChannelTiming.effective(baseTicks, work);
     }
 
     /** Called every MC tick. Decrements countdowns, checkpoints progress, completes futures. */
@@ -489,9 +488,9 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
     }
 
     /** Element cost to craft/synthesize: base × config multiplier, rounded up so we never underpay. */
-    private static long scaledCraftCost(long base) {
+    private static long scaledCraftCost(long unitCost, int count) {
         double multiplier = Config.ELEMENT_CRAFT_COST_MULTIPLIER.get();
-        return (long) Math.ceil(base * multiplier);
+        return ProductionRules.scaledCost(unitCost, count, multiplier);
     }
 
     private void executeSynthesize(Map<String, String> params, World world, long npcId, @Nullable GridPos anchor) {
@@ -530,7 +529,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         checkCapacity("production:synthesize", params, npcId, colonyId);
 
         for (var entry : recipe.cost().entrySet()) {
-            long needed = scaledCraftCost(entry.getValue() * count);
+            long needed = scaledCraftCost(entry.getValue(), count);
             if (bank.countElement(colonyId, entry.getKey()) < needed) {
                 String elementId = entry.getKey().name().toLowerCase();
                 Log.warn(TAG, "synthesize: insufficient {} (need={})", entry.getKey(), needed);
@@ -540,14 +539,14 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         }
 
         for (var entry : recipe.cost().entrySet()) {
-            bank.consumeElement(colonyId, entry.getKey(), scaledCraftCost(entry.getValue() * count));
+            bank.consumeElement(colonyId, entry.getKey(), scaledCraftCost(entry.getValue(), count));
         }
 
         ItemKey outputKey = ItemKey.of(recipe.outputItem(), null);
         if (!depositOutput(bank, colonyId, params, outputKey, count)) {
             // 罕见竞态：通道期内容量被占满 → 回滚已扣元素，任务按容量短缺回收等待。
             for (var entry : recipe.cost().entrySet()) {
-                bank.addElement(colonyId, entry.getKey(), scaledCraftCost(entry.getValue() * count));
+                bank.addElement(colonyId, entry.getKey(), scaledCraftCost(entry.getValue(), count));
             }
             Log.warn(TAG, "synthesize: warehouse full at commit, rolled back {} x{}",
                     recipe.outputItem(), count);
@@ -599,7 +598,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         checkCapacity("production:" + action, params, npcId, colonyId);
 
         for (var entry : recipe.cost().entrySet()) {
-            long needed = scaledCraftCost(entry.getValue() * count);
+            long needed = scaledCraftCost(entry.getValue(), count);
             if (bank.countElement(colonyId, entry.getKey()) < needed) {
                 String elementId = entry.getKey().name().toLowerCase();
                 Log.warn(TAG, "{}: insufficient {} (need={})", action, entry.getKey(), needed);
@@ -619,7 +618,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         }
 
         for (var entry : recipe.cost().entrySet()) {
-            bank.consumeElement(colonyId, entry.getKey(), scaledCraftCost(entry.getValue() * count));
+            bank.consumeElement(colonyId, entry.getKey(), scaledCraftCost(entry.getValue(), count));
         }
         List<ItemKey> consumedInputs = new ArrayList<>();
         for (String inputItemId : recipe.inputItems()) {
@@ -636,7 +635,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         if (!depositOutput(bank, colonyId, params, outputKey, count)) {
             // 罕见竞态：通道期内容量被占满 → 回滚已扣元素与物品原料，任务按容量短缺回收等待。
             for (var entry : recipe.cost().entrySet()) {
-                bank.addElement(colonyId, entry.getKey(), scaledCraftCost(entry.getValue() * count));
+                bank.addElement(colonyId, entry.getKey(), scaledCraftCost(entry.getValue(), count));
             }
             for (ItemKey inputKey : consumedInputs) {
                 bank.add(colonyId, inputKey, count);

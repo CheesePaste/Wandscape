@@ -1,0 +1,23 @@
+{
+  "schema": "wandscape.source-production-rules.v1",
+  "source_head": "9aaddd1af7f7423c4a60a9224c49289bed398eee",
+  "upstream_manifest_sha256": "2c12a9b73be205e089542b578d641fdb9d4b71b3b41dc84ce769785ee6ec1242",
+  "upstream_source_head": "cba249863f0eb068d49c4d68330562dd64de41db",
+  "scope": "Source parser/request compiler and pure rule evaluation only; effective ResourceManager catalog and server task effects are verified separately.",
+  "resources": {
+    "data/wandscape/buildings/nodewood.json": "18fdb58e966de694febaabfc82fc36034e5fea025f27a5faf0bb8f7b2a414618",
+    "data/wandscape/element_mappings/minecraft_oak_log.json": "61947bdd74db6064aa32ee9a7be8407d83aec19d0604b3f64467368fcf8b446c"
+  },
+  "profile": {
+    "founder": null,
+    "income_multiplier": 1,
+    "cost_multiplier": 1,
+    "work_speed": 1,
+    "ticks_per_unit": 2,
+    "initial_wood": 0,
+    "initial_oak_log": 0,
+    "initialization_seed": "separate, excluded",
+    "minimum_free_item_capacity": 7,
+    "restock": false
+  }
+}

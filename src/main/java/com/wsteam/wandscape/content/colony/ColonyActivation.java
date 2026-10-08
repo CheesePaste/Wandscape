@@ -80,11 +80,7 @@ public final class ColonyActivation {
      * 系数 ≥ 1 原样返回；≤ 0（或值非正）返回 0。
      */
     public static long scaleIncome(long value, double multiplier) {
-        if (value <= 0) return 0;
-        if (multiplier <= 0.0) return 0;
-        if (multiplier >= 1.0) return value;
-        long scaled = Math.round(value * multiplier);
-        return Math.min(value, scaled);
+        return ColonyIncome.scale(value, multiplier);
     }
 
     /**
