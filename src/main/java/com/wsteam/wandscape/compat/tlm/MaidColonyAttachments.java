@@ -12,7 +12,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  *
  * <p>**刻意不引用任何 TLM 类型**：附件类型是本模组的全局注册项，注册不该依赖 TLM 是否加载
  * （否则 TLM 缺席时这个类一加载就炸）。真正碰 {@code EntityMaid} 的代码在
- * {@link TlmCompatImpl} / {@link MaidColonyWorker} 里，只有 TLM 在场时才会被链接。
+ * the TLM adapter 里，只有 TLM 在场时才会被链接。
  *
  * <p>附件随实体 NBT 持久化：NeoForge 在 {@code Entity#saveWithoutId} 内写出
  * {@code neoforge:attachments}、在 {@code Entity#load} 内读回，两处都在

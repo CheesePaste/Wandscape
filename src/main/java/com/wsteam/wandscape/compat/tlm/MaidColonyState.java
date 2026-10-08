@@ -2,13 +2,13 @@ package com.wsteam.wandscape.compat.tlm;
 
 import com.wsteam.wandscape.content.npc.attributes.NpcAttributes;
 import com.wsteam.wandscape.content.npc.attributes.NpcAttributes.AttributeType;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.neoforged.neoforge.common.util.INBTSerializable;
+import com.mojang.serialization.Codec;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.common.util.ValueIOSerializable;
 
 /**
- * 车万女仆作为殖民地工作者时的**自有状态**（NeoForge Data Attachment，见 {@link TlmCompatImpl}）。
+ * 车万女仆作为殖民地工作者时的**自有状态**（NeoForge Data Attachment，见 the integration）。
  *
  * <p>为什么不用女仆的 vanilla 属性表：本模组 7 项属性里 6 项是自定义属性
  * （{@code content/npc/WandscapeAttributes}），而 {@code EntityMaid} 的属性供给器由 TLM 提供、
@@ -16,15 +16,15 @@ import net.neoforged.neoforge.common.util.INBTSerializable;
  * 的供给器。所以女仆的殖民地属性存在这里，语义与法师一致（同一套 {@link NpcAttributes#computeEffective}
  * 纯函数），只是换了个容器。
  *
- * <p>**只存不可推导的东西**：殖民地本身由主人推导（{@link TlmCompatImpl#ownerColonyOf}），
+ * <p>**只存不可推导的东西**：殖民地本身由主人推导（the owner colony），
  * 是唯一权威，不在这里冗余一份。这里只有等级与 7 项 base——**魔力/冷却（阶段二）也挂这里，
  * 现在还没有这两个字段**。
  *
  * <p>存档格式带 {@code v} 顶层版本号，走显式迁移链（硬规则 7）。
  */
-public final class MaidColonyState implements INBTSerializable<CompoundTag> {
+public final class MaidColonyState implements ValueIOSerializable {
 
-    /** 当前存档格式版本。加字段/改语义时递增并在 {@link #deserializeNBT} 里补迁移分支。 */
+    /** 当前存档格式版本。加字段/改语义时递增并在 {@link #deserialize} 里补迁移分支。 */
     public static final int VERSION = 1;
 
     private static final String TAG_VERSION = "v";
@@ -72,31 +72,24 @@ public final class MaidColonyState implements INBTSerializable<CompoundTag> {
     }
 
     @Override
-    public CompoundTag serializeNBT(net.minecraft.core.HolderLookup.Provider provider) {
-        CompoundTag tag = new CompoundTag();
-        tag.putInt(TAG_VERSION, VERSION);
-        tag.putInt(TAG_LEVEL, level);
-        ListTag list = new ListTag();
-        for (float v : base) {
-            list.add(net.minecraft.nbt.FloatTag.valueOf(v));
-        }
-        tag.put(TAG_BASE, list);
-        return tag;
+    public void serialize(ValueOutput output) {
+        output.putInt(TAG_VERSION, VERSION);
+        output.putInt(TAG_LEVEL, level);
+        var values = output.list(TAG_BASE, Codec.FLOAT);
+        for (float value : base) values.add(value);
     }
 
     @Override
-    public void deserializeNBT(net.minecraft.core.HolderLookup.Provider provider, CompoundTag tag) {
+    public void deserialize(ValueInput input) {
         resetToDefaults();
-        int version = tag.contains(TAG_VERSION) ? tag.getInt(TAG_VERSION) : 0;
-        if (version < 1) {
-            // 无版本号 = 从未写入过（或早期实验档）：保持默认值，不猜
-            return;
+        int version = input.getIntOr(TAG_VERSION, 0);
+        if (version == 0) return;
+        if (version != VERSION) throw new IllegalArgumentException("Unsupported maid colony state version: " + version);
+        level = Math.max(1, input.getIntOr(TAG_LEVEL, 1));
+        int index = 0;
+        for (float value : input.listOrEmpty(TAG_BASE, Codec.FLOAT)) {
+            if (index >= base.length) break;
+            base[index++] = value;
         }
-        level = Math.max(1, tag.getInt(TAG_LEVEL));
-        ListTag list = tag.getList(TAG_BASE, Tag.TAG_FLOAT);
-        for (int i = 0; i < Math.min(list.size(), base.length); i++) {
-            base[i] = list.getFloat(i);
-        }
-        // 将来的迁移：if (version < 2) { ...; }
     }
 }

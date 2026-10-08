@@ -4,7 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mojang.datafixers.util.Pair;
 import com.wsteam.wandscape.Wandscape;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.item.ItemStack;
@@ -35,11 +35,11 @@ import java.util.function.Predicate;
  */
 public final class ColonyWorkerMaidTask implements IMaidTask {
 
-    public static final Identifier UID =
-            Identifier.fromNamespaceAndPath(Wandscape.MODID, "colony_worker");
+    public static final ResourceLocation UID =
+            ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "colony_worker");
 
     @Override
-    public Identifier getUid() {
+    public ResourceLocation getUid() {
         return UID;
     }
 
