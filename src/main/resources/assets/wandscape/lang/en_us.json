@@ -1329,7 +1329,7 @@
   "item.wandscape.warehouse_terminal.tooltip": "Right-click to open your colony's warehouse panel",
   "item.wandscape.warehouse_terminal.tooltip_curios": "Can be placed in Curios hands slot; press key to open while equipped",
   "itemGroup.wandscape": "Wandscape",
-  "key.categories.wandscape": "Wandscape",
+  "key.category.wandscape.wandscape": "Wandscape",
   "key.wandscape.building_areas": "Toggle Building Areas",
   "key.wandscape.guide": "Open Guidebook",
   "key.wandscape.guide_fold": "Fold / Expand Tutorial Guide",

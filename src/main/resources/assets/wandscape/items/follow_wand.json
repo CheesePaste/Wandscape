@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "wandscape:item/follow_wand",
+    "tints": [
+      {
+        "type": "wandscape:scepter_color"
+      }
+    ]
+  }
+}

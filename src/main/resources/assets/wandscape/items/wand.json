@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "wandscape:item/wand",
+    "tints": [
+      {
+        "type": "wandscape:wand_color"
+      }
+    ]
+  }
+}

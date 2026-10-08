@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "wandscape:item/wandscape_npc_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 4915330
+      },
+      {
+        "type": "minecraft:constant",
+        "value": 16766720
+      }
+    ]
+  }
+}

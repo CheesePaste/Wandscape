@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "wandscape:item/interact_spot_marker"
+  }
+}

@@ -1329,7 +1329,7 @@
   "item.wandscape.warehouse_terminal.tooltip": "右键打开本殖民地的仓库面板",
   "item.wandscape.warehouse_terminal.tooltip_curios": "可放入 Curios 手饰槽；穿戴后可使用快捷键打开",
   "itemGroup.wandscape": "魔法小镇",
-  "key.categories.wandscape": "魔法小镇",
+  "key.category.wandscape.wandscape": "魔法小镇",
   "key.wandscape.building_areas": "切换建筑区域",
   "key.wandscape.guide": "打开指南书",
   "key.wandscape.guide_fold": "折叠/展开新手引导",
