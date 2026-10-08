@@ -38,9 +38,10 @@ public final class SmokeServer {
     private final Map<String, Object> observed = new LinkedHashMap<>();
     private int ticks;
     private boolean done;
+    private GatherScenario gather;
 
     public SmokeServer() {
-        if (runId == null || !List.of("negative", "create", "reload").contains(mode)) throw new IllegalArgumentException("Explicit smoke mode and run ID required");
+        if (runId == null || !List.of("negative", "create", "reload", "gather").contains(mode)) throw new IllegalArgumentException("Explicit smoke mode and run ID required");
         NeoForge.EVENT_BUS.addListener(this::tick);
     }
 
@@ -48,7 +49,6 @@ public final class SmokeServer {
         if (done) return;
         if (++ticks == 1) event.getServer().overworld().setChunkForced(0, 0, true);
         if (ticks < 40) return;
-        done = true;
         MinecraftServer server = event.getServer();
         Throwable failure = null;
         try {
@@ -57,10 +57,16 @@ public final class SmokeServer {
             observed.put("port", server.getPort());
             observed.put("loadedMods", net.neoforged.fml.ModList.get().getMods().stream().map(mod -> mod.getModId() + "@" + mod.getVersion()).toList());
             if (mode.equals("negative")) check("intentional negative control", false, "Dedicated server completed 40 actual world ticks");
-            verify(server);
+            if (mode.equals("gather")) {
+                if (gather == null) gather = new GatherScenario(evidence, this::check);
+                if (!gather.tick(server, ticks, observed)) return;
+            } else {
+                verify(server);
+            }
         } catch (Throwable error) {
             failure = error;
         }
+        done = true;
         try {
             server.saveEverything(true, true, true);
             Map<String, Object> report = new LinkedHashMap<>();
@@ -70,7 +76,7 @@ public final class SmokeServer {
             report.put("sourceRevision", System.getProperty("wandscape.smoke.source"));
             report.put("completedAt", Instant.now().toString());
             report.put("status", failure == null ? "PASS" : "FAIL");
-            report.put("scope", "dedicated-server-bank-persistence-and-entity");
+            report.put("scope", mode.equals("gather") ? "dedicated-server-bound-worker-node-gather" : "dedicated-server-bank-persistence-and-entity");
             report.put("ticks", ticks);
             report.put("observed", observed);
             report.put("assertions", assertions);

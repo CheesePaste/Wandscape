@@ -38,3 +38,21 @@
 - 2026-10-08，专服 runId `20261008T063547Z-8ee64eb2`：源基线 `25f53252`（含主修复 `9aaddd1a`）加夹具增量。negative 精确识别 1 个预期失败，create 17 个通过，reload 12 个通过；三份进程日志 ERROR=0，OnlyInWarningsHandler=0。已验证两配方确实加载，full_house 确实加载且有 display。`inputs.json` SHA-256 为 `d44b4881a9e83314fdedb346e4c4dc69dfbee78359110d52095dcca5658757c9`；`compiled-artifacts.json` 为 `8287a90cbbd4d7b7260fe5eb306b23b6434122d278241f356dab1b356f2813a8`；`artifacts.json` 为 `3c54b56171536ea14aa21d7bbf3bd1f82812b164a8e23a18187ebc893e42e39d`。产物保存在 `/private/tmp/wandscape-26.1-smoke/build/smoke-evidence/` 对应 runId 下。
 
 - 最终 `compileSmokeJava jar` 成功；检查 `build/libs/wandscape-2.0.12.jar` 中无 smoke 类，主 TOML 中无测试 mod ID。客户端 GPU 路径仅编译通过；锁屏阻塞仍开放。截图断言基于同帧背景采样和区域颜色多样性，避免把空白纯色目标当作建筑内容。
+
+## S5 真实绑定工人采集的最小场景
+
+状态：真实专服执行通过。输入采用真实 `nodewood` 配置的 `node:gather`、60 木元素、1200 tick，不缩短引导时间。与上方银行直接写入场景分开记录。运行命令为 `WANDSCAPE_SMOKE_EULA=<已有接受记录> bash scripts/run-neoforge-26.1-smoke.sh --server gather`。
+
+1. 在临时专服中保持测试区块加载，调用 `ColonyApiImpl.createColony(origin, null)` 创建已注册且无创始人的真实小镇。无创始人按现有 `ColonyActivation` 规则为满收益；银行起始必须读到 0，避免 `EnqueueHelper` 初始元素赠送污染。
+2. 创建真实 `WandscapeNpc`，在入世界前设定该 `colonyId`、`WORK_SPEED=1`，放在采集任务立足点的现有 5 格水平范围内。断言入世界后 `EntityComponentBridge` 的 NPC UUID→ECS ID→worker 双向绑定、`ColonyMember` 与存活状态一致。关闭该夹具实体的原版随机 AI，保留正常 ECS 调度与执行；本场景隔离导航算法。
+3. 通过 `NodeGatherTaskFactory.buildWorkItem` 取得实际配置参数，构造 `TaskRequest`，调用现有 `world.taskPool.addTask`。之后仅观察正常 `Wandscape.onServerTick`→`TaskRuntime.tick`，由 `SchedulerSystem` 分配、`TaskExecutionSystem` 绑定任务、真实 `WandscapeBlockInteractExecutor` 完成采集。
+4. 每 tick 记录实际 `taskId`、`assignedNpcId`、工人 `globalTaskId`、`channelEpoch`、剩余 tick 和银行余额。验收需要见到同一工人真实绑定、引导倒计时、完成前余额 0、完成后恰为 60、后续 20 tick 保持 60；运行超过允许 tick 或出现解绑、异常余额即失败并退出。
+
+此入口使用生产系统唯一任务池和真实 worker/executor，不直接调用 `assignLight`、`execute` 或 `tickAll`。它验证 TaskRequest 边界后的真实执行，尚未覆盖节点建筑实际放置、BuildingApi 队列、玩家网络权限与完整 S0 建筑链。源链位置为 `content/building/internal/NodeGatherTaskFactory.java`、`content/task/engine/pool/TaskRequest.java`、`content/task/scheduler/SchedulerSystem.java`、`content/task/scheduler/TaskExecutionSystem.java`、`content/task/runtime/TaskRuntime.java` 和 `content/task/boundary/WandscapeBlockInteractExecutor.java`。
+
+已执行两轮：
+
+- `20261008T065056Z-5c769a56`：规则提取前的主实现，22 断言通过，1241 行实际 tick trace。发布 tick 40、首次观察引导 epoch 为正的 tick 60、完成 tick 1260、持续观察至 tick 1280。独立脚本重算确认 1199→1 的完整递减序列，同一 task/worker 全程绑定，完成前 wood=0、完成后 wood=60。
+- `20261008T065421Z-11e2c1a7`：整合共享规则 `58e6f147`（本工作树 `461eed8a`）后复验，24 断言通过，得到相同真实 tick 边界与余额。显式记录 arrival fixture：真实 NPC `(1.5,-60,3.5)`，ECS 网格 `(1,-60,3)`，任务站位 `(1,-59,3)`，水平距离平方 0；原版随机 AI 禁用，ECS 调度保持正常，收入乘数实际为 1。初始到达是夹具前置，尚未验证导航过程。该轮日志 ERROR=0。
+
+运行后把原始产物复制到 DreamLand 的 `.aidesk/tmp/wandscape-26.1/game-verification/<runId>/` 持久保存。初始保存/重载轮 146 个产物哈希均一致；两轮 S5 的逐 tick 独立审计与源码核对也保存在对应目录。`gather-trace.jsonl` 在每个真实服务端 tick 查询任务、执行器和银行后写出，超时/断言失败同样保留已写入行。首次引导 tick 来自实际 epoch 变化；完成耗时与配置对照，避免把任务发布时刻当作引导开始。
