@@ -600,6 +600,12 @@ public class WandscapeClient {
     }
 
     @SubscribeEvent
+    static void onPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
+        event.register(com.wsteam.wandscape.content.building.preview.BuildingPreviewRenderer.PreviewState.class,
+                com.wsteam.wandscape.content.building.preview.BuildingPreviewRenderer.PreviewPipRenderer::new);
+    }
+
+    @SubscribeEvent
     static void onRenderPipelines(RegisterRenderPipelinesEvent event) {
         event.registerPipeline(com.wsteam.wandscape.foundation.ui.skin.SkinRender.ARROW_HIGHLIGHT_PIPELINE);
     }

@@ -406,7 +406,7 @@ public final class BuildingSelectionOverlay {
                         int size = Math.min(pw, ph);
                         int bx = px + (pw - size) / 2;
                         int by = py + (ph - size) / 2;
-                        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, frameLoc, bx, by, 0.0F, 0.0F, size, size, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES);
+                        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, frameLoc, bx, by, 0.0F, 0.0F, size, size, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES);
                     }
                 }
             }

@@ -1,32 +1,30 @@
 package com.wsteam.wandscape.content.building.preview;
 
+import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import com.wsteam.wandscape.content.building.data.BlockOffset;
 import com.wsteam.wandscape.content.building.data.BuildingConfig;
 import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
 import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.Projection;
+import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 import java.io.IOException;
@@ -64,29 +62,33 @@ public final class BuildingPreviewGifCache {
     /** Full rotation loop duration in ms (fixed slow turntable). */
     public static final int LOOP_MS = 4000;
     private static final float TILT_RAD = (float) Math.toRadians(30);
-    private static final int FULL_BRIGHT = LightTexture.FULL_BRIGHT;
     /** Fraction of the texture the building should fill after its rotated footprint. */
     private static final float FILL = 0.78F;
     /** Bump when the bake pipeline changes so stale disk frames are not reused. */
-    private static final int CACHE_VERSION = 4;
+    private static final int CACHE_VERSION = 5;
     /** Per-frame budget for the bake queue, in nanoseconds. */
     private static final long BAKE_BUDGET_NS = 8_000_000L;
 
     /** Apply config values before any baking; changing these re-bakes (hash key includes them). */
     public static void configure(int resolution, int fps) {
-        RES = Math.max(48, resolution);
-        FRAME_COUNT = Math.max(10, fps * (LOOP_MS / 1000));
+        int nextResolution = Math.max(48, resolution);
+        int nextFrameCount = Math.max(10, fps * (LOOP_MS / 1000));
+        if (RES != nextResolution || FRAME_COUNT != nextFrameCount) closeAll();
+        RES = nextResolution;
+        FRAME_COUNT = nextFrameCount;
     }
 
     private static final String CACHE_SUBDIR = "wandscape/previews";
-    private static final String TEX_NAME = "wandscape_building_preview";
 
     private static final Map<BuildingConfig, BuildingGif> CACHE = new LinkedHashMap<>();
     private static final Map<BuildingConfig, List<BuildingPreviewRenderer.BlockEntry>> VISIBLE_CACHE = new HashMap<>();
 
     private static TextureTarget target;
-    private static final ByteBufferBuilder BAKE_BBB = new ByteBufferBuilder(2 * 1024 * 1024);
-    private static final MultiBufferSource.BufferSource BAKE_SRC = MultiBufferSource.immediate(BAKE_BBB);
+    private static ByteBufferBuilder bakeBuffer;
+    private static MultiBufferSource.BufferSource bakeSource;
+    private static BuildingPreviewRenderer.SceneRenderer scene;
+    private static ProjectionMatrixBuffer projectionBuffer;
+    private static final Projection PROJECTION = new Projection();
 
     private BuildingPreviewGifCache() {}
 
@@ -94,6 +96,8 @@ public final class BuildingPreviewGifCache {
         final Identifier[] frameLocs = new Identifier[FRAME_COUNT];
         int baked;
         boolean ready;
+        boolean pending;
+        int failures;
     }
 
     /** Enqueue a config for (lazy) loading/baking. Idempotent. */
@@ -126,19 +130,8 @@ public final class BuildingPreviewGifCache {
             int idx = (cursor + step) % n;
             BuildingConfig config = keys.get(idx);
             BuildingGif gif = CACHE.get(config);
-            if (gif != null && !gif.ready) {
-                if (gif.baked >= FRAME_COUNT) {
-                    gif.ready = true;
-                } else {
-                    Identifier loc = materializeFrame(config, gif.baked);
-                    if (loc != null) {
-                        gif.frameLocs[gif.baked] = loc;
-                    }
-                    gif.baked++;
-                    if (gif.baked >= FRAME_COUNT) {
-                        gif.ready = true;
-                    }
-                }
+            if (gif != null && !gif.ready && !gif.pending && gif.failures < 3) {
+                materializeFrame(config, gif);
             }
             if (System.nanoTime() >= deadline) {
                 cursor = (idx + 1) % n;
@@ -168,7 +161,7 @@ public final class BuildingPreviewGifCache {
             return;
         }
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Post.class,
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post.class,
                 e -> pumpQueue());
     }
 
@@ -195,7 +188,7 @@ public final class BuildingPreviewGifCache {
      * driven by the central per-frame pump, so this only draws. Call on the render
      * thread once per frame.
      */
-    public static void drawFrame(GuiGraphics g, BuildingConfig config, int x, int y, int w, int h) {
+    public static void drawFrame(GuiGraphicsExtractor g, BuildingConfig config, int x, int y, int w, int h) {
         request(config);
         Identifier frameLoc = getFrameLocation(config);
         if (frameLoc == null) {
@@ -204,28 +197,25 @@ public final class BuildingPreviewGifCache {
         int size = Math.min(w, h);
         int bx = x + (w - size) / 2;
         int by = y + (h - size) / 2;
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        g.blit(frameLoc, bx, by, size, size, 0.0F, 0.0F, RES, RES, RES, RES);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        g.blit(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, frameLoc, bx, by,
+                0.0F, 0.0F, size, size, RES, RES, RES, RES);
     }
 
     public static void closeAll() {
         Minecraft mc = Minecraft.getInstance();
         TextureManager tm = mc != null ? mc.getTextureManager() : null;
         if (tm != null) {
+            Set<Identifier> textures = new HashSet<>();
             for (BuildingGif gif : CACHE.values()) {
-                for (Identifier loc : gif.frameLocs) {
-                    if (loc == null) {
-                        continue;
-                    }
-                    AbstractTexture tex = tm.getTexture(loc);
-                    if (tex != null) {
-                        tex.close();
-                    }
-                }
+                for (Identifier loc : gif.frameLocs) if (loc != null) textures.add(loc);
             }
+            textures.forEach(tm::release);
         }
+        if (scene != null) { scene.close(); scene = null; }
+        if (target != null) { target.destroyBuffers(); target = null; }
+        if (projectionBuffer != null) { projectionBuffer.close(); projectionBuffer = null; }
+        if (bakeBuffer != null) { bakeBuffer.close(); bakeBuffer = null; bakeSource = null; }
+        BuildingPreviewRenderer.clearCaches();
         CACHE.clear();
         VISIBLE_CACHE.clear();
         BOUNDS_CACHE.clear();
@@ -236,28 +226,71 @@ public final class BuildingPreviewGifCache {
     // ── Frame materialization: load from disk cache, else off-screen bake ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static Identifier materializeFrame(BuildingConfig config, int f) {
+    private static void materializeFrame(BuildingConfig config, BuildingGif gif) {
+        int frame = gif.baked;
+        if (frame >= gif.frameLocs.length) { gif.ready = true; return; }
+        gif.pending = true;
         try {
-            Path file = frameFile(config, f);
-            NativeImage image = readFromDisk(file);
-            if (image != null && isFullyTransparent(image)) {
-                // Stale cache from a broken bake — discard and re-bake (overwrites below).
-                image.close();
-                image = null;
+            NativeImage cached = readFromDisk(frameFile(config, frame));
+            if (cached != null && (cached.getWidth() != RES || cached.getHeight() != RES || isFullyTransparent(cached))) {
+                cached.close();
+                cached = null;
             }
-            if (image == null) {
-                image = bakeFrame(config, f);
-                if (image == null) {
-                    return null;
-                }
-                writeToDisk(file, image);
+            if (cached != null) {
+                completeFrame(config, gif, frame, cached, false);
+            } else {
+                bakeFrame(config, gif, frame);
             }
-            DynamicTexture tex = new DynamicTexture(image);
-            tex.setFilter(true, false);
-            return Minecraft.getInstance().getTextureManager().register(TEX_NAME, tex);
         } catch (RuntimeException e) {
-            Log.warn(TAG, "Failed to materialize preview frame {}#{}: {}", config.id(), f, e.getMessage());
-            return null;
+            failFrame(config, gif, frame, e.getMessage());
+        }
+    }
+
+    private static void failFrame(BuildingConfig config, BuildingGif gif, int frame, String reason) {
+        gif.pending = false;
+        gif.failures++;
+        Log.warn(TAG, "Preview frame {}#{} failed (attempt {}/3): {}", config.id(), frame, gif.failures, reason);
+    }
+
+    private static void completeFrame(BuildingConfig config, BuildingGif gif, int frame,
+                                      NativeImage image, boolean persist) {
+        // A resource/config reload may have retired this request while its GPU readback was pending.
+        if (CACHE.get(config) != gif || frame != gif.baked) {
+            image.close();
+            return;
+        }
+        if (isFullyTransparent(image)) {
+            image.close();
+            failFrame(config, gif, frame, "off-screen image is fully transparent");
+            return;
+        }
+        if (persist) writeToDisk(frameFile(config, frame), image);
+        Identifier location = Identifier.fromNamespaceAndPath("wandscape",
+                "preview/" + stableName(config).toLowerCase(Locale.ROOT) + "/" + frame);
+        PreviewTexture texture;
+        try {
+            texture = new PreviewTexture(image);
+        } catch (RuntimeException e) {
+            image.close();
+            throw e;
+        }
+        try {
+            Minecraft.getInstance().getTextureManager().register(location, texture);
+        } catch (RuntimeException e) {
+            texture.close();
+            throw e;
+        }
+        gif.frameLocs[frame] = location;
+        gif.baked++;
+        gif.pending = false;
+        gif.failures = 0;
+        gif.ready = gif.baked == gif.frameLocs.length;
+    }
+
+    private static final class PreviewTexture extends DynamicTexture {
+        PreviewTexture(NativeImage image) {
+            super(() -> "Wandscape building preview", image);
+            sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
         }
     }
 
@@ -305,81 +338,95 @@ public final class BuildingPreviewGifCache {
     // ── Off-screen bake ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static NativeImage bakeFrame(BuildingConfig config, int f) {
+    private static void bakeFrame(BuildingConfig config, BuildingGif gif, int frame) {
         BuildingPreviewRenderer.ConfigPreviewMeta meta = BuildingPreviewRenderer.getPreviewMeta(config);
-        if (meta.resolvedMap.isEmpty()) {
-            return null;
-        }
-        List<BuildingPreviewRenderer.BlockEntry> entries = visibleEntries(config, meta);
-        if (entries.isEmpty()) {
-            return null;
+        List<BuildingPreviewRenderer.ModelEntry> models =
+                BuildingPreviewRenderer.extractModels(visibleEntries(config, meta));
+        if (models.isEmpty()) {
+            failFrame(config, gif, frame, "building has no visible block models");
+            return;
         }
         ensureTarget();
-
-        Minecraft mc = Minecraft.getInstance();
-        BlockRenderDispatcher blockRenderer = mc.getBlockRenderer();
-        float angle = (f / (float) FRAME_COUNT) * (float) (Math.PI * 2);
-
-        var modelViewStack = RenderSystem.getModelViewStack();
-        RenderSystem.backupProjectionMatrix();
-        modelViewStack.pushMatrix();
-        modelViewStack.identity();
-        RenderSystem.applyModelViewMatrix();
-        RenderSystem.setProjectionMatrix(
-                new Matrix4f().ortho(0.0F, RES, RES, 0.0F, 1000.0F, 3000.0F),
-                VertexSorting.ORTHOGRAPHIC_Z);
-        RenderSystem.enableDepthTest();
-        Lighting.setupFor3DItems();
-        target.setClearColor(0.0F, 0.0F, 0.0F, 0.0F);
-        target.clear(true);
-        target.bindWrite(true);
-
+        Minecraft minecraft = Minecraft.getInstance();
+        var oldProjection = RenderSystem.getProjectionMatrixBuffer();
+        var oldProjectionType = RenderSystem.getProjectionType();
+        var oldColor = RenderSystem.outputColorTextureOverride;
+        var oldDepth = RenderSystem.outputDepthTextureOverride;
+        var oldLights = RenderSystem.getShaderLights();
+        var scissor = RenderSystem.getScissorStateForRenderTypeDraws();
+        boolean clipped = scissor.enabled();
+        int clipX = scissor.x(), clipY = scissor.y(), clipW = scissor.width(), clipH = scissor.height();
+        var modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.identity();
         try {
+            RenderSystem.disableScissorForRenderTypeDraws();
+            PROJECTION.setupOrtho(-1000F, 1000F, RES, RES, true);
+            RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(PROJECTION), ProjectionType.ORTHOGRAPHIC);
+            RenderSystem.outputColorTextureOverride = target.getColorTextureView();
+            RenderSystem.outputDepthTextureOverride = target.getDepthTextureView();
+            RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
+                    target.getColorTexture(), 0, target.getDepthTexture(), 1.0);
+            minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
+
             PoseStack pose = new PoseStack();
             float scale = scaleForBuilding(config, meta);
-            // ModelView is identity; ortho near=1000 far=3000 → visible camera z ∈ [-3000,-1000].
-            pose.translate(RES / 2.0F, RES / 2.0F, -2000.0F);
+            pose.translate(RES / 2F, RES / 2F, 0F);
             pose.scale(scale, -scale, scale);
-            pose.mulPose(new Quaternionf().rotateX(TILT_RAD));
-            pose.mulPose(new Quaternionf().rotateY(angle));
+            float angle = frame / (float) gif.frameLocs.length * (float) (Math.PI * 2);
+            pose.mulPose(new Quaternionf().rotateX(TILT_RAD).rotateY(angle));
             pose.translate(-meta.cx - 0.5F, -meta.cy - 0.5F, -meta.cz - 0.5F);
-
-            for (BuildingPreviewRenderer.BlockEntry entry : entries) {
-                pose.pushPose();
-                pose.translate(entry.offset().x(), entry.offset().y(), entry.offset().z());
-                blockRenderer.renderSingleBlock(
-                        entry.state(), pose, BAKE_SRC, FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                        ModelData.EMPTY, RenderType.solid());
-                pose.popPose();
-            }
-            BAKE_SRC.endBatch();
-
-            NativeImage image = new NativeImage(RES, RES, false);
-            RenderSystem.bindTexture(target.getColorTextureId());
-            image.downloadTexture(0, false);
-            image.flipY();
-            if (isFullyTransparent(image)) {
-                Log.warn(TAG, "Preview bake {}#{} came out fully transparent (projection/camera issue)", config.id(), f);
-                return null;
-            }
-            return image;
-        } catch (RuntimeException e) {
-            Log.warn(TAG, "Failed to bake preview frame {}#{}: {}", config.id(), f, e.getMessage());
-            return null;
+            scene.render(models, pose);
+            readFrame(config, gif, frame);
         } finally {
-            target.unbindWrite();
-            mc.getMainRenderTarget().bindWrite(true);
-            modelViewStack.popMatrix();
-            RenderSystem.applyModelViewMatrix();
-            RenderSystem.restoreProjectionMatrix();
-            RenderSystem.disableDepthTest();
-            Lighting.setupForFlatItems();
+            RenderSystem.outputColorTextureOverride = oldColor;
+            RenderSystem.outputDepthTextureOverride = oldDepth;
+            modelView.popMatrix();
+            if (oldProjection != null) RenderSystem.setProjectionMatrix(oldProjection, oldProjectionType);
+            RenderSystem.setShaderLights(oldLights);
+            if (clipped) RenderSystem.enableScissorForRenderTypeDraws(clipX, clipY, clipW, clipH);
+        }
+    }
+
+    /** Asynchronous GPU readback preserves alpha and publishes only completed frames. */
+    private static void readFrame(BuildingConfig config, BuildingGif gif, int frame) {
+        int width = target.width, height = target.height;
+        var source = target.getColorTexture();
+        int pixelSize = source.getFormat().pixelSize();
+        GpuBuffer readback = RenderSystem.getDevice().createBuffer(() -> "Wandscape preview readback",
+                GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, (long) width * height * pixelSize);
+        var encoder = RenderSystem.getDevice().createCommandEncoder();
+        try {
+            encoder.copyTextureToBuffer(source, readback, 0L, () -> {
+                NativeImage image = null;
+                try (GpuBuffer.MappedView read = encoder.mapBuffer(readback, true, false)) {
+                    image = new NativeImage(width, height, false);
+                    for (int y = 0; y < height; y++) {
+                        for (int x = 0; x < width; x++) {
+                            image.setPixelABGR(x, height - y - 1, read.data().getInt((x + y * width) * pixelSize));
+                        }
+                    }
+                    completeFrame(config, gif, frame, image, true);
+                } catch (RuntimeException e) {
+                    if (image != null && !image.isClosed()) image.close();
+                    failFrame(config, gif, frame, e.getMessage());
+                } finally {
+                    readback.close();
+                }
+            }, 0);
+        } catch (RuntimeException e) {
+            readback.close();
+            throw e;
         }
     }
 
     private static void ensureTarget() {
         if (target == null) {
-            target = new TextureTarget(RES, RES, true, Minecraft.ON_OSX);
+            target = new TextureTarget("Wandscape preview", RES, RES, true);
+            bakeBuffer = new ByteBufferBuilder(2 * 1024 * 1024);
+            bakeSource = MultiBufferSource.immediate(bakeBuffer);
+            scene = new BuildingPreviewRenderer.SceneRenderer(bakeSource);
+            projectionBuffer = new ProjectionMatrixBuffer("Wandscape preview");
         }
     }
 
@@ -415,7 +462,7 @@ public final class BuildingPreviewGifCache {
                 float angle = (f / (float) FRAME_COUNT) * (float) (Math.PI * 2);
                 maxProj = Math.max(maxProj, projectedFootprint(b, angle));
             }
-            return RES * FILL / Math.max(maxProj, 1e-4f);
+            return RES * FILL / Math.max(2F * maxProj, 1e-4F);
         });
     }
 
@@ -443,7 +490,7 @@ public final class BuildingPreviewGifCache {
     private static boolean isFullyTransparent(NativeImage image) {
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                if (((image.getPixelRGBA(x, y) >>> 24) & 0xFF) != 0) {
+                if (((image.getPixel(x, y) >>> 24) & 0xFF) != 0) {
                     return false;
                 }
             }

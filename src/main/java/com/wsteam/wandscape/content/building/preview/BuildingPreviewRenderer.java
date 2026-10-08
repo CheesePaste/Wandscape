@@ -1,21 +1,26 @@
 package com.wsteam.wandscape.content.building.preview;
 
 import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.wsteam.wandscape.content.building.data.BlockOffset;
 import com.wsteam.wandscape.content.building.data.BuildingConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.block.BlockModelRenderState;
+import net.minecraft.client.renderer.block.model.BlockDisplayContext;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import org.joml.Matrix3x2f;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
@@ -28,16 +33,14 @@ import java.util.Map;
  * Renders a miniature 3D isometric view of any {@link BuildingConfig} into a GUI rectangle.
  *
  * <p>Not coupled to any specific UI — call {@link #renderPreview} from any
- * overlay or screen with a {@link GuiGraphics} context.
+ * overlay or screen with a {@link GuiGraphicsExtractor} context.
  *
- * <p>Uses {@link BlockRenderDispatcher#renderSingleBlock} with the GUI's native
- * orthographic projection (PoseStack transforms only — no viewport or projection
- * matrix hacks). Hardware depth test handles occlusion, replacing manual sorting.
+ * <p>Extracts block models into a picture-in-picture state. The registered renderer
+ * submits that snapshot into a dedicated depth-tested texture before GUI composition.
  */
 public final class BuildingPreviewRenderer {
 
-    private static final String TAG = "BuildingPreviewRenderer";
-    private static final int FULL_BRIGHT = LightTexture.FULL_BRIGHT;
+    private static final int FULL_BRIGHT = 0xF000F0;
 
     // Fixed isometric tilt angle (standard 30 degrees)
     private static final float TILT_RAD = (float) Math.toRadians(30);
@@ -120,65 +123,124 @@ public final class BuildingPreviewRenderer {
 
     private BuildingPreviewRenderer() {}
 
-    /**
-     * Batch-friendly 3D block preview renderer for GUI icons.
-     */
-    public static void renderPreviewBlocks(GuiGraphics g, BuildingConfig config,
-                                           int x, int y, int w, int h) {
-        ConfigPreviewMeta meta = getPreviewMeta(config);
-        if (config.pattern().isEmpty() || meta.resolvedMap.isEmpty()) {
-            return;
+    private static final BlockDisplayContext DISPLAY_CONTEXT = BlockDisplayContext.create();
+    private static final Map<BlockState, BlockModelRenderState> MODEL_CACHE = new HashMap<>();
+
+    public record ModelEntry(BlockOffset offset, BlockModelRenderState model) {}
+
+    /** Resolve model data during extraction, independent of the later render submission. */
+    static List<ModelEntry> extractModels(List<BlockEntry> entries) {
+        Minecraft minecraft = Minecraft.getInstance();
+        List<ModelEntry> models = new ArrayList<>(entries.size());
+        for (BlockEntry entry : entries) {
+            BlockModelRenderState model = MODEL_CACHE.computeIfAbsent(entry.state(), state -> {
+                BlockModelRenderState extracted = new BlockModelRenderState();
+                minecraft.getBlockModelResolver().update(extracted, state, DISPLAY_CONTEXT);
+                return extracted;
+            });
+            if (!model.isEmpty()) models.add(new ModelEntry(entry.offset(), model));
         }
-
-        float scale = Math.min(w, h) / meta.maxExtent * 0.55f;
-        List<BlockEntry> entries = meta.fullEntries;
-
-        Minecraft mc = Minecraft.getInstance();
-        BlockRenderDispatcher blockRenderer = mc.getBlockRenderer();
-        MultiBufferSource.BufferSource bufferSource = g.bufferSource();
-        PoseStack pose = g.pose();
-
-        float rotY = (System.currentTimeMillis() % 8000) / 8000f * (float) (Math.PI * 2);
-
-        pose.pushPose();
-        pose.translate(x + w / 2f, y + h / 2f, 100);
-        pose.scale(scale, -scale, scale);
-        pose.mulPose(new Quaternionf().rotateX(TILT_RAD));
-        pose.mulPose(new Quaternionf().rotateY(rotY));
-        pose.translate(-meta.cx - 0.5f, -meta.cy - 0.5f, -meta.cz - 0.5f);
-
-        for (int i = 0; i < entries.size(); i++) {
-            BlockEntry entry = entries.get(i);
-            BlockOffset off = entry.offset();
-            pose.pushPose();
-            pose.translate(off.x(), off.y(), off.z());
-            blockRenderer.renderSingleBlock(
-                entry.state(),
-                pose,
-                bufferSource,
-                FULL_BRIGHT,
-                OverlayTexture.NO_OVERLAY
-            );
-            pose.popPose();
-        }
-
-        pose.popPose();
+        return List.copyOf(models);
     }
 
-    /**
-     * Standalone 3D preview renderer (manages its own state flush/setup).
-     */
-    public static void renderPreview(GuiGraphics g, BuildingConfig config,
+    static void clearCaches() {
+        META_CACHE.clear();
+        MODEL_CACHE.clear();
+    }
+
+    public record PreviewState(List<ModelEntry> entries, float cx, float cy, float cz, float rotation,
+                               int x0, int y0, int x1, int y1, float scale,
+                               Matrix3x2f pose, ScreenRectangle scissorArea,
+                               ScreenRectangle bounds) implements PictureInPictureRenderState {}
+
+    /** Extract a complete rotating building without touching the active GPU target. */
+    public static void renderPreviewBlocks(GuiGraphicsExtractor g, BuildingConfig config,
+                                           int x, int y, int w, int h) {
+        ConfigPreviewMeta meta = getPreviewMeta(config);
+        if (w <= 0 || h <= 0 || meta.resolvedMap.isEmpty()) return;
+        List<ModelEntry> entries = extractModels(meta.fullEntries);
+        if (entries.isEmpty()) return;
+        float scale = Math.min(w, h) / meta.maxExtent * 0.55F;
+        float rotation = (System.currentTimeMillis() % 8000) / 8000F * (float) (Math.PI * 2);
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        ScreenRectangle scissor = g.peekScissorStack();
+        ScreenRectangle bounds = new ScreenRectangle(x, y, w, h).transformMaxBounds(pose);
+        if (scissor != null) bounds = bounds.intersection(scissor);
+        g.submitPictureInPictureRenderState(new PreviewState(entries, meta.cx, meta.cy, meta.cz,
+                rotation, x, y, x + w, y + h, scale, pose, scissor, bounds));
+    }
+
+    public static void renderPreview(GuiGraphicsExtractor g, BuildingConfig config,
                                       int x, int y, int w, int h) {
-        g.flush();
-        RenderSystem.enableDepthTest();
-        Lighting.setupFor3DItems();
-
         renderPreviewBlocks(g, config, x, y, w, h);
+    }
 
-        g.bufferSource().endBatch();
-        Lighting.setupForFlatItems();
-        RenderSystem.disableDepthTest();
+    /** Own submission storage keeps previews from consuming the world's pending geometry. */
+    static final class SceneRenderer implements AutoCloseable {
+        private final SubmitNodeStorage nodes = new SubmitNodeStorage();
+        private final FeatureRenderDispatcher features;
+        private final MultiBufferSource.BufferSource buffers;
+
+        SceneRenderer(MultiBufferSource.BufferSource buffers) {
+            Minecraft minecraft = Minecraft.getInstance();
+            this.buffers = buffers;
+            this.features = new FeatureRenderDispatcher(nodes, minecraft.getModelManager(), buffers,
+                    minecraft.getAtlasManager(), minecraft.renderBuffers().outlineBufferSource(), buffers,
+                    minecraft.font, minecraft.gameRenderer.getGameRenderState());
+        }
+
+        void render(List<ModelEntry> entries, PoseStack pose) {
+            try {
+                for (ModelEntry entry : entries) {
+                    pose.pushPose();
+                    pose.translate(entry.offset().x(), entry.offset().y(), entry.offset().z());
+                    entry.model().submitMultiLayer(pose, nodes, FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+                    pose.popPose();
+                }
+                features.renderAllFeatures();
+                buffers.endBatch();
+            } finally {
+                nodes.clear();
+                nodes.endFrame();
+                features.endFrame();
+            }
+        }
+
+        @Override
+        public void close() { features.close(); }
+    }
+
+    public static final class PreviewPipRenderer extends PictureInPictureRenderer<PreviewState> {
+        private final SceneRenderer scene;
+
+        public PreviewPipRenderer(MultiBufferSource.BufferSource buffers) {
+            super(buffers);
+            scene = new SceneRenderer(buffers);
+        }
+
+        @Override
+        public Class<PreviewState> getRenderStateClass() { return PreviewState.class; }
+
+        @Override
+        protected void renderToTexture(PreviewState state, PoseStack pose) {
+            Minecraft.getInstance().gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
+            pose.scale(1F, -1F, -1F);
+            pose.mulPose(new Quaternionf().rotateX(TILT_RAD).rotateY(state.rotation()));
+            pose.translate(-state.cx() - 0.5F, -state.cy() - 0.5F, -state.cz() - 0.5F);
+            scene.render(state.entries(), pose);
+        }
+
+        @Override
+        protected float getTranslateY(int height, int guiScale) { return height / 2F; }
+
+        @Override
+        protected String getTextureLabel() { return "wandscape building"; }
+
+        @Override
+        public void close() {
+            scene.close();
+            super.close();
+        }
     }
 
     /**
@@ -204,7 +266,7 @@ public final class BuildingPreviewRenderer {
             return null;
         }
 
-        Block block = BuiltInRegistries.BLOCK.get(rl);
+        Block block = BuiltInRegistries.BLOCK.getValue(rl);
         if (block == null) {
             return null;
         }
