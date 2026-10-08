@@ -1,5 +1,5 @@
 package com.wsteam.wandscape.content.building.projection.client;
-import com.wsteam.wandscape.content.task.component.Position;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import com.wsteam.wandscape.content.building.data.BuildingConfig;
 import com.wsteam.wandscape.content.building.projection.network.ProjectionPlacePacket;
@@ -11,12 +11,10 @@ import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.content.building.preview.BuildingPreviewGifCache;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Construction screen — fine-tune a building placement before submitting the build task.
@@ -107,7 +105,7 @@ public class ConstructionScreen extends MedievalScreen {
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // Coordinate labels + inset fields
         for (int row = 0; row < 3; row++) {
             int y = topPos + ROW_Y + row * ROW_GAP;
@@ -116,18 +114,18 @@ public class ConstructionScreen extends MedievalScreen {
                 case 1 -> "Y";
                 default -> "Z";
             };
-            g.drawString(font, label, leftPos + LABEL_X, y + (BOX_H - font.lineHeight) / 2,
+            g.text(font, label, leftPos + LABEL_X, y + (BOX_H - font.lineHeight) / 2,
                     MedievalColors.ACCENT_GOLD);
             drawInsetField(g, leftPos + BOX_X, y, BOX_W, BOX_H);
         }
 
         // Flush GUI batch so the cached building preview renders on top of the glass panel
-        g.bufferSource().endBatch(RenderType.gui());
+        g.nextStratum();
         BuildingPreviewGifCache.drawFrame(g, config,
                 leftPos + PREVIEW_X, topPos + PREVIEW_Y, PREVIEW_W, PREVIEW_H);
 
         if (status != null) {
-            g.drawCenteredString(font, status, leftPos + PW / 2, topPos + STATUS_Y, 0xFFE06060);
+            g.centeredText(font, status, leftPos + PW / 2, topPos + STATUS_Y, 0xFFE06060);
         }
     }
 
@@ -155,7 +153,7 @@ public class ConstructionScreen extends MedievalScreen {
             return;
         }
 
-        PacketDistributor.sendToServer(new ProjectionPlacePacket(
+        ClientPacketDistributor.sendToServer(new ProjectionPlacePacket(
                 buildingTypeId, pos, rotationSteps, ProjectionClientState.isClearBoxBeforeBuild()));
         ProjectionClientState.setPinned(false);
         ProjectionClientState.setGhostPos(null); // placed building is now real; drop preview

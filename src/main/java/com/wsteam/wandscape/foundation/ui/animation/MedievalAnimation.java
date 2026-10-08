@@ -1,6 +1,6 @@
 package com.wsteam.wandscape.foundation.ui.animation;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 /**
  * Animation interface for future effects (particles, glow, transitions).
  * No implementations yet — reserved for phase 4-5.
@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
  *     int ticks = 0;
  *     public boolean isComplete() { return ticks >= 60; }
  *     public void tick() { ticks++; }
- *     public void render(GuiGraphics g, int mx, int my, float pt) { ... }
+ *     public void render(GuiGraphicsExtractor g, int mx, int my, float pt) { ... }
  * });
  * }</pre>
  */
@@ -24,5 +24,5 @@ public interface MedievalAnimation {
     void tick();
 
     /** Render the animation. Called after widgets. */
-    void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick);
+    void render(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick);
 }

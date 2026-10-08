@@ -2,8 +2,7 @@ package com.wsteam.wandscape.foundation.ui.tutorial;
 
 import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelOverlay;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -152,22 +151,22 @@ public final class TutorialRenderer {
                 && sy >= b.toggleY - 2 && sy <= b.toggleY + b.toggleS + 2;
     }
 
-    public static void render(GuiGraphics g, Font font, int screenW, int screenH, double mx, double my,
+    public static void render(GuiGraphicsExtractor g, Font font, int screenW, int screenH, double mx, double my,
                               TutorialStep step,
                               boolean buildMode, boolean isPlacing, boolean isBar, boolean isPinned) {
         Box b = layout(font, screenW, screenH, step, buildMode, isPlacing, isBar, isPinned);
         int pad = PAD;
 
-        g.pose().pushPose();
-        g.pose().scale(SCALE, SCALE, 1.0f);
+        g.pose().pushMatrix();
+        g.pose().scale(SCALE, SCALE);
 
         // Background
-        g.fill(RenderType.guiOverlay(), b.x, b.y, b.x + b.w, b.y + b.h, 0, BOX_BG);
+        g.fill(b.x, b.y, b.x + b.w, b.y + b.h, BOX_BG);
         // Border
-        g.fill(RenderType.guiOverlay(), b.x, b.y, b.x + b.w, b.y + 1, 0, BOX_BORDER);
-        g.fill(RenderType.guiOverlay(), b.x, b.y + b.h - 1, b.x + b.w, b.y + b.h, 0, BOX_BORDER);
-        g.fill(RenderType.guiOverlay(), b.x, b.y, b.x + 1, b.y + b.h, 0, BOX_BORDER);
-        g.fill(RenderType.guiOverlay(), b.x + b.w - 1, b.y, b.x + b.w, b.y + b.h, 0, BOX_BORDER);
+        g.fill(b.x, b.y, b.x + b.w, b.y + 1, BOX_BORDER);
+        g.fill(b.x, b.y + b.h - 1, b.x + b.w, b.y + b.h, BOX_BORDER);
+        g.fill(b.x, b.y, b.x + 1, b.y + b.h, BOX_BORDER);
+        g.fill(b.x + b.w - 1, b.y, b.x + b.w, b.y + b.h, BOX_BORDER);
 
         if (b.collapsed) {
             // Collapsed: just the expand triangle, centered in the small tab.
@@ -176,7 +175,7 @@ public final class TutorialRenderer {
             float ix = b.x + (b.w - font.width(icon)) / 2f;
             float iy = b.y + (b.h - font.lineHeight) / 2f;
             drawText(g, font, icon, ix, iy, hover ? BTN_HOVER : BTN_IDLE);
-            g.pose().popPose();
+            g.pose().popMatrix();
             return;
         }
 
@@ -185,7 +184,7 @@ public final class TutorialRenderer {
 
         ty = drawWrapped(g, font, b.title, tx, ty, b.wrapW, BOX_TITLE);
         ty += 1;
-        g.fill(RenderType.guiOverlay(), tx, (int) ty - 2, b.x + b.w - pad * 2, (int) ty - 1, 0, BOX_DIVIDER);
+        g.fill(tx, (int) ty - 2, b.x + b.w - pad * 2, (int) ty - 1, BOX_DIVIDER);
 
         for (String line : b.lines) {
             ty = drawWrapped(g, font, line, tx, ty, b.wrapW, BOX_LINE);
@@ -197,34 +196,28 @@ public final class TutorialRenderer {
         // Toggle (▶ — folds the box to the right) button
         boolean hoverToggle = isCollapseClicked(font, mx, my, screenW, screenH, step, buildMode, isPlacing, isBar, isPinned);
         if (hoverToggle) {
-            g.fill(RenderType.guiOverlay(), b.toggleX - 2, b.toggleY - 2,
-                    b.toggleX + b.toggleS + 2, b.toggleY + b.toggleS + 2, 0, BTN_TOGGLE_HOVER_BG);
+            g.fill(b.toggleX - 2, b.toggleY - 2, b.toggleX + b.toggleS + 2, b.toggleY + b.toggleS + 2, BTN_TOGGLE_HOVER_BG);
         }
         drawText(g, font, "▶", b.toggleX + 1, b.toggleY, hoverToggle ? BTN_HOVER : BTN_IDLE);
 
         // Close (×) button
         boolean hoverClose = isCloseClicked(font, mx, my, screenW, screenH, step, buildMode, isPlacing, isBar, isPinned);
         if (hoverClose) {
-            g.fill(RenderType.guiOverlay(), b.closeX - 2, b.closeY - 2,
-                    b.closeX + b.closeS + 2, b.closeY + b.closeS + 2, 0, BTN_HOVER_BG);
+            g.fill(b.closeX - 2, b.closeY - 2, b.closeX + b.closeS + 2, b.closeY + b.closeS + 2, BTN_HOVER_BG);
         }
         drawText(g, font, "×", b.closeX + 1, b.closeY, hoverClose ? BTN_HOVER : BTN_IDLE);
 
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
-    private static void drawText(GuiGraphics g, Font font, String text, float x, float y, int color) {
-        font.drawInBatch(text, x, y, color, false,
-                g.pose().last().pose(), g.bufferSource(),
-                Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+    private static void drawText(GuiGraphicsExtractor g, Font font, String text, float x, float y, int color) {
+        g.text(font, text, (int) x, (int) y, color, false);
     }
 
     /** Draw a possibly-wrapped string, line by line; returns the Y after the last line (pose units). */
-    private static float drawWrapped(GuiGraphics g, Font font, String text, float x, float y, int width, int color) {
+    private static float drawWrapped(GuiGraphicsExtractor g, Font font, String text, float x, float y, int width, int color) {
         for (FormattedCharSequence line : wrap(font, text, width)) {
-            font.drawInBatch(line, x, y, color, false,
-                    g.pose().last().pose(), g.bufferSource(),
-                    Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+            g.text(font, line, (int) x, (int) y, color, false);
             y += font.lineHeight + 1;
         }
         return y;

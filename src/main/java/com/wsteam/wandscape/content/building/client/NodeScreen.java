@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.building.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.network.NodeDataPacket;
 import com.wsteam.wandscape.content.building.network.RequestGatherTaskPacket;
 import com.wsteam.wandscape.content.building.network.TaskQueueDataPacket;
@@ -12,10 +13,9 @@ import com.wsteam.wandscape.foundation.ui.component.Slider;
 import com.wsteam.wandscape.foundation.ui.component.TaskQueuePanel;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -107,7 +107,7 @@ public class NodeScreen extends MedievalScreen {
     /** Send a REFRESH request to the server to get the current task queue. */
     private void requestQueueRefresh() {
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "refresh", 0));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "refresh", 0));
     }
 
     private int queueRefreshCounter;
@@ -159,7 +159,7 @@ public class NodeScreen extends MedievalScreen {
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int y = topPos + headerHeight + 8;
         drawInfoLine(g, y, i18n("gui.wandscape.node.element", "Element"),
                 i18n("element.wandscape." + element, element));
@@ -174,12 +174,12 @@ public class NodeScreen extends MedievalScreen {
         int n = slider != null ? slider.getValue() : 1;
         String totals = i18n("gui.wandscape.node.total_line", "Total %1$s",
                 amountPerHarvest * n);
-        g.drawString(Minecraft.getInstance().font, totals,
+        g.text(Minecraft.getInstance().font, totals,
                 contentX, controlY + 26, MedievalColors.TEXT_MUTED);
     }
 
     @Override
-    protected void renderForeground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderForeground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (taskQueuePanel != null) {
             taskQueuePanel.renderTooltip(g, mouseX, mouseY);
         }
@@ -189,17 +189,17 @@ public class NodeScreen extends MedievalScreen {
         return com.wsteam.wandscape.foundation.ui.I18n.name(key, fallback, args).getString();
     }
 
-    private void drawInfoLine(GuiGraphics g, int y, String label, String value) {
+    private void drawInfoLine(GuiGraphicsExtractor g, int y, String label, String value) {
         var font = Minecraft.getInstance().font;
-        g.drawString(font, label, contentX, y, MedievalColors.TEXT_WARM_WHITE);
-        g.drawString(font, value, contentX + 96, y, MedievalColors.TEXT_MUTED);
+        g.text(font, label, contentX, y, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, value, contentX + 96, y, MedievalColors.TEXT_MUTED);
     }
 
     private void onSubmit() {
         int harvests = slider != null ? slider.getValue() : 1;
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
         Log.debug(LogCategory.BUILDING, "ui", "publish gather x{} at {}", harvests, nodePos);
-        PacketDistributor.sendToServer(new RequestGatherTaskPacket(nodePos, harvests));
+        ClientPacketDistributor.sendToServer(new RequestGatherTaskPacket(nodePos, harvests));
         requestQueueRefresh();
     }
 
@@ -208,16 +208,16 @@ public class NodeScreen extends MedievalScreen {
     private void onQueueDelete(int index) {
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
         Log.debug(LogCategory.BUILDING, "ui", "queue delete index={} pos={}", index, nodePos);
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "delete", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "delete", index));
     }
 
     private void onQueueMoveUp(int index) {
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "move_up", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "move_up", index));
     }
 
     private void onQueueMoveDown(int index) {
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "move_down", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "move_down", index));
     }
 }

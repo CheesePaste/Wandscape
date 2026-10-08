@@ -6,10 +6,9 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Native HUD Overlay Sidebar for the 3D Building Scanner Gizmo Visual Adjuster.
@@ -48,7 +47,7 @@ public final class ScannerGizmoOverlay {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getWindow() == null) return;
 
-        GuiGraphics gui = event.getGuiGraphics();
+        GuiGraphicsExtractor gui = event.getGuiGraphics();
         Font font = mc.font;
 
         double scale = mc.getWindow().getGuiScale();
@@ -66,7 +65,7 @@ public final class ScannerGizmoOverlay {
         renderToast(gui, font, screenW);
     }
 
-    private static void renderPanel(GuiGraphics gui, Font font, int x, int y, int w, int h, int mx, int my) {
+    private static void renderPanel(GuiGraphicsExtractor gui, Font font, int x, int y, int w, int h, int mx, int my) {
         // Dark medieval background with gradient
         gui.fillGradient(x, y, x + w, y + h, 0xEE1E120A, 0xEE120804);
 
@@ -80,11 +79,11 @@ public final class ScannerGizmoOverlay {
 
         // Header Title
         String title = I18n.string("gui.wandscape.gizmo.title", "3D 可视化调整 (Gizmo)");
-        gui.drawString(font, title, x + PAD, curY, MedievalColors.BORDER_GOLD);
+        gui.text(font, title, x + PAD, curY, MedievalColors.BORDER_GOLD);
         curY += 12;
 
         String subtitle = I18n.string("gui.wandscape.gizmo.subtitle", "建筑 3D 包围盒实时编辑");
-        gui.drawString(font, subtitle, x + PAD, curY, MedievalColors.TEXT_MUTED);
+        gui.text(font, subtitle, x + PAD, curY, MedievalColors.TEXT_MUTED);
         curY += 12;
 
         // Separator
@@ -93,7 +92,7 @@ public final class ScannerGizmoOverlay {
 
         // ── Anchor Switcher (MIN vs MAX) ──
         String anchorLabel = I18n.string("gui.wandscape.gizmo.anchor_label", "编辑锚点 (Tab 切换):");
-        gui.drawString(font, anchorLabel, x + PAD, curY, MedievalColors.TEXT_WARM_WHITE);
+        gui.text(font, anchorLabel, x + PAD, curY, MedievalColors.TEXT_WARM_WHITE);
         curY += 11;
 
         int btnW = (w - PAD * 2 - 4) / 2;
@@ -114,8 +113,8 @@ public final class ScannerGizmoOverlay {
         long bVol = ScannerGizmoState.getVolume();
 
         gui.fill(x + PAD, curY, x + w - PAD, curY + 22, 0x66000000);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.size_format", "尺寸: %d × %d × %d", bw, bh, bd), x + PAD + 4, curY + 3, MedievalColors.BORDER_GOLD);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.vol_format", "体积: %s格", String.format(java.util.Locale.ROOT, "%,d", bVol)), x + PAD + 4, curY + 12, MedievalColors.TEXT_WARM_WHITE);
+        gui.text(font, I18n.string("gui.wandscape.scanner.size_format", "尺寸: %d × %d × %d", bw, bh, bd), x + PAD + 4, curY + 3, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.vol_format", "体积: %s格", String.format(java.util.Locale.ROOT, "%,d", bVol)), x + PAD + 4, curY + 12, MedievalColors.TEXT_WARM_WHITE);
         curY += 26;
 
         // ── Stepper Adjusters for active anchor ──
@@ -123,7 +122,7 @@ public final class ScannerGizmoOverlay {
         BlockOffset off = (anchor == ScannerGizmoState.Anchor.MIN) ? ScannerGizmoState.getCurrentMin() : ScannerGizmoState.getCurrentMax();
 
         String stepperTitle = I18n.string("gui.wandscape.gizmo.stepper_title", "坐标微调 (%s):", anchor == ScannerGizmoState.Anchor.MIN ? "Min" : "Max");
-        gui.drawString(font, stepperTitle, x + PAD, curY, MedievalColors.TEXT_MUTED);
+        gui.text(font, stepperTitle, x + PAD, curY, MedievalColors.TEXT_MUTED);
         curY += 11;
 
         drawStepperRow(gui, font, x + PAD, curY, w - PAD * 2, "X", off.x(), mx, my, 0xFFFF6060);
@@ -135,11 +134,11 @@ public final class ScannerGizmoOverlay {
 
         // ── Help Text ──
         String helpMouse = I18n.string("gui.wandscape.gizmo.help_mouse", "右键拖动视角 | 左键拖轴");
-        gui.drawString(font, helpMouse, x + PAD, curY, MedievalColors.TEXT_DIM);
+        gui.text(font, helpMouse, x + PAD, curY, MedievalColors.TEXT_DIM);
         curY += 10;
 
         String helpKeys = I18n.string("gui.wandscape.gizmo.help_keys", "Enter 保存 | Esc 还原");
-        gui.drawString(font, helpKeys, x + PAD, curY, MedievalColors.TEXT_DIM);
+        gui.text(font, helpKeys, x + PAD, curY, MedievalColors.TEXT_DIM);
         curY += 14;
 
         // ── Action Buttons (Confirm / Cancel) ──
@@ -154,8 +153,8 @@ public final class ScannerGizmoOverlay {
         drawButton(gui, font, x + PAD + actBtnW + 4, curY, actBtnW, 18, btnCancel, false, cancHover, MedievalColors.TEXT_MUTED);
     }
 
-    private static void drawStepperRow(GuiGraphics gui, Font font, int x, int y, int w, String axis, int val, int mx, int my, int axisColor) {
-        gui.drawString(font, axis + ":", x, y + 2, axisColor);
+    private static void drawStepperRow(GuiGraphicsExtractor gui, Font font, int x, int y, int w, String axis, int val, int mx, int my, int axisColor) {
+        gui.text(font, axis + ":", x, y + 2, axisColor);
 
         // Buttons: [-5] [-1]   [val]   [+1] [+5]
         int btnW = 20;
@@ -170,13 +169,13 @@ public final class ScannerGizmoOverlay {
 
         String valStr = String.valueOf(val);
         int valX = x + (w - font.width(valStr)) / 2;
-        gui.drawString(font, valStr, valX, y + 3, MedievalColors.TEXT_WARM_WHITE);
+        gui.text(font, valStr, valX, y + 3, MedievalColors.TEXT_WARM_WHITE);
 
         drawMiniBtn(gui, font, bx3, stepY, btnW, 13, "+1", isInRect(mx, my, bx3, stepY, btnW, 13));
         drawMiniBtn(gui, font, bx4, stepY, btnW, 13, "+5", isInRect(mx, my, bx4, stepY, btnW, 13));
     }
 
-    private static void drawButton(GuiGraphics gui, Font font, int x, int y, int w, int h, String text, boolean active, boolean hover, int activeColor) {
+    private static void drawButton(GuiGraphicsExtractor gui, Font font, int x, int y, int w, int h, String text, boolean active, boolean hover, int activeColor) {
         int bg = active ? 0xDD3A2818 : (hover ? 0xBB2A1A10 : 0x881A1008);
         gui.fill(x, y, x + w, y + h, bg);
 
@@ -187,10 +186,10 @@ public final class ScannerGizmoOverlay {
         gui.fill(x + w - 1, y, x + w, y + h, border);
 
         int textCol = active ? activeColor : (hover ? MedievalColors.TEXT_WARM_WHITE : MedievalColors.TEXT_MUTED);
-        gui.drawString(font, text, x + (w - font.width(text)) / 2, y + (h - font.lineHeight) / 2, textCol);
+        gui.text(font, text, x + (w - font.width(text)) / 2, y + (h - font.lineHeight) / 2, textCol);
     }
 
-    private static void drawMiniBtn(GuiGraphics gui, Font font, int x, int y, int w, int h, String text, boolean hover) {
+    private static void drawMiniBtn(GuiGraphicsExtractor gui, Font font, int x, int y, int w, int h, String text, boolean hover) {
         gui.fill(x, y, x + w, y + h, hover ? 0xDD4A3520 : 0x882A1C10);
         int border = hover ? MedievalColors.BORDER_GOLD : 0x55605040;
         gui.fill(x, y, x + w, y + 1, border);
@@ -199,10 +198,10 @@ public final class ScannerGizmoOverlay {
         gui.fill(x + w - 1, y, x + w, y + h, border);
 
         int textCol = hover ? MedievalColors.TEXT_WARM_WHITE : MedievalColors.TEXT_MUTED;
-        gui.drawString(font, text, x + (w - font.width(text)) / 2, y + (h - font.lineHeight) / 2, textCol);
+        gui.text(font, text, x + (w - font.width(text)) / 2, y + (h - font.lineHeight) / 2, textCol);
     }
 
-    private static void renderToast(GuiGraphics gui, Font font, int screenW) {
+    private static void renderToast(GuiGraphicsExtractor gui, Font font, int screenW) {
         String msg = ScannerGizmoState.getToastMessage();
         if (msg == null) return;
 
@@ -220,7 +219,7 @@ public final class ScannerGizmoOverlay {
         gui.fill(x, y, x + 1, y + h, color);
         gui.fill(x + w - 1, y, x + w, y + h, color);
 
-        gui.drawString(font, msg, x + pad, y + 4, color);
+        gui.text(font, msg, x + pad, y + 4, color);
     }
 
     public static boolean handleMouseClick(double mx, double my, int button) {

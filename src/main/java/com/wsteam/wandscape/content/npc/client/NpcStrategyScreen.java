@@ -1,6 +1,5 @@
 package com.wsteam.wandscape.content.npc.client;
-import com.wsteam.wandscape.content.task.ecs.World;
-import com.wsteam.wandscape.content.task.types.EntityId;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import com.wsteam.wandscape.content.npc.component.EquippedMagicComponent;
 import com.wsteam.wandscape.content.magic.data.MagicDef;
@@ -16,14 +15,13 @@ import com.wsteam.wandscape.foundation.ui.skin.SkinRender;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -66,9 +64,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
     private String footerWarnKey;
 
     public NpcStrategyScreen(NpcStrategyMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title);
-        this.imageWidth = NpcStrategyMenu.PANEL_W;
-        this.imageHeight = NpcStrategyMenu.PANEL_H;
+        super(menu, playerInventory, title, NpcStrategyMenu.PANEL_W, NpcStrategyMenu.PANEL_H);
     }
 
     /** 服务端回发策略数据时刷新预设高亮、实体 id 与第三方魔法门控上限。 */
@@ -107,7 +103,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
                     I18n.name("gui.wandscape.strategy.preset." + name, name),
                     () -> {
                 this.preset = p;
-                PacketDistributor.sendToServer(new NpcStrategyPacket(
+                ClientPacketDistributor.sendToServer(new NpcStrategyPacket(
                         entityId, p, List.of(), NpcStrategyPacket.NO_CONSUME));
             });
             addRenderableWidget(btn);
@@ -130,7 +126,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
         int id = this.entityId >= 0 ? this.entityId : NpcScreenNavigator.getLastEntityId();
         if (id >= 0 && minecraft != null) {
             NpcScreenNavigator.prepareTransition(id);
-            PacketDistributor.sendToServer(new NpcOpenEquipPacket(id));
+            ClientPacketDistributor.sendToServer(new NpcOpenEquipPacket(id));
         } else if (minecraft != null && minecraft.player != null) {
             minecraft.player.closeContainer();
         }
@@ -145,14 +141,14 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
     // ── 渲染 ──
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         // 与仓库一致：原版 render 不画 tooltip，需显式调用（悬停物品显示介绍）
-        renderTooltip(g, mouseX, mouseY);
+        extractTooltip(g, mouseX, mouseY);
     }
 
     @Override
-    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fillGradient(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight,
                 GLASS_TOP, GLASS_BOTTOM);
         drawGlowBorder(g, leftPos, topPos, imageWidth, imageHeight, MedievalColors.BORDER_GOLD);
@@ -163,13 +159,13 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
         renderThirdPartyFooter(g, mouseX, mouseY);
     }
 
-    private void renderHeader(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderHeader(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int hx = leftPos + 1;
         int hy = topPos + 1;
         g.fillGradient(hx, hy, hx + imageWidth - 2, hy + HEADER_H, 0xFF502870, 0xFF1A0830);
         g.fill(hx, hy + HEADER_H, hx + imageWidth - 2, hy + HEADER_H + 1, MedievalColors.BORDER_GOLD);
         g.fillGradient(hx, hy, hx + 3, hy + HEADER_H, 0xFFD4A840, 0xFF6A4020);
-        g.drawString(font, I18n.name("gui.wandscape.strategy.title", "Cast Strategy"),
+        g.text(font, I18n.name("gui.wandscape.strategy.title", "Cast Strategy"),
                 hx + 10, hy + (HEADER_H - font.lineHeight) / 2,
                 MedievalColors.TEXT_WARM_WHITE);
         SkinRender.drawCloseButton(g, closeBtnX, closeBtnY, CLOSE_W, CLOSE_H,
@@ -177,13 +173,13 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
     }
 
     /** 玩家背包区底（与 NPC 装备屏一致）。 */
-    private void renderInventoryBackground(GuiGraphics g) {
+    private void renderInventoryBackground(GuiGraphicsExtractor g) {
         int dstY = topPos + NpcStrategyMenu.PLAYER_INV_Y;
-        g.blit(INVENTORY_TEXTURE, leftPos + 8, dstY, 8, 84, 9 * 18, 76);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, leftPos + 8, dstY, 8, 84, 9 * 18, 76, 256, 256);
     }
 
     /** 分类标签行（槽由 vanilla 渲染，位置见 {@link NpcStrategyMenu} 常量）。 */
-    private void renderCategoryRows(GuiGraphics g) {
+    private void renderCategoryRows(GuiGraphicsExtractor g) {
         // 当前预设高亮
         int[] pb = presetButtonBounds.get(preset);
         if (pb != null) {
@@ -192,55 +188,52 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
         for (int cat = 0; cat < EquippedMagicComponent.CATEGORIES.size(); cat++) {
             String name = EquippedMagicComponent.CATEGORIES.get(cat);
             int rowY = topPos + NpcStrategyMenu.SPELL_Y + cat * NpcStrategyMenu.ROW_PITCH;
-            g.drawString(font,
+            g.text(font,
                     I18n.name("gui.wandscape.strategy.category." + name, name).getString(),
                     leftPos + 12, rowY + (NpcStrategyMenu.SLOT - font.lineHeight) / 2,
                     MedievalColors.TEXT_WARM_WHITE);
         }
         // 分隔线（槽区与背包之间）
-        g.fill(leftPos + 8, topPos + 132, leftPos + imageWidth - 8, topPos + 133,
-                MedievalColors.BORDER_GOLD_DARK);
+        g.fill(leftPos + 8, topPos + 132, leftPos + imageWidth - 8, topPos + 133, MedievalColors.BORDER_GOLD_DARK);
     }
 
     /** 右侧只读「特殊」面板：列出所有 NPC 天生固有的特殊魔法（teleport/heal），不可更换。 */
-    private void renderSpecialPanel(GuiGraphics g) {
+    private void renderSpecialPanel(GuiGraphicsExtractor g) {
         int colX = leftPos + 168;
         int startY = topPos + NpcStrategyMenu.SPELL_Y;
         // 槽区与特殊面板之间的竖向分隔线
-        g.fill(leftPos + 158, startY - 2,
-                leftPos + 159, startY + 3 * NpcStrategyMenu.ROW_PITCH + NpcStrategyMenu.SLOT,
-                MedievalColors.BORDER_GOLD_DARK);
-        g.drawString(font,
+        g.fill(leftPos + 158, startY - 2, leftPos + 159, startY + 3 * NpcStrategyMenu.ROW_PITCH + NpcStrategyMenu.SLOT, MedievalColors.BORDER_GOLD_DARK);
+        g.text(font,
                 I18n.name("gui.wandscape.strategy.category.special", "special").getString(),
                 colX, startY + (NpcStrategyMenu.SLOT - font.lineHeight) / 2,
                 MedievalColors.TEXT_WARM_WHITE);
         int y = startY + NpcStrategyMenu.ROW_PITCH;
         for (String magicId : MagicDef.SPECIAL_SPELLS) {
-            g.drawString(font,
+            g.text(font,
                     I18n.name("magic.wandscape." + magicId, magicId).getString(),
                     colX, y + (NpcStrategyMenu.SLOT - font.lineHeight) / 2,
                     MedievalColors.TEXT_MUTED);
             y += NpcStrategyMenu.ROW_PITCH;
         }
-        g.drawString(font,
+        g.text(font,
                 I18n.name("gui.wandscape.strategy.special.note", "默认使用，不可更换").getString(),
                 colX, startY + 3 * NpcStrategyMenu.ROW_PITCH + (NpcStrategyMenu.SLOT - font.lineHeight) / 2,
                 MedievalColors.TEXT_DIM);
     }
 
     @Override
-    protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
+    protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         String gateReason = currentGateReason(mouseX, mouseY);
         if (gateReason != null) {
-            g.renderComponentTooltip(font, buildGateReasonTooltip(gateReason), mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, buildGateReasonTooltip(gateReason), mouseX, mouseY);
             return;
         }
 
-        super.renderTooltip(g, mouseX, mouseY);
+        super.extractTooltip(g, mouseX, mouseY);
 
         if (this.menu.getCarried().isEmpty() && this.hoveredSlot == null) {
             if (footerWarnKey != null && isInRect(mouseX, mouseY, footerX, footerY, footerW, footerH)) {
-                g.renderComponentTooltip(font, buildGateReasonTooltip(footerWarnKey), mouseX, mouseY);
+                g.setComponentTooltipForNextFrame(font, buildGateReasonTooltip(footerWarnKey), mouseX, mouseY);
             }
         }
     }
@@ -274,7 +267,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
         if (hovered >= 0) {
             if (hovered < NpcStrategyMenu.SPELL_SLOT_COUNT && !menu.getCarried().isEmpty()) {
                 return menu.gateReasonForCarried(hovered);
-            } else if (hovered >= NpcStrategyMenu.SPELL_SLOT_COUNT && hasShiftDown()
+            } else if (hovered >= NpcStrategyMenu.SPELL_SLOT_COUNT && Minecraft.getInstance().hasShiftDown()
                     && !menu.slots.get(hovered).getItem().isEmpty()) {
                 return menu.gateReasonForQuickAdd(menu.slots.get(hovered).getItem());
             }
@@ -315,7 +308,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
      * 底部信息行：常驻显示铁魔法 / 诡厄聚晶的容量或停用状态。
      * 门控拦截原因改由 {@link #renderTooltip} 以仿法师小屋 Tooltip 形式直接在光标处呈现。
      */
-    private void renderThirdPartyFooter(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderThirdPartyFooter(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         footerWarnKey = null;
         footerW = 0;
         footerH = 0;
@@ -360,14 +353,14 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
     }
 
     /** 底部单行信息（裁宽、压暗底，防玻璃底不可读，并记录包围盒供 Tooltip 悬停判定）。 */
-    private void drawInfoLine(GuiGraphics g, String text, int color) {
+    private void drawInfoLine(GuiGraphicsExtractor g, String text, int color) {
         text = font.plainSubstrByWidth(text, imageWidth - 122);
         footerX = leftPos + 8;
         footerY = topPos + imageHeight - font.lineHeight - 3;
         footerW = font.width(text);
         footerH = font.lineHeight;
         g.fill(footerX - 1, footerY - 2, footerX + footerW + 1, footerY + footerH + 1, 0x88000000);
-        g.drawString(font, text, footerX, footerY, color);
+        g.text(font, text, footerX, footerY, color);
     }
 
     /** 门控拦截原因文案（key = 平台前缀，如 iron.needs_spellbook / goety.one_only）。 */
@@ -393,26 +386,29 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
     }
 
     @Override
-    protected void renderSlot(GuiGraphics g, net.minecraft.world.inventory.Slot slot) {
+    protected void extractSlot(GuiGraphicsExtractor g, net.minecraft.world.inventory.Slot slot, int mouseX, int mouseY) {
         if (slot instanceof NpcStrategyMenu.SpellSlot) {
             com.wsteam.wandscape.foundation.ui.vanilla.VanillaPlayerInventory
                     .blitSlotBackground(g, slot.x, slot.y);
         }
-        super.renderSlot(g, slot);
+        super.extractSlot(g, slot, mouseX, mouseY);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         // 面板装饰由 renderBg 绘制；不画 vanilla 标签。
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button == 0 && isInRect(mouseX, mouseY, closeBtnX, closeBtnY, CLOSE_W, CLOSE_H)) {
             onClose();
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -422,7 +418,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
 
     // ── 皮肤工具 ──
 
-    private static void drawGlowBorder(GuiGraphics g, int x, int y, int w, int h, int color) {
+    private static void drawGlowBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         int c0 = color;
         int c1 = (color & 0x00FFFFFF) | 0x66000000;
         g.fill(x, y, x + w, y + 1, c0);

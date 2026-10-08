@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.building.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.network.ShopMaxStockPacket;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
@@ -7,13 +8,12 @@ import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.component.Slider;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -78,7 +78,7 @@ public class ShopScreen extends MedievalScreen {
         displayNames = new Component[itemIds.length];
         for (int i = 0; i < itemIds.length; i++) {
             Identifier rl = Identifier.tryParse(itemIds[i]);
-            var item = rl != null ? BuiltInRegistries.ITEM.get(rl) : null;
+            var item = rl != null ? BuiltInRegistries.ITEM.getValue(rl) : null;
             if (item != null) {
                 icons[i] = new ItemStack(item);
                 displayNames[i] = icons[i].getHoverName();
@@ -140,12 +140,12 @@ public class ShopScreen extends MedievalScreen {
     // ── render ──
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         int x = leftPos + 16;
 
         if (itemIds.length == 0) {
-            g.drawString(font, I18n.name("gui.wandscape.shop.no_goods", "No goods configured."),
+            g.text(font, I18n.name("gui.wandscape.shop.no_goods", "No goods configured."),
                     x, firstRowY() + 4, MedievalColors.TEXT_MUTED);
         }
 
@@ -160,23 +160,23 @@ public class ShopScreen extends MedievalScreen {
 
             // Item icon
             if (i < icons.length && !icons[i].isEmpty()) {
-                g.renderItem(icons[i], x, cy - ICON_SIZE / 2);
+                g.item(icons[i], x, cy - ICON_SIZE / 2);
             }
 
             // Item display name
             Component name = (i < displayNames.length) ? displayNames[i]
                     : Component.literal(itemId);
-            g.drawString(font, name, x + 20, cy - font.lineHeight / 2, textColor);
+            g.text(font, name, x + 20, cy - font.lineHeight / 2, textColor);
 
             // ×cur/max to the right of [+]
             int rightX = leftPos + SLIDER_X + SLIDER_W + BTN_W + 6;
-            g.drawString(font, "×" + cur + "/" + max, rightX, cy - font.lineHeight / 2, textColor);
+            g.text(font, "×" + cur + "/" + max, rightX, cy - font.lineHeight / 2, textColor);
         }
     }
 
     private void adjustMaxStock(String itemId, int newMax) {
         newMax = Math.clamp(newMax, 0, 64);
-        PacketDistributor.sendToServer(new ShopMaxStockPacket(
+        ClientPacketDistributor.sendToServer(new ShopMaxStockPacket(
                 buildingId, buildingPos, colonyId, itemId, newMax));
     }
 }

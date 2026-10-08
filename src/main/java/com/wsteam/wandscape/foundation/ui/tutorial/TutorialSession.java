@@ -1,10 +1,10 @@
 package com.wsteam.wandscape.foundation.ui.tutorial;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.tutorial.network.TutorialProgressSyncPacket;
 
 import com.wsteam.wandscape.content.tutorial.network.TutorialProgressUpdatePacket;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import net.minecraft.client.Minecraft;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Client-side rendering state for the onboarding tutorial. The step index is
@@ -35,8 +35,8 @@ public final class TutorialSession {
             toastShown = true;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                mc.player.displayClientMessage(
-                        I18n.name("message.wandscape.tutorial.toast", "§e[新手引导] §f跟随引导，逐步建设你的魔法小镇！"), true);
+                mc.player.sendOverlayMessage(
+                        I18n.name("message.wandscape.tutorial.toast", "§e[新手引导] §f跟随引导，逐步建设你的魔法小镇！"));
             }
         }
     }
@@ -54,6 +54,6 @@ public final class TutorialSession {
     /** Dismiss the guide (× button); persisted via the server. */
     public static void dismiss() {
         dismissed = true;
-        PacketDistributor.sendToServer(new TutorialProgressUpdatePacket(true));
+        ClientPacketDistributor.sendToServer(new TutorialProgressUpdatePacket(true));
     }
 }

@@ -1,6 +1,5 @@
 package com.wsteam.wandscape.content.road.client;
-import com.wsteam.wandscape.content.task.component.Position;
-import com.wsteam.wandscape.content.task.ecs.World;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.wsteam.wandscape.content.road.client.studio.RoadStudioOverlay;
@@ -52,7 +51,7 @@ public final class SplineEditorController {
 
         double sens = mc.options.sensitivity().get() * 0.6 + 0.2;
         double mult = sens * sens * sens * 8.0;
-        int invertY = mc.options.invertYMouse().get() ? -1 : 1;
+        int invertY = mc.options.invertMouseY().get() ? -1 : 1;
 
         float deltaYaw = (float) (dx * mult * 0.15);
         float deltaPitch = (float) (dy * mult * 0.15 * invertY);
@@ -98,7 +97,7 @@ public final class SplineEditorController {
         if (mc.mouseHandler == null) return;
 
         boolean uiWantsMouse = RoadEditorInputHelper.wantsMouse();
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         int button = event.getButton();
         int action = event.getAction();
 
@@ -158,7 +157,7 @@ public final class SplineEditorController {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         boolean rightDown = (window != 0L && GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS)
                 || mc.mouseHandler.isRightPressed();
         boolean uiWantsKb = RoadEditorInputHelper.wantsKeyboard();
@@ -228,11 +227,11 @@ public final class SplineEditorController {
 
     static void onRenderLevelStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
         if (!SplineEditorClientState.isEditing()) return;
-        if (event.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY) return;
+        if (!(event instanceof net.neoforged.neoforge.client.event.RenderLevelStageEvent.AfterSky)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
 
         // Frame-time delta
         long now = System.nanoTime();
@@ -246,7 +245,7 @@ public final class SplineEditorController {
 
         // 3D Gizmo hover & drag at full frame rate (60-144+ FPS)
         if (!cameraActive && !uiWantsMouse && mc.screen == null) {
-            Vec3 rayOrigin = mc.gameRenderer.getMainCamera().getPosition();
+            Vec3 rayOrigin = mc.gameRenderer.getMainCamera().position();
             Vec3 rayDir = SplineEditorInputHandler.getMouseWorldRay(mc);
             if (RoadPlacementState.getActiveTool() == RoadPlacementState.ToolMode.SPLINE) {
                 if (SplineEditorClientState.isDragging()) {
@@ -324,14 +323,8 @@ public final class SplineEditorController {
     static void onMovementInputUpdate(MovementInputUpdateEvent event) {
         if (!SplineEditorClientState.isEditing()) return;
         var input = event.getInput();
-        input.forwardImpulse = 0;
-        input.leftImpulse = 0;
-        input.up = false;
-        input.down = false;
-        input.left = false;
-        input.right = false;
-        input.jumping = false;
-        input.shiftKeyDown = false;
+        input.moveVector = net.minecraft.world.phys.Vec2.ZERO;
+        input.keyPresses = net.minecraft.world.entity.player.Input.EMPTY;
     }
 
     static void onMouseScroll(net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent event) {
@@ -394,15 +387,15 @@ public final class SplineEditorController {
                 if (SplineEditorClientState.isTopDown()) {
                     SplineEditorClientState.exitTopDown();
                     if (mc.player != null) {
-                        mc.player.displayClientMessage(
-                                net.minecraft.network.chat.Component.literal("[SplineEditor] §7Top-down view off — G to re-enable"), true);
+                        mc.player.sendOverlayMessage(
+                                net.minecraft.network.chat.Component.literal("[SplineEditor] §7Top-down view off — G to re-enable"));
                     }
                 } else {
                     SplineEditorClientState.enterTopDown();
                     if (mc.player != null) {
-                        mc.player.displayClientMessage(
+                        mc.player.sendOverlayMessage(
                                 net.minecraft.network.chat.Component.literal(
-                                        "[SplineEditor] §aTop-down view on — RMB drag rotate, WASD pan, Scroll zoom, G to exit"), true);
+                                        "[SplineEditor] §aTop-down view on — RMB drag rotate, WASD pan, Scroll zoom, G to exit"));
                     }
                 }
             }
@@ -453,7 +446,7 @@ public final class SplineEditorController {
         if (model.getPoints().isEmpty() || activeTemplate == null || activeTemplate.getBlocks().isEmpty()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("§cCannot build: empty model or template"), true);
+                mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§cCannot build: empty model or template"));
             }
             return;
         }
@@ -535,11 +528,11 @@ public final class SplineEditorController {
         
         if (tiles.isEmpty()) return;
 
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new SplineBuildPacket(tiles.toString(), splineJson.toString()));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new SplineBuildPacket(tiles.toString(), splineJson.toString()));
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
-            mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("§aSent build task with " + tiles.size() + " blocks and " + splineJson.size() + " spline points!"), true);
+            mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§aSent build task with " + tiles.size() + " blocks and " + splineJson.size() + " spline points!"));
         }
     }
 

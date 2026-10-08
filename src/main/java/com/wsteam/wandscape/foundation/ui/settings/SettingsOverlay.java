@@ -6,9 +6,7 @@ import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
@@ -85,7 +83,7 @@ public final class SettingsOverlay {
         if (mc.isLocalServer()) {
             return true;
         }
-        return mc.player.hasPermissions(2);
+        return mc.player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
     }
 
 /** 本页是否至少有一项当前可改：客户端专属项不受管理员门控，所以只读横幅不能只看 canModifySettings()。 */
@@ -248,11 +246,11 @@ public final class SettingsOverlay {
     // ── Render Pipeline ──
     // ═══════════════════════════════════════════════════════════════
 
-    public static void render(GuiGraphics g, Font font, int screenW, int screenH, double mx, double my) {
+    public static void render(GuiGraphicsExtractor g, Font font, int screenW, int screenH, double mx, double my) {
         if (!isActive()) return;
 
         // 1. Semi-transparent backdrop over game world
-        g.fill(RenderType.guiOverlay(), 0, 0, screenW, screenH, 0, BG_BACKDROP);
+        g.fill(0, 0, screenW, screenH, BG_BACKDROP);
 
         // 2. Top Header Bar
         renderHeader(g, font, screenW, mx, my);
@@ -267,15 +265,15 @@ public final class SettingsOverlay {
         renderToast(g, font, screenW, screenH);
     }
 
-    private static void renderHeader(GuiGraphics g, Font font, int screenW, double mx, double my) {
-        g.fill(RenderType.guiOverlay(), 0, 0, screenW, HEADER_H, 0, HEADER_BG);
-        g.fill(RenderType.guiOverlay(), 0, HEADER_H - 1, screenW, HEADER_H, 0, BORDER_GOLD);
+    private static void renderHeader(GuiGraphicsExtractor g, Font font, int screenW, double mx, double my) {
+        g.fill(0, 0, screenW, HEADER_H, HEADER_BG);
+        g.fill(0, HEADER_H - 1, screenW, HEADER_H, BORDER_GOLD);
 
         HeaderLayout lo = layoutHeader(font, screenW);
 
         // Title on the left (if visible)
         if (!lo.titleDraw().isEmpty()) {
-            g.drawString(font, lo.titleDraw(), lo.titleX(), lo.titleY(), WandscapeTheme.COLOR_TEXT_ACTIVE, false);
+            g.text(font, lo.titleDraw(), lo.titleX(), lo.titleY(), WandscapeTheme.COLOR_TEXT_ACTIVE, false);
         }
 
         int btnY = lo.closeY();
@@ -292,39 +290,39 @@ public final class SettingsOverlay {
             boolean hover = mx >= tabX && mx <= tabX + tabW && my >= btnY && my <= btnY + btnH;
 
             int bg = active ? 0xFF2A3240 : (hover ? 0x883E4A5E : 0x441E242E);
-            g.fill(RenderType.guiOverlay(), tabX, btnY, tabX + tabW, btnY + btnH, 0, bg);
+            g.fill(tabX, btnY, tabX + tabW, btnY + btnH, bg);
             if (active) {
-                g.fill(RenderType.guiOverlay(), tabX, btnY + btnH - 2, tabX + tabW, btnY + btnH, 0, BORDER_GOLD);
+                g.fill(tabX, btnY + btnH - 2, tabX + tabW, btnY + btnH, BORDER_GOLD);
             }
             int textColor = active ? WandscapeTheme.COLOR_TEXT_ACTIVE : (hover ? 0xFFFFFFFF : WandscapeTheme.COLOR_TEXT_NORMAL);
-            g.drawString(font, label, tabX + (tabW - font.width(label)) / 2, btnY + 7, textColor, false);
+            g.text(font, label, tabX + (tabW - font.width(label)) / 2, btnY + 7, textColor, false);
         }
 
         // Close / Exit Button [返回 (ESC)]
         boolean closeHover = lo.isCloseHovered(mx, my);
         int closeBg = closeHover ? 0xCCE53935 : 0x883A2020;
-        g.fill(RenderType.guiOverlay(), lo.closeX(), lo.closeY(), lo.closeX() + lo.closeW(), lo.closeY() + lo.closeH(), 0, closeBg);
+        g.fill(lo.closeX(), lo.closeY(), lo.closeX() + lo.closeW(), lo.closeY() + lo.closeH(), closeBg);
         String closeText = I18n.string("gui.wandscape.settings.close", "返回 (ESC)");
-        g.drawString(font, closeText, lo.closeX() + (lo.closeW() - font.width(closeText)) / 2, lo.closeY() + 7, 0xFFFFFFFF, false);
+        g.text(font, closeText, lo.closeX() + (lo.closeW() - font.width(closeText)) / 2, lo.closeY() + 7, 0xFFFFFFFF, false);
     }
 
-    private static void renderToolbar(GuiGraphics g, Font font, int screenW, double mx, double my) {
+    private static void renderToolbar(GuiGraphicsExtractor g, Font font, int screenW, double mx, double my) {
         int y = HEADER_H;
-        g.fill(RenderType.guiOverlay(), 0, y, screenW, y + TOOLBAR_H, 0, TOOLBAR_BG);
+        g.fill(0, y, screenW, y + TOOLBAR_H, TOOLBAR_BG);
 
         boolean canEdit = canModifySettings();
 
         // Status / prompt
         if (!tabHasEditableItem()) {
             String hint = I18n.string("gui.wandscape.settings.hint.readonly", "只读模式：仅管理员 (OP 等级 2) 可修改设置");
-            g.drawString(font, hint, 20, y + 8, 0xFFFFB74D, false);
+            g.text(font, hint, 20, y + 8, 0xFFFFB74D, false);
         } else {
             String hint = (activeTab == SettingTab.PACKAGES)
                     ? I18n.string("gui.wandscape.settings.hint.packages",
                             "管理已加载的建筑包。停用的建筑包将不会在建造栏中显示（即时生效）")
                     : I18n.string("gui.wandscape.settings.hint.general",
                             "配置项修改即时生效并自动持久化保存（支持热重载）");
-            g.drawString(font, hint, 20, y + 8, WandscapeTheme.COLOR_TEXT_DIM, false);
+            g.text(font, hint, 20, y + 8, WandscapeTheme.COLOR_TEXT_DIM, false);
         }
 
         // Reset Page Defaults button on the right
@@ -335,14 +333,14 @@ public final class SettingsOverlay {
         boolean rHover = canEdit && mx >= rBtnX && mx <= rBtnX + rBtnW && my >= rBtnY && my <= rBtnY + rBtnH;
         int rBg = canEdit ? (rHover ? 0xFFC8A040 : 0x44262E3B) : 0x221E242E;
         int rTextColor = canEdit ? (rHover ? 0xFF111214 : WandscapeTheme.COLOR_TEXT_NORMAL) : 0xFF555555;
-        g.fill(RenderType.guiOverlay(), rBtnX, rBtnY, rBtnX + rBtnW, rBtnY + rBtnH, 0, rBg);
+        g.fill(rBtnX, rBtnY, rBtnX + rBtnW, rBtnY + rBtnH, rBg);
         String rText = canEdit
                 ? I18n.string("gui.wandscape.settings.reset_tab", "恢复本页默认")
                 : I18n.string("gui.wandscape.settings.reset_locked", "锁定 (需 OP)");
-        g.drawString(font, rText, rBtnX + (rBtnW - font.width(rText)) / 2, rBtnY + 5, rTextColor, false);
+        g.text(font, rText, rBtnX + (rBtnW - font.width(rText)) / 2, rBtnY + 5, rTextColor, false);
     }
 
-    private static void renderSettingsList(GuiGraphics g, Font font, int screenW, int screenH, double mx, double my) {
+    private static void renderSettingsList(GuiGraphicsExtractor g, Font font, int screenW, int screenH, double mx, double my) {
         int listY = HEADER_H + TOOLBAR_H + 8;
         int listH = screenH - listY - 10;
         int listW = Math.min(screenW - 40, 780);
@@ -369,25 +367,25 @@ public final class SettingsOverlay {
         if (maxScroll > 0) {
             int sbX = padX + listW + 4;
             int sbW = 4;
-            g.fill(RenderType.guiOverlay(), sbX, listY, sbX + sbW, listY + listH, 0, 0x33FFFFFF);
+            g.fill(sbX, listY, sbX + sbW, listY + listH, 0x33FFFFFF);
             int thumbH = Math.max(20, (int) ((float) listH / totalContentH * listH));
             int thumbY = listY + (int) ((float) scrollOffset / maxScroll * (listH - thumbH));
-            g.fill(RenderType.guiOverlay(), sbX, thumbY, sbX + sbW, thumbY + thumbH, 0, BORDER_GOLD);
+            g.fill(sbX, thumbY, sbX + sbW, thumbY + thumbH, BORDER_GOLD);
         }
     }
 
-    private static void renderSettingCard(GuiGraphics g, Font font, int x, int y, int w, int h,
+    private static void renderSettingCard(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
                                          SettingItem item, double mx, double my) {
         boolean cardHover = mx >= x && mx <= x + w && my >= y && my <= y + h;
-        g.fill(RenderType.guiOverlay(), x, y, x + w, y + h, 0, cardHover ? CARD_BG_HOVER : CARD_BG);
-        g.fill(RenderType.guiOverlay(), x, y, x + w, y + 1, 0, cardHover ? BORDER_GOLD : WandscapeTheme.COLOR_BORDER_NORMAL);
-        g.fill(RenderType.guiOverlay(), x, y + h - 1, x + w, y + h, 0, WandscapeTheme.COLOR_BORDER_NORMAL);
+        g.fill(x, y, x + w, y + h, cardHover ? CARD_BG_HOVER : CARD_BG);
+        g.fill(x, y, x + w, y + 1, cardHover ? BORDER_GOLD : WandscapeTheme.COLOR_BORDER_NORMAL);
+        g.fill(x, y + h - 1, x + w, y + h, WandscapeTheme.COLOR_BORDER_NORMAL);
 
         boolean canEdit = item.canModify();
 
         // ── Left: Info ──
         int titleColor = cardHover ? WandscapeTheme.COLOR_TEXT_ACTIVE : 0xFFFFFFFF;
-        g.drawString(font, item.title(), x + 10, y + 8, titleColor, false);
+        g.text(font, item.title(), x + 10, y + 8, titleColor, false);
 
         int badgeX = x + 10 + font.width(item.title()) + 8;
 
@@ -421,10 +419,10 @@ public final class SettingsOverlay {
         }
 
         // Key path
-        g.drawString(font, item.key(), badgeX + 4, y + 8, 0xFF666666, false);
+        g.text(font, item.key(), badgeX + 4, y + 8, 0xFF666666, false);
 
         // Line 2: 默认值。介绍文案与取值区间都不上屏——横排一行放不下，截断后只剩半句废话。
-        g.drawString(font, item.defaultHint(), x + 10, y + 24, 0xFFAAAAAA, false);
+        g.text(font, item.defaultHint(), x + 10, y + 24, 0xFFAAAAAA, false);
 
         // ── Right: Controls ──
         int ctrlRight = x + w - 10;
@@ -438,9 +436,9 @@ public final class SettingsOverlay {
         boolean rstHover = canReset && mx >= rstBtnX && mx <= rstBtnX + rstBtnW && my >= rstBtnY && my <= rstBtnY + rstBtnH;
         int rstBg = canReset ? (rstHover ? 0xFFC8A040 : 0x663E4A5E) : 0x221E242E;
         int rstTextColor = canReset ? (rstHover ? 0xFF111214 : 0xFFFFFFFF) : 0xFF555555;
-        g.fill(RenderType.guiOverlay(), rstBtnX, rstBtnY, rstBtnX + rstBtnW, rstBtnY + rstBtnH, 0, rstBg);
+        g.fill(rstBtnX, rstBtnY, rstBtnX + rstBtnW, rstBtnY + rstBtnH, rstBg);
         String rstLabel = I18n.string("gui.wandscape.settings.reset", "默认");
-        g.drawString(font, rstLabel, rstBtnX + (rstBtnW - font.width(rstLabel)) / 2, rstBtnY + 7, rstTextColor, false);
+        g.text(font, rstLabel, rstBtnX + (rstBtnW - font.width(rstLabel)) / 2, rstBtnY + 7, rstTextColor, false);
 
         int controlAreaRight = rstBtnX - 8;
 
@@ -463,11 +461,11 @@ public final class SettingsOverlay {
                     bg = val ? (bHover ? 0xFFD4AF37 : 0xFFC8A040) : (bHover ? 0x883E4A5E : 0x44262E3B);
                     txtColor = val ? 0xFF111214 : (bHover ? 0xFFFFFFFF : 0xFF888888);
                 }
-                g.fill(RenderType.guiOverlay(), btnX, btnY, btnX + btnW, btnY + btnH, 0, bg);
+                g.fill(btnX, btnY, btnX + btnW, btnY + btnH, bg);
                 String btnText = val
                         ? I18n.string("gui.wandscape.settings.toggle_on", "开启 [ON]")
                         : I18n.string("gui.wandscape.settings.toggle_off", "关闭 [OFF]");
-                g.drawString(font, btnText, btnX + (btnW - font.width(btnText)) / 2, btnY + 7, txtColor, false);
+                g.text(font, btnText, btnX + (btnW - font.width(btnText)) / 2, btnY + 7, txtColor, false);
             }
             case DOUBLE_STEP, INT_STEP -> {
                 int btnSize = 22;
@@ -483,19 +481,19 @@ public final class SettingsOverlay {
                 // [-]
                 int minusBg = canEdit ? (minusHover ? 0x883E4A5E : 0x44262E3B) : 0x221E242E;
                 int minusTxt = canEdit ? 0xFFFFFFFF : 0xFF555555;
-                g.fill(RenderType.guiOverlay(), minusX, btnY, minusX + btnSize, btnY + btnSize, 0, minusBg);
-                g.drawString(font, "-", minusX + (btnSize - font.width("-")) / 2, btnY + 7, minusTxt, false);
+                g.fill(minusX, btnY, minusX + btnSize, btnY + btnSize, minusBg);
+                g.text(font, "-", minusX + (btnSize - font.width("-")) / 2, btnY + 7, minusTxt, false);
 
                 // Value box
-                g.fill(RenderType.guiOverlay(), valX, btnY, valX + valBoxW, btnY + btnSize, 0, 0x66161B24);
+                g.fill(valX, btnY, valX + valBoxW, btnY + btnSize, 0x66161B24);
                 String valStr = item.formatValue();
-                g.drawString(font, valStr, valX + (valBoxW - font.width(valStr)) / 2, btnY + 7, canEdit ? 0xFFFFFFFF : 0xFFAAAAAA, false);
+                g.text(font, valStr, valX + (valBoxW - font.width(valStr)) / 2, btnY + 7, canEdit ? 0xFFFFFFFF : 0xFFAAAAAA, false);
 
                 // [+]
                 int plusBg = canEdit ? (plusHover ? 0x883E4A5E : 0x44262E3B) : 0x221E242E;
                 int plusTxt = canEdit ? 0xFFFFFFFF : 0xFF555555;
-                g.fill(RenderType.guiOverlay(), plusX, btnY, plusX + btnSize, btnY + btnSize, 0, plusBg);
-                g.drawString(font, "+", plusX + (btnSize - font.width("+")) / 2, btnY + 7, plusTxt, false);
+                g.fill(plusX, btnY, plusX + btnSize, btnY + btnSize, plusBg);
+                g.text(font, "+", plusX + (btnSize - font.width("+")) / 2, btnY + 7, plusTxt, false);
             }
             case OPTIONS -> {
                 int btnSize = 22;
@@ -511,31 +509,31 @@ public final class SettingsOverlay {
                 // [<]
                 int prevBg = canEdit ? (prevHover ? 0x883E4A5E : 0x44262E3B) : 0x221E242E;
                 int prevTxt = canEdit ? 0xFFFFFFFF : 0xFF555555;
-                g.fill(RenderType.guiOverlay(), prevX, btnY, prevX + btnSize, btnY + btnSize, 0, prevBg);
-                g.drawString(font, "<", prevX + (btnSize - font.width("<")) / 2, btnY + 7, prevTxt, false);
+                g.fill(prevX, btnY, prevX + btnSize, btnY + btnSize, prevBg);
+                g.text(font, "<", prevX + (btnSize - font.width("<")) / 2, btnY + 7, prevTxt, false);
 
                 // Value box
-                g.fill(RenderType.guiOverlay(), valX, btnY, valX + valBoxW, btnY + btnSize, 0, 0x66161B24);
+                g.fill(valX, btnY, valX + valBoxW, btnY + btnSize, 0x66161B24);
                 String optStr = item.formatValue();
-                g.drawString(font, optStr, valX + (valBoxW - font.width(optStr)) / 2, btnY + 7, canEdit ? 0xFFFFFFFF : 0xFFAAAAAA, false);
+                g.text(font, optStr, valX + (valBoxW - font.width(optStr)) / 2, btnY + 7, canEdit ? 0xFFFFFFFF : 0xFFAAAAAA, false);
 
                 // [>]
                 int nextBg = canEdit ? (nextHover ? 0x883E4A5E : 0x44262E3B) : 0x221E242E;
                 int nextTxt = canEdit ? 0xFFFFFFFF : 0xFF555555;
-                g.fill(RenderType.guiOverlay(), nextX, btnY, nextX + btnSize, btnY + btnSize, 0, nextBg);
-                g.drawString(font, ">", nextX + (btnSize - font.width(">")) / 2, btnY + 7, nextTxt, false);
+                g.fill(nextX, btnY, nextX + btnSize, btnY + btnSize, nextBg);
+                g.text(font, ">", nextX + (btnSize - font.width(">")) / 2, btnY + 7, nextTxt, false);
             }
         }
     }
 
-    private static void drawBadge(GuiGraphics g, Font font, int x, int y, String text, int textColor, int bgColor) {
+    private static void drawBadge(GuiGraphicsExtractor g, Font font, int x, int y, String text, int textColor, int bgColor) {
         int w = font.width(text) + 6;
         int h = font.lineHeight + 2;
-        g.fill(RenderType.guiOverlay(), x, y, x + w, y + h, 0, bgColor);
-        g.drawString(font, text, x + 3, y + 2, textColor, false);
+        g.fill(x, y, x + w, y + h, bgColor);
+        g.text(font, text, x + 3, y + 2, textColor, false);
     }
 
-    private static void renderToast(GuiGraphics g, Font font, int screenW, int screenH) {
+    private static void renderToast(GuiGraphicsExtractor g, Font font, int screenW, int screenH) {
         if (System.currentTimeMillis() > toastExpiryTime || toastMessage.isEmpty()) return;
 
         int toastW = font.width(toastMessage) + 24;
@@ -543,9 +541,9 @@ public final class SettingsOverlay {
         int tx = (screenW - toastW) / 2;
         int ty = screenH - toastH - 16;
 
-        g.fill(RenderType.guiOverlay(), tx, ty, tx + toastW, ty + toastH, 0, 0xEE1E242E);
-        g.fill(RenderType.guiOverlay(), tx, ty, tx + toastW, ty + 1, 0, BORDER_GOLD);
-        g.drawString(font, toastMessage, tx + 12, ty + 7, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
+        g.fill(tx, ty, tx + toastW, ty + toastH, 0xEE1E242E);
+        g.fill(tx, ty, tx + toastW, ty + 1, BORDER_GOLD);
+        g.text(font, toastMessage, tx + 12, ty + 7, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -605,7 +603,7 @@ public final class SettingsOverlay {
 
         if (my >= listY && my <= listY + listH && mx >= padX && mx <= padX + listW) {
             List<SettingItem> items = SettingsRegistry.getItems(activeTab);
-            boolean shift = Screen.hasShiftDown();
+            boolean shift = Minecraft.getInstance().hasShiftDown();
 
             for (int i = 0; i < items.size(); i++) {
                 int cy = listY - scrollOffset + i * (CARD_H + CARD_GAP);

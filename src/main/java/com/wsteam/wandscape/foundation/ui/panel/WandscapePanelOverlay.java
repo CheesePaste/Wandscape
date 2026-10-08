@@ -2,17 +2,14 @@ package com.wsteam.wandscape.foundation.ui.panel;
 import com.wsteam.wandscape.content.building.ui.BuildingSelectionOverlay;
 import com.wsteam.wandscape.content.task.ui.TaskManagementOverlay;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.wsteam.wandscape.content.building.projection.client.BuildPopPanelOverlay;
-import com.wsteam.wandscape.content.building.projection.client.BuildingDebugClientState;
 import com.wsteam.wandscape.content.building.projection.client.ProjectionClientState;
 import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -56,7 +53,7 @@ public final class WandscapePanelOverlay {
         if (mc.level == null || mc.player == null) return;
         if (mc.screen != null) return;
 
-        GuiGraphics g = event.getGuiGraphics();
+        GuiGraphicsExtractor g = event.getGuiGraphics();
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
 
@@ -64,14 +61,8 @@ public final class WandscapePanelOverlay {
         double mx = mc.mouseHandler.xpos() / guiScale;
         double my = mc.mouseHandler.ypos() / guiScale;
 
-        // Flush any pending HUD batches (chat text etc.) BEFORE rendering the panel, so the
-        // panel content composites above them instead of sharing a sorted text buffer.
-        g.flush();
-
-        // Clear the depth buffer so depth-tested panel elements (sidebar icons, 3D previews)
-        // are not culled by depth written by earlier HUD/chat batches.
-        RenderSystem.clearDepth(1.0);
-        RenderSystem.clear(256, Minecraft.ON_OSX);
+        // Extract the panel into a separate layer above the existing HUD.
+        g.nextStratum();
 
         // Building selection bar
         BuildingSelectionOverlay.render(g, mc.font, screenW, screenH, mx, my);
@@ -82,37 +73,34 @@ public final class WandscapePanelOverlay {
         // Task & Mage Management Hub (dedicated spacious overlay — hides top bar & sidebar)
         if (WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.TASKS) {
             TaskManagementOverlay.render(g, mc.font, screenW, screenH, mx, my);
-            g.bufferSource().endBatch(RenderType.guiOverlay());
-            g.flush();
+            g.nextStratum();
             return;
         }
 
         // Settings Center Hub (dedicated spacious overlay — hides top bar & sidebar)
         if (WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.SETTINGS) {
             com.wsteam.wandscape.foundation.ui.settings.SettingsOverlay.render(g, mc.font, screenW, screenH, mx, my);
-            g.bufferSource().endBatch(RenderType.guiOverlay());
-            g.flush();
+            g.nextStratum();
             return;
         }
 
         renderFills(g, mc.font, screenW, screenH, mx, my);
-        g.bufferSource().endBatch(RenderType.guiOverlay());
         renderTexts(g, mc.font, screenW, screenH, mx, my);
 
         // Push the panel's remaining text/previews out in this pass so they stay above chat.
-        g.flush();
+        g.nextStratum();
     }
 
     // ═══════════════════════════════════════════════════════════════
     // ── Fills ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static void renderFills(GuiGraphics g, Font font, int screenW, int screenH, double mx, double my) {
+    private static void renderFills(GuiGraphicsExtractor g, Font font, int screenW, int screenH, double mx, double my) {
         // 1. Top bar background
         UUID cid = WandscapePanelState.getColonyId();
         if (cid != null) {
-            g.fill(RenderType.guiOverlay(), 0, 0, screenW, TOP_BAR_H, 0, BAR_BG);
-            g.fill(RenderType.guiOverlay(), 0, TOP_BAR_H - 1, screenW, TOP_BAR_H, 0, 0xFFC8A040);
+            g.fill(0, 0, screenW, TOP_BAR_H, BAR_BG);
+            g.fill(0, TOP_BAR_H - 1, screenW, TOP_BAR_H, 0xFFC8A040);
         }
 
         // 2. Sidebar
@@ -123,12 +111,12 @@ public final class WandscapePanelOverlay {
     // ── Sidebar ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static void renderSidebar(GuiGraphics g, int screenW, int screenH, double mx, double my) {
+    private static void renderSidebar(GuiGraphicsExtractor g, int screenW, int screenH, double mx, double my) {
         int x = 0;
         int y = TOP_BAR_H;
         int h = screenH - TOP_BAR_H;
 
-        g.fill(RenderType.guiOverlay(), x, y, x + SIDEBAR_W, y + h, 0, SIDEBAR_BG);
+        g.fill(x, y, x + SIDEBAR_W, y + h, SIDEBAR_BG);
 
         int startY = y + 8;
         int totalIconH = SIDEBAR_ICON_S + SIDEBAR_GAP;
@@ -156,7 +144,7 @@ public final class WandscapePanelOverlay {
     // ── Texts ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static void renderTexts(GuiGraphics g, Font font, int screenW, int screenH, double mx, double my) {
+    private static void renderTexts(GuiGraphicsExtractor g, Font font, int screenW, int screenH, double mx, double my) {
         UUID cid = WandscapePanelState.getColonyId();
         if (cid != null) {
             renderTopBar(g, font, screenW, mx, my);
@@ -190,7 +178,7 @@ public final class WandscapePanelOverlay {
                 default -> null;
             };
             if (tip != null) {
-                g.renderTooltip(font, tip, (int) mx, (int) my);
+                g.setTooltipForNextFrame(font, tip, (int) mx, (int) my);
             }
         }
     }
@@ -199,7 +187,7 @@ public final class WandscapePanelOverlay {
     // ── Top bar HUD ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static void renderTopBar(GuiGraphics g, Font font, int screenW, double mx, double my) {
+    private static void renderTopBar(GuiGraphicsExtractor g, Font font, int screenW, double mx, double my) {
         int lvl = WandscapePanelState.getColonyLevel();
         String name = WandscapePanelState.getColonyName();
         UUID cid = WandscapePanelState.getColonyId();
@@ -243,7 +231,7 @@ public final class WandscapePanelOverlay {
         x += font.width(wonderStr) + 10;
 
         // 5. Day
-        long day = mc.level != null ? mc.level.getDayTime() / 24000 + 1 : 1;
+        long day = mc.level != null ? mc.level.getOverworldClockTime() / 24000 + 1 : 1;
         String dayText = I18n.name("gui.wandscape.panel.day", "Day %s", day).getString();
         drawText(g, font, dayText, x, textY1, WandscapeTheme.COLOR_TEXT_DIM);
         x += font.width(dayText) + 10;
@@ -273,7 +261,7 @@ public final class WandscapePanelOverlay {
 
         if (helpHover) {
             String keyName = com.wsteam.wandscape.WandscapeClient.GUIDEBOOK_TOGGLE.getTranslatedKeyMessage().getString();
-            g.renderTooltip(font, I18n.name("gui.wandscape.panel.open_guidebook", "打开指南 (%s)", keyName), (int) mx, (int) my);
+            g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.panel.open_guidebook", "打开指南 (%s)", keyName), (int) mx, (int) my);
         }
 
         // ── Row 2: element icons + amounts ──
@@ -283,7 +271,7 @@ public final class WandscapePanelOverlay {
         renderElementIcons(g, font, 4, y2, textY2, s2);
     }
 
-    private static void renderElementIcons(GuiGraphics g, Font font, int startX, int y, int textY, int s) {
+    private static void renderElementIcons(GuiGraphicsExtractor g, Font font, int startX, int y, int textY, int s) {
         int x = startX;
 
         String[] elementIds = {"earth", "wood", "water", "fire", "metal", "wind", "dark"};
@@ -312,7 +300,7 @@ public final class WandscapePanelOverlay {
     // ── Stats content ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static void renderStatsContent(GuiGraphics g, Font font, int screenW, int screenH) {
+    private static void renderStatsContent(GuiGraphicsExtractor g, Font font, int screenW, int screenH) {
         var stats = WandscapePanelState.getStatsSummary();
 
         int boxW = 380;
@@ -359,10 +347,8 @@ public final class WandscapePanelOverlay {
     // ── Text helpers ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static void drawText(GuiGraphics g, Font font, String text, float x, float y, int color) {
-        font.drawInBatch(text, x, y, color, false,
-                g.pose().last().pose(), g.bufferSource(),
-                Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+    private static void drawText(GuiGraphicsExtractor g, Font font, String text, float x, float y, int color) {
+        g.text(font, text, (int) x, (int) y, color, false);
     }
 
     // ═══════════════════════════════════════════════════════════════

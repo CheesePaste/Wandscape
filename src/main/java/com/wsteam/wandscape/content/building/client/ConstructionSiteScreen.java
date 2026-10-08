@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.building.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.network.ConstructionSiteDataPacket;
 import com.wsteam.wandscape.content.building.network.ConstructionSiteDataPacket.MaterialEntry;
 import com.wsteam.wandscape.content.building.projection.network.BuildingActionPacket;
@@ -10,13 +11,12 @@ import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.component.ScrollableList;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -99,27 +99,27 @@ public class ConstructionSiteScreen extends MedievalScreen {
 
         list = new ScrollableList<MaterialEntry>(contentX, listY, PW - 16, listH, 20) {
             @Override
-            protected void renderRow(GuiGraphics g, MaterialEntry item, int x, int y, int index,
+            protected void renderRow(GuiGraphicsExtractor g, MaterialEntry item, int x, int y, int index,
                                      boolean selected, boolean hovered) {
                 var font = Minecraft.getInstance().font;
-                var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(item.blockId()));
+                var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(item.blockId()));
                 if (registryItem != null && registryItem != Items.AIR) {
-                    g.renderItem(new ItemStack(registryItem), x, y + 1);
+                    g.item(new ItemStack(registryItem), x, y + 1);
                 }
                 Component name = (registryItem != null && registryItem != Items.AIR)
                         ? new ItemStack(registryItem).getHoverName()
                         : Component.literal(item.blockId());
-                g.drawString(font, name, x + 20, y + 2,
+                g.text(font, name, x + 20, y + 2,
                         selected ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_MUTED);
 
                 // Middle: required quantity, right-aligned to MID_COL_X.
                 String countText = "x" + item.required();
-                g.drawString(font, countText, x + MID_COL_X - font.width(countText), y + 2,
+                g.text(font, countText, x + MID_COL_X - font.width(countText), y + 2,
                         MedievalColors.TEXT_MUTED);
 
                 // Right: supply status, right-aligned to the row edge.
                 String statusText = statusText(item.status());
-                g.drawString(font, statusText,
+                g.text(font, statusText,
                         x + getWidth() - scrollbarWidth - font.width(statusText) - 6, y + 2,
                         statusColor(item.status()));
             }
@@ -143,20 +143,20 @@ public class ConstructionSiteScreen extends MedievalScreen {
     private void onWithdraw() {
         if (buildingId == null) return;
         if (kind == ConstructionSiteDataPacket.KIND_ROAD) {
-            PacketDistributor.sendToServer(new RoadWithdrawPacket(buildingId));
+            ClientPacketDistributor.sendToServer(new RoadWithdrawPacket(buildingId));
         } else {
-            PacketDistributor.sendToServer(new BuildingActionPacket(buildingId, "cancel"));
+            ClientPacketDistributor.sendToServer(new BuildingActionPacket(buildingId, "cancel"));
         }
         Minecraft.getInstance().setScreen(null);
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int textX = leftPos + 8;
         int lineY = topPos + headerHeight + TIME_LINE1_Y;
-        g.drawString(font, I18n.name("gui.wandscape.constructionsite.start_time", "预计开工").getString()
+        g.text(font, I18n.name("gui.wandscape.constructionsite.start_time", "预计开工").getString()
                 + ": " + startLabel(), textX, lineY, MedievalColors.TEXT_WARM_WHITE);
-        g.drawString(font, I18n.name("gui.wandscape.constructionsite.complete_time", "预计完工").getString()
+        g.text(font, I18n.name("gui.wandscape.constructionsite.complete_time", "预计完工").getString()
                 + ": " + completeLabel(), textX, lineY + TIME_LINE_GAP, MedievalColors.TEXT_WARM_WHITE);
     }
 

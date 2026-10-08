@@ -7,8 +7,7 @@ import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 
 /**
@@ -60,7 +59,7 @@ public final class BuildPopPanelOverlay {
 
     public static boolean isActive() {
         Minecraft mc = Minecraft.getInstance();
-        long window = (mc != null && mc.getWindow() != null) ? mc.getWindow().getWindow() : 0L;
+        long window = (mc != null && mc.getWindow() != null) ? mc.getWindow().handle() : 0L;
         boolean rightDown = (window != 0L && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS)
                 || (mc != null && mc.mouseHandler != null && mc.mouseHandler.isRightPressed());
         return WandscapePanelState.isPanelOpen()
@@ -81,7 +80,7 @@ public final class BuildPopPanelOverlay {
         return PANEL_H;
     }
 
-    public static void render(GuiGraphics g, Font font, int screenW, int screenH, double mouseX, double mouseY) {
+    public static void render(GuiGraphicsExtractor g, Font font, int screenW, int screenH, double mouseX, double mouseY) {
         if (!isActive()) return;
 
         boolean isPinned = ProjectionClientState.isPinned();
@@ -94,8 +93,8 @@ public final class BuildPopPanelOverlay {
 
         // Header: 建筑参数
         int y = panelY + HEADER_Y;
-        g.fill(RenderType.guiOverlay(), panelX + 6, y + 12, panelX + PANEL_W - 6, y + 13, 0xFF3A3E47);
-        g.drawString(font, I18n.name("gui.wandscape.buildpop.title", "§6§l建筑参数").getString(), panelX + 8, y, 0xFFFFFFFF, false);
+        g.fill(panelX + 6, y + 12, panelX + PANEL_W - 6, y + 13, 0xFF3A3E47);
+        g.text(font, I18n.name("gui.wandscape.buildpop.title", "§6§l建筑参数").getString(), panelX + 8, y, 0xFFFFFFFF, false);
 
         // Position coordinates
         y = panelY + POS_Y;
@@ -106,23 +105,23 @@ public final class BuildPopPanelOverlay {
         } else {
             posStr = "X:-- Y:-- Z:--";
         }
-        g.drawString(font, I18n.name("gui.wandscape.buildpop.position", "§7位置: §f%s", posStr).getString(), panelX + 8, y, 0xFFFFFFFF, false);
+        g.text(font, I18n.name("gui.wandscape.buildpop.position", "§7位置: §f%s", posStr).getString(), panelX + 8, y, 0xFFFFFFFF, false);
 
         // Status & Lock/Unlock Button
         y = panelY + STATUS_Y;
         String status = isPinned
                 ? I18n.name("gui.wandscape.buildpop.locked", "§a[已锁定]").getString()
                 : I18n.name("gui.wandscape.buildpop.aiming", "§e[瞄准中]").getString();
-        g.drawString(font, I18n.name("gui.wandscape.buildpop.status", "§7状态: %s", status).getString(), panelX + 8, y + 2, 0xFFFFFFFF, false);
+        g.text(font, I18n.name("gui.wandscape.buildpop.status", "§7状态: %s", status).getString(), panelX + 8, y + 2, 0xFFFFFFFF, false);
 
         int btnLockX = panelX + PANEL_W - BTN_W - BTN_RIGHT_PAD;
         int btnLockY = y;
         boolean hoverLock = mouseX >= btnLockX && mouseX <= btnLockX + BTN_W && mouseY >= btnLockY && mouseY <= btnLockY + BTN_H;
         int lockBg = hoverLock ? 0xFF282C34 : 0xFF1C1F26;
         int lockAccent = isPinned ? 0xFF28A745 : 0xFFC8A040;
-        g.fill(RenderType.guiOverlay(), btnLockX, btnLockY, btnLockX + BTN_W, btnLockY + BTN_H, 0, lockBg);
-        g.fill(RenderType.guiOverlay(), btnLockX, btnLockY + BTN_H - 1, btnLockX + BTN_W, btnLockY + BTN_H, 0, lockAccent);
-        g.drawCenteredString(font, isPinned
+        g.fill(btnLockX, btnLockY, btnLockX + BTN_W, btnLockY + BTN_H, lockBg);
+        g.fill(btnLockX, btnLockY + BTN_H - 1, btnLockX + BTN_W, btnLockY + BTN_H, lockAccent);
+        g.centeredText(font, isPinned
                         ? I18n.name("gui.wandscape.buildpop.unlock", "解锁").getString()
                         : I18n.name("gui.wandscape.buildpop.lock", "锁定").getString(),
                 btnLockX + BTN_W / 2, btnLockY + 4, hoverLock ? 0xFFFFFFFF : 0xFFCCCCCC);
@@ -130,7 +129,7 @@ public final class BuildPopPanelOverlay {
         // Rotation angle (read-only — rotate the ghost with left-click)
         y = panelY + ROT_Y;
         int rotDeg = ProjectionClientState.getRotationSteps() * 90;
-        g.drawString(font, I18n.name("gui.wandscape.buildpop.rotation", "§7朝向: §e%d°", rotDeg).getString(), panelX + 8, y + 3, 0xFFFFFFFF, false);
+        g.text(font, I18n.name("gui.wandscape.buildpop.rotation", "§7朝向: §e%d°", rotDeg).getString(), panelX + 8, y + 3, 0xFFFFFFFF, false);
 
         // Axis nudge buttons (X-1 X+1 Y-1 Y+1 Z-1 Z+1) — move the ghost by one block along the axis
         y = panelY + NUDGE_Y;
@@ -139,9 +138,9 @@ public final class BuildPopPanelOverlay {
             boolean hover = mouseX >= nudgeX && mouseX <= nudgeX + NUDGE_BTN_W
                     && mouseY >= y && mouseY <= y + NUDGE_BTN_H;
             int nudgeBg = hover ? 0xFF282C34 : 0xFF1C1F26;
-            g.fill(RenderType.guiOverlay(), nudgeX, y, nudgeX + NUDGE_BTN_W, y + NUDGE_BTN_H, 0, nudgeBg);
-            g.fill(RenderType.guiOverlay(), nudgeX, y + NUDGE_BTN_H - 1, nudgeX + NUDGE_BTN_W, y + NUDGE_BTN_H, 0, 0xFF3A3E47);
-            g.drawCenteredString(font, NUDGE_LABELS[i], nudgeX + NUDGE_BTN_W / 2, y + 3, hover ? 0xFFFFFFFF : 0xFFCCCCCC);
+            g.fill(nudgeX, y, nudgeX + NUDGE_BTN_W, y + NUDGE_BTN_H, nudgeBg);
+            g.fill(nudgeX, y + NUDGE_BTN_H - 1, nudgeX + NUDGE_BTN_W, y + NUDGE_BTN_H, 0xFF3A3E47);
+            g.centeredText(font, NUDGE_LABELS[i], nudgeX + NUDGE_BTN_W / 2, y + 3, hover ? 0xFFFFFFFF : 0xFFCCCCCC);
             nudgeX += NUDGE_BTN_W + NUDGE_GAP;
         }
 
@@ -158,9 +157,9 @@ public final class BuildPopPanelOverlay {
                 ? (clearBox ? CLEAR_BG_ON_HOVER : CLEAR_BG_OFF_HOVER)
                 : (clearBox ? CLEAR_BG_ON : CLEAR_BG_OFF);
         int clearAccent = clearBox ? CLEAR_ACCENT_ON : CLEAR_ACCENT_OFF;
-        g.fill(RenderType.guiOverlay(), clearX, clearY, clearX + clearW, clearY + BTN_H, 0, clearBg);
-        g.fill(RenderType.guiOverlay(), clearX, clearY + BTN_H - 1, clearX + clearW, clearY + BTN_H, 0, clearAccent);
-        g.drawCenteredString(font, (clearBox
+        g.fill(clearX, clearY, clearX + clearW, clearY + BTN_H, clearBg);
+        g.fill(clearX, clearY + BTN_H - 1, clearX + clearW, clearY + BTN_H, clearAccent);
+        g.centeredText(font, (clearBox
                         ? I18n.name("gui.wandscape.buildpop.clear_on", "清理盒内方块：是").getString()
                         : I18n.name("gui.wandscape.buildpop.clear_off", "清理盒内方块：否").getString()),
                 clearX + clearW / 2, clearY + 4, hoverClear ? 0xFFFFFFFF : 0xFFDDDDDD);
@@ -173,9 +172,9 @@ public final class BuildPopPanelOverlay {
 
         boolean hoverSubmit = mouseX >= submitX && mouseX <= submitX + submitW && mouseY >= submitY && mouseY <= submitY + BTN_H;
         int submitBg = hoverSubmit ? 0xFF1A4D2E : 0xFF14381F;
-        g.fill(RenderType.guiOverlay(), submitX, submitY, submitX + submitW, submitY + BTN_H, 0, submitBg);
-        g.fill(RenderType.guiOverlay(), submitX, submitY + BTN_H - 1, submitX + submitW, submitY + BTN_H, 0, 0xFF28A745);
-        g.drawCenteredString(font, I18n.name("gui.wandscape.buildpop.submit", "提交施工").getString(), submitX + submitW / 2, submitY + 4, hoverSubmit ? 0xFFFFFFFF : 0xFFAADDBB);
+        g.fill(submitX, submitY, submitX + submitW, submitY + BTN_H, submitBg);
+        g.fill(submitX, submitY + BTN_H - 1, submitX + submitW, submitY + BTN_H, 0xFF28A745);
+        g.centeredText(font, I18n.name("gui.wandscape.buildpop.submit", "提交施工").getString(), submitX + submitW / 2, submitY + 4, hoverSubmit ? 0xFFFFFFFF : 0xFFAADDBB);
     }
 
     public static boolean isOverPanel(double mouseX, double mouseY, int screenW) {

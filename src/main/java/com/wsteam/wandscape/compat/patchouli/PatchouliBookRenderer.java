@@ -1,7 +1,6 @@
 package com.wsteam.wandscape.compat.patchouli;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
@@ -14,7 +13,7 @@ import java.lang.reflect.Field;
 /**
  * 帕秋莉手册原生代码绘制渲染器。
  *
- * <p>完全脱离低分辨率/粗糙的书本底图，采用纯原生代码（GuiGraphics）绘制：
+ * <p>完全脱离低分辨率/粗糙的书本底图，采用纯原生代码（GuiGraphicsExtractor）绘制：
  * <ul>
  *   <li>黑曜靛蓝（Obsidian-Indigo）真皮书壳与双道烫金滚边</li>
  *   <li>四角欧式古典蔓藤花纹角扣（Filigree Brackets）</li>
@@ -146,22 +145,22 @@ public final class PatchouliBookRenderer {
         int bookLeft = getBookLeft(screen, scaleFactor);
         int bookTop = getBookTop(screen, scaleFactor);
 
-        GuiGraphics graphics = event.getGuiGraphics();
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
+        var pose = graphics.pose();
+        pose.pushMatrix();
         if (scaleFactor != 1.0f) {
-            pose.scale(scaleFactor, scaleFactor, scaleFactor);
+            pose.scale(scaleFactor, scaleFactor);
         }
 
         renderTomeBackground(graphics, bookLeft, bookTop);
 
-        pose.popPose();
+        pose.popMatrix();
     }
 
     /**
      * 绘制秘典全套底图体系。
      */
-    private static void renderTomeBackground(GuiGraphics g, int bookLeft, int bookTop) {
+    private static void renderTomeBackground(GuiGraphicsExtractor g, int bookLeft, int bookTop) {
         // 1. 周围环境柔和多层下沉阴影
         drawDropShadow(g, bookLeft, bookTop);
 
@@ -187,7 +186,7 @@ public final class PatchouliBookRenderer {
     /**
      * 多层递减下沉漫反射阴影。
      */
-    private static void drawDropShadow(GuiGraphics g, int bookLeft, int bookTop) {
+    private static void drawDropShadow(GuiGraphicsExtractor g, int bookLeft, int bookTop) {
         int[][] shadowRings = {
                 {10, 0x12000000},
                 {7,  0x22000000},
@@ -204,15 +203,15 @@ public final class PatchouliBookRenderer {
     /**
      * 绘制外封皮、金色滚边与四角蔓藤角扣。
      */
-    private static void drawCover(GuiGraphics g, int x, int y, int w, int h) {
+    private static void drawCover(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         // 封皮基底
         g.fill(x, y, x + w, y + h, COLOR_COVER_BG);
 
         // 外层明暗立体倒角
-        g.hLine(x, x + w - 1, y, COLOR_COVER_HIGHLIGHT);
-        g.vLine(x, y, y + h - 1, COLOR_COVER_HIGHLIGHT);
-        g.hLine(x, x + w - 1, y + h - 1, COLOR_COVER_SHADOW);
-        g.vLine(x + w - 1, y, y + h - 1, COLOR_COVER_SHADOW);
+        g.horizontalLine(x, x + w - 1, y, COLOR_COVER_HIGHLIGHT);
+        g.verticalLine(x, y, y + h - 1, COLOR_COVER_HIGHLIGHT);
+        g.horizontalLine(x, x + w - 1, y + h - 1, COLOR_COVER_SHADOW);
+        g.verticalLine(x + w - 1, y, y + h - 1, COLOR_COVER_SHADOW);
 
         // 第一道古金箔饰线（距边缘 2 像素）
         int oX = x + 2;
@@ -238,10 +237,10 @@ public final class PatchouliBookRenderer {
     /**
      * 绘制四角古典角扣。
      */
-    private static void drawCornerBracket(GuiGraphics g, int cx, int cy, int dx, int dy) {
+    private static void drawCornerBracket(GuiGraphicsExtractor g, int cx, int cy, int dx, int dy) {
         // L 形金边
-        g.hLine(Math.min(cx, cx + dx * 6), Math.max(cx, cx + dx * 6), cy, COLOR_GOLD_BRIGHT);
-        g.vLine(cx, Math.min(cy, cy + dy * 6), Math.max(cy, cy + dy * 6), COLOR_GOLD_BRIGHT);
+        g.horizontalLine(Math.min(cx, cx + dx * 6), Math.max(cx, cx + dx * 6), cy, COLOR_GOLD_BRIGHT);
+        g.verticalLine(cx, Math.min(cy, cy + dy * 6), Math.max(cy, cy + dy * 6), COLOR_GOLD_BRIGHT);
         // 角心高光金铆钉
         int rx1 = Math.min(cx + dx * 2, cx + dx * 3);
         int rx2 = Math.max(cx + dx * 2, cx + dx * 3);
@@ -253,7 +252,7 @@ public final class PatchouliBookRenderer {
     /**
      * 绘制立体圆弧书脊与三道嵌铆金箍。
      */
-    private static void drawSpine(GuiGraphics g, int spineX, int coverY, int coverH) {
+    private static void drawSpine(GuiGraphicsExtractor g, int spineX, int coverY, int coverH) {
         // 弧面渐变柱体（15 像素宽度）
         for (int i = -7; i <= 7; i++) {
             float t = Math.abs(i) / 7.0f;
@@ -261,35 +260,35 @@ public final class PatchouliBookRenderer {
             int gr = (int) (49 * (1.0f - t) + 16 * t);
             int b = (int) (82 * (1.0f - t) + 28 * t);
             int col = 0xFF000000 | (r << 16) | (gr << 8) | b;
-            g.vLine(spineX + i, coverY + 1, coverY + coverH - 2, col);
+            g.verticalLine(spineX + i, coverY + 1, coverY + coverH - 2, col);
         }
 
         // 三道金属金箍（上、中、下）
         int[] ribYs = {coverY + 24, coverY + coverH / 2, coverY + coverH - 24};
         for (int ry : ribYs) {
             g.fill(spineX - 7, ry - 1, spineX + 8, ry + 2, COLOR_GOLD_OUTER);
-            g.hLine(spineX - 7, spineX + 7, ry - 1, COLOR_GOLD_INNER);
-            g.hLine(spineX - 7, spineX + 7, ry + 1, 0xFF7A5818);
+            g.horizontalLine(spineX - 7, spineX + 7, ry - 1, COLOR_GOLD_INNER);
+            g.horizontalLine(spineX - 7, spineX + 7, ry + 1, 0xFF7A5818);
             // 左右小金铆钉
             g.fill(spineX - 5, ry, spineX - 3, ry + 1, COLOR_GOLD_BRIGHT);
             g.fill(spineX + 4, ry, spineX + 6, ry + 1, COLOR_GOLD_BRIGHT);
         }
 
         // 中央缝线装订深痕
-        g.vLine(spineX, coverY + 8, coverY + coverH - 9, COLOR_SEAM_CREASE);
+        g.verticalLine(spineX, coverY + 8, coverY + coverH - 9, COLOR_SEAM_CREASE);
     }
 
     /**
      * 绘制单页羊皮纸、内饰框线与装订中缝渐变阴影。
      */
-    private static void drawPage(GuiGraphics g, int x, int y, int w, int h, boolean isLeft) {
+    private static void drawPage(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean isLeft) {
         // 1. 侧沿叠纸厚度层次
         if (isLeft) {
-            g.vLine(x - 2, y + 2, y + h - 3, COLOR_PAGE_EDGE_1);
-            g.vLine(x - 1, y + 1, y + h - 2, COLOR_PAGE_EDGE_2);
+            g.verticalLine(x - 2, y + 2, y + h - 3, COLOR_PAGE_EDGE_1);
+            g.verticalLine(x - 1, y + 1, y + h - 2, COLOR_PAGE_EDGE_2);
         } else {
-            g.vLine(x + w + 1, y + 2, y + h - 3, COLOR_PAGE_EDGE_1);
-            g.vLine(x + w, y + 1, y + h - 2, COLOR_PAGE_EDGE_2);
+            g.verticalLine(x + w + 1, y + 2, y + h - 3, COLOR_PAGE_EDGE_1);
+            g.verticalLine(x + w, y + 1, y + h - 2, COLOR_PAGE_EDGE_2);
         }
 
         // 2. 羊皮纸基底（纵向自然温润渐变）
@@ -314,7 +313,7 @@ public final class PatchouliBookRenderer {
                 float factor = (float) Math.pow((float) i / gutterW, 1.6);
                 int alpha = (int) (65 * factor);
                 int shadowCol = (alpha << 24) | 0x24180A;
-                g.vLine(gStart + i, y, y + h - 1, shadowCol);
+                g.verticalLine(gStart + i, y, y + h - 1, shadowCol);
             }
         } else {
             int gStart = x;
@@ -322,7 +321,7 @@ public final class PatchouliBookRenderer {
                 float factor = (float) Math.pow((float) (gutterW - i) / gutterW, 1.6);
                 int alpha = (int) (65 * factor);
                 int shadowCol = (alpha << 24) | 0x24180A;
-                g.vLine(gStart + i, y, y + h - 1, shadowCol);
+                g.verticalLine(gStart + i, y, y + h - 1, shadowCol);
             }
         }
     }
@@ -330,7 +329,7 @@ public final class PatchouliBookRenderer {
     /**
      * 顶端飘垂的真丝书签缎带。
      */
-    private static void drawBookmarkRibbon(GuiGraphics g, int rx, int bookTop) {
+    private static void drawBookmarkRibbon(GuiGraphicsExtractor g, int rx, int bookTop) {
         int rw = 10;
         int rTop = bookTop - 9;
         int rBottom = bookTop + 16;
@@ -338,9 +337,9 @@ public final class PatchouliBookRenderer {
         // 缎带主体（绯红织锦）
         g.fill(rx, rTop, rx + rw, rBottom, 0xFFA0202D);
         // 左缘高光亮线
-        g.vLine(rx, rTop, rBottom, 0xFFC03241);
+        g.verticalLine(rx, rTop, rBottom, 0xFFC03241);
         // 右缘阴影沉线
-        g.vLine(rx + rw - 1, rTop, rBottom, 0xFF6E101A);
+        g.verticalLine(rx + rw - 1, rTop, rBottom, 0xFF6E101A);
         // 缎带底部金丝流苏嵌条
         g.fill(rx, rBottom - 2, rx + rw, rBottom, COLOR_GOLD_OUTER);
     }
@@ -356,7 +355,7 @@ public final class PatchouliBookRenderer {
         Screen screen = event.getScreen();
         if (screen == null) return;
 
-        GuiGraphics g = event.getGraphics();
+        GuiGraphicsExtractor g = event.getGraphics();
         float scaleFactor = getScaleFactor(screen);
         int bookLeft = getBookLeft(screen, scaleFactor);
 
@@ -392,7 +391,7 @@ public final class PatchouliBookRenderer {
     /**
      * 绘制矢量翻页箭头按键（◄ / ►）。
      */
-    private static void drawVectorArrowButton(GuiGraphics g, int x, int y, int w, int h, boolean isLeft, boolean hovered) {
+    private static void drawVectorArrowButton(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean isLeft, boolean hovered) {
         if (hovered) {
             g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x44D4AF37);
         }
@@ -408,25 +407,25 @@ public final class PatchouliBookRenderer {
 
         if (isLeft) {
             // ◄ 左箭头
-            g.vLine(cx - 3, cy, cy, glyphCol);
-            g.vLine(cx - 2, cy - 1, cy + 1, glyphCol);
-            g.vLine(cx - 1, cy - 2, cy + 2, glyphCol);
-            g.vLine(cx, cy - 3, cy + 3, glyphCol);
-            g.hLine(cx, cx + 3, cy, glyphCol);
+            g.verticalLine(cx - 3, cy, cy, glyphCol);
+            g.verticalLine(cx - 2, cy - 1, cy + 1, glyphCol);
+            g.verticalLine(cx - 1, cy - 2, cy + 2, glyphCol);
+            g.verticalLine(cx, cy - 3, cy + 3, glyphCol);
+            g.horizontalLine(cx, cx + 3, cy, glyphCol);
         } else {
             // ► 右箭头
-            g.vLine(cx + 3, cy, cy, glyphCol);
-            g.vLine(cx + 2, cy - 1, cy + 1, glyphCol);
-            g.vLine(cx + 1, cy - 2, cy + 2, glyphCol);
-            g.vLine(cx, cy - 3, cy + 3, glyphCol);
-            g.hLine(cx - 3, cx, cy, glyphCol);
+            g.verticalLine(cx + 3, cy, cy, glyphCol);
+            g.verticalLine(cx + 2, cy - 1, cy + 1, glyphCol);
+            g.verticalLine(cx + 1, cy - 2, cy + 2, glyphCol);
+            g.verticalLine(cx, cy - 3, cy + 3, glyphCol);
+            g.horizontalLine(cx - 3, cx, cy, glyphCol);
         }
     }
 
     /**
      * 绘制矢量返回按键（↩ 弧形返回箭标）。
      */
-    private static void drawVectorBackButton(GuiGraphics g, int x, int y, int w, int h, boolean hovered) {
+    private static void drawVectorBackButton(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hovered) {
         if (hovered) {
             g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x44D4AF37);
         }
@@ -440,17 +439,17 @@ public final class PatchouliBookRenderer {
         int cx = x + w / 2;
         int cy = y + h / 2;
 
-        g.hLine(cx - 3, cx + 2, cy - 1, glyphCol);
-        g.vLine(cx + 2, cy - 1, cy + 2, glyphCol);
-        g.hLine(cx + 1, cx + 2, cy + 2, glyphCol);
-        g.vLine(cx - 3, cy - 2, cy, glyphCol);
-        g.vLine(cx - 2, cy - 3, cy + 1, glyphCol);
+        g.horizontalLine(cx - 3, cx + 2, cy - 1, glyphCol);
+        g.verticalLine(cx + 2, cy - 1, cy + 2, glyphCol);
+        g.horizontalLine(cx + 1, cx + 2, cy + 2, glyphCol);
+        g.verticalLine(cx - 3, cy - 2, cy, glyphCol);
+        g.verticalLine(cx - 2, cy - 3, cy + 1, glyphCol);
     }
 
     /**
      * 绘制矢量书签外沿标签。
      */
-    private static void drawVectorBookmarkTab(GuiGraphics g, int x, int y, int w, int h, boolean hovered) {
+    private static void drawVectorBookmarkTab(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hovered) {
         int bg = hovered ? 0xFF9E2432 : 0xFF7A1420;
         int rim = hovered ? COLOR_GOLD_BRIGHT : COLOR_GOLD_OUTER;
         g.fill(x, y, x + w, y + h, bg);
@@ -460,10 +459,10 @@ public final class PatchouliBookRenderer {
     /**
      * 辅助方法：绘制 1 像素空心矩形线框。
      */
-    private static void drawRectOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
-        g.hLine(x, x + w - 1, y, color);
-        g.hLine(x, x + w - 1, y + h - 1, color);
-        g.vLine(x, y + 1, y + h - 2, color);
-        g.vLine(x + w - 1, y + 1, y + h - 2, color);
+    private static void drawRectOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+        g.horizontalLine(x, x + w - 1, y, color);
+        g.horizontalLine(x, x + w - 1, y + h - 1, color);
+        g.verticalLine(x, y + 1, y + h - 2, color);
+        g.verticalLine(x + w - 1, y + 1, y + h - 2, color);
     }
 }

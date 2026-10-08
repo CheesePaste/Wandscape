@@ -1,4 +1,5 @@
 package com.wsteam.wandscape;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.warehouse.transport.TransportItemEntityRenderer;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -16,7 +17,6 @@ import com.wsteam.wandscape.content.building.scanner.client.gizmo.ScannerGizmoRe
 import com.wsteam.wandscape.content.items.compass.client.CompassTargetClientCache;
 import com.wsteam.wandscape.content.items.guidebook.network.GuideBookOpenPacket;
 import com.wsteam.wandscape.content.items.scepter.OmniScepterItem;
-import com.wsteam.wandscape.content.items.scepter.ScepterKind;
 import com.wsteam.wandscape.content.road.client.SplineEditorController;
 import com.wsteam.wandscape.content.road.client.SplineEditorRenderer;
 import com.wsteam.wandscape.content.road.client.studio.RoadStudioOverlay;
@@ -54,14 +54,21 @@ import com.wsteam.wandscape.content.warehouse.client.WarehouseScreen;
 import com.wsteam.wandscape.content.warehouse.network.WarehouseDataPacket;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.item.CompassItemPropertyFunction;
-import net.minecraft.client.renderer.item.ItemProperties;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.client.color.item.ItemTintSource;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.item.properties.numeric.CompassAngle;
+import net.minecraft.client.renderer.item.properties.numeric.CompassAngleState;
+import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
+import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.LodestoneTracker;
+import com.wsteam.wandscape.content.items.scepter.ScepterItem;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -70,7 +77,6 @@ import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.concurrent.CompletableFuture;
@@ -78,11 +84,14 @@ import java.util.concurrent.Executor;
 
 public class WandscapeClient {
 
+    private static final KeyMapping.Category KEY_CATEGORY = new KeyMapping.Category(
+            Identifier.fromNamespaceAndPath(Wandscape.MODID, "wandscape"));
+
     public static final KeyMapping PROJECTION_TOGGLE = new KeyMapping(
             "key.wandscape.projection",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_V,
-            "key.categories.wandscape"
+            KEY_CATEGORY
     );
 
 
@@ -90,7 +99,7 @@ public class WandscapeClient {
             "key.wandscape.guide_fold",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_TAB,
-            "key.categories.wandscape"
+            KEY_CATEGORY
     );
 
 
@@ -98,7 +107,7 @@ public class WandscapeClient {
             "key.wandscape.raise_cursor",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_C,
-            "key.categories.wandscape"
+            KEY_CATEGORY
     );
 
 
@@ -106,28 +115,28 @@ public class WandscapeClient {
             "key.wandscape.guide",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_H,
-            "key.categories.wandscape"
+            KEY_CATEGORY
     );
 
     public static final KeyMapping PANEL_AREAS_TOGGLE = new KeyMapping(
             "key.wandscape.building_areas",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_B,
-            "key.categories.wandscape"
+            KEY_CATEGORY
     );
 
     public static final KeyMapping PANEL_HIDE_TOGGLE = new KeyMapping(
             "key.wandscape.panel_hide",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_F4,
-            "key.categories.wandscape"
+            KEY_CATEGORY
     );
 
     public static final KeyMapping WAREHOUSE_TERMINAL_KEY = new KeyMapping(
             "key.wandscape.warehouse_terminal",
             InputConstants.Type.KEYSYM,
             InputConstants.UNKNOWN.getValue(),
-            "key.categories.wandscape"
+            KEY_CATEGORY
     );
 
     public static void init(net.neoforged.bus.api.IEventBus modEventBus, ModContainer container) {
@@ -402,7 +411,7 @@ public class WandscapeClient {
                     com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.setSubMode(com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.SubMode.NONE);
                     com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.closeBuildingBar();
                 }
-                mc.player.displayClientMessage(Component.translatable("message.wandscape.projection.rejected"), false);
+                mc.player.sendSystemMessage(Component.translatable("message.wandscape.projection.rejected"));
             }
         });
 
@@ -416,7 +425,7 @@ public class WandscapeClient {
         com.wsteam.wandscape.foundation.networking.ParticleBurstPacket.setClientHandler(packet -> {
             var mc = Minecraft.getInstance();
             if (!(mc.level instanceof net.minecraft.client.multiplayer.ClientLevel cl)) return;
-            var rand = cl.random;
+            var rand = cl.getRandom();
             for (int i = 0; i < packet.count(); i++) {
                 double ox, oy, oz, vx, vy, vz;
                 if (packet.vertical()) {
@@ -468,19 +477,9 @@ public class WandscapeClient {
                                 ? com.wsteam.wandscape.foundation.ui.theme.MedievalColors.DANGER_RED
                                 : com.wsteam.wandscape.foundation.ui.theme.MedievalColors.ACCENT_GOLD);
             } else if (mc.player != null) {
-                mc.player.displayClientMessage(packet.message(), true);
+                mc.player.sendOverlayMessage(packet.message());
             }
         });
-
-        // 魔法指南针：注册 angle item property，使指针指向自己殖民地的市政厅（vanilla 指南针帧模型）。
-        // 无市政厅时 CompassTargetClientCache 为 null，指针乱转（与 vanilla 无 lodestone 同义）。
-        CompassItemPropertyFunction.CompassTarget compassTarget =
-                (level, stack, entity) -> CompassTargetClientCache.get();
-        for (var compass : java.util.List.of(
-                Wandscape.MAGIC_COMPASS, Wandscape.ADVANCED_MAGIC_COMPASS, Wandscape.ULTIMATE_MAGIC_COMPASS)) {
-            ItemProperties.register(compass.get(), Identifier.withDefaultNamespace("angle"),
-                    new CompassItemPropertyFunction(compassTarget));
-        }
 
         // 帕秋莉手册客户端初始化（原生代码绘制等）
         com.wsteam.wandscape.compat.patchouli.PatchouliCompat.initClient();
@@ -490,6 +489,7 @@ public class WandscapeClient {
 
     @SubscribeEvent
     static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        event.registerCategory(KEY_CATEGORY);
         event.register(PROJECTION_TOGGLE);
         event.register(TUTORIAL_FOLD_TOGGLE);
         event.register(RAISE_CURSOR);
@@ -534,8 +534,8 @@ public class WandscapeClient {
                 // 非主世界维度拒绝打开管理面板（打开会触发俯瞰相机等 UI 状态，导致面板/UI 异常）
                 if (!WandscapePanelState.isInSupportedWorld()) {
                     if (mc.player != null) {
-                        mc.player.displayClientMessage(
-                                Component.translatable("message.wandscape.panel.overworld_only"), false);
+                        mc.player.sendSystemMessage(
+                                Component.translatable("message.wandscape.panel.overworld_only"));
                     }
                     continue;
                 }
@@ -552,7 +552,7 @@ public class WandscapeClient {
         while (WAREHOUSE_TERMINAL_KEY.consumeClick()) {
             if (searchFocused) continue;
             if (mc != null && mc.screen == null) {
-                PacketDistributor.sendToServer(new com.wsteam.wandscape.content.warehouse.network.WarehouseTerminalKeyPacket());
+                ClientPacketDistributor.sendToServer(new com.wsteam.wandscape.content.warehouse.network.WarehouseTerminalKeyPacket());
             }
         }
     }
@@ -566,7 +566,7 @@ public class WandscapeClient {
     private static void onPlayerLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
         var player = event.getPlayer();
         if (player != null) {
-            player.displayClientMessage(Component.translatable("message.wandscape.town.welcome"), false);
+            player.sendSystemMessage(Component.translatable("message.wandscape.town.welcome"));
         }
         // Pre-warm building preview GIFs in the background so the panel is ready early
         BuildingPreviewGifCache.warmAll();
@@ -600,39 +600,73 @@ public class WandscapeClient {
     }
 
     @SubscribeEvent
-    static void onItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register((stack, tintIndex) -> {
-            if (tintIndex == 0) {
-                CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-                if (customData != null && customData.contains("wand_color")) {
-                    String color = customData.copyTag().getString("wand_color");
-                    if (!color.isEmpty() && color.length() == 7 && color.charAt(0) == '#') {
-                        try {
-                            return 0xFF000000 | Integer.parseInt(color.substring(1), 16);
-                        } catch (NumberFormatException ignored) {
-                        }
+    static void onRenderPipelines(RegisterRenderPipelinesEvent event) {
+        event.registerPipeline(com.wsteam.wandscape.foundation.ui.skin.SkinRender.ARROW_HIGHLIGHT_PIPELINE);
+    }
+
+    @SubscribeEvent
+    static void onItemColors(RegisterColorHandlersEvent.ItemTintSources event) {
+        event.register(Identifier.fromNamespaceAndPath(Wandscape.MODID, "wand_color"), WandColor.MAP_CODEC);
+        event.register(Identifier.fromNamespaceAndPath(Wandscape.MODID, "scepter_color"), ScepterColor.MAP_CODEC);
+    }
+
+    @SubscribeEvent
+    static void onRangeProperties(RegisterRangeSelectItemModelPropertyEvent event) {
+        event.register(Identifier.fromNamespaceAndPath(Wandscape.MODID, "colony_compass"), ColonyCompass.MAP_CODEC);
+    }
+
+    private record WandColor() implements ItemTintSource {
+        private static final MapCodec<WandColor> MAP_CODEC = MapCodec.unit(new WandColor());
+
+        @Override
+        public int calculate(ItemStack stack, ClientLevel level, LivingEntity owner) {
+            CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+            if (data != null) {
+                String color = data.copyTag().getStringOr("wand_color", "");
+                if (color.length() == 7 && color.charAt(0) == '#') {
+                    try {
+                        return 0xFF000000 | Integer.parseInt(color.substring(1), 16);
+                    } catch (NumberFormatException ignored) {
+                        // Keep the existing neutral tint for an invalid custom color.
                     }
                 }
             }
             return 0xFFFFFFFF;
-        }, Wandscape.WAND.get());
-        // 玩家权杖：4 件共用模板 + 固定主题色（ItemColors tintindex 0 染头部）
-        event.register((stack, tintIndex) -> tintIndex == 0
-                        ? ScepterKind.PEACE.themeColor() : 0xFFFFFFFF,
-                Wandscape.PEACE_WAND.get());
-        event.register((stack, tintIndex) -> tintIndex == 0
-                        ? ScepterKind.FOLLOW.themeColor() : 0xFFFFFFFF,
-                Wandscape.FOLLOW_WAND.get());
-        event.register((stack, tintIndex) -> tintIndex == 0
-                        ? ScepterKind.SHELTER.themeColor() : 0xFFFFFFFF,
-                Wandscape.SHELTER_WAND.get());
-        event.register((stack, tintIndex) -> tintIndex == 0
-                        ? ScepterKind.HOSTILE.themeColor() : 0xFFFFFFFF,
-                Wandscape.HOSTILE_WAND.get());
-        // 万能权杖：模式染头（tintindex 0 读物品 NBT 模式的 themeColor，色随模式变）
-        event.register((stack, tintIndex) -> tintIndex == 0
-                        ? OmniScepterItem.getMode(stack).themeColor() : 0xFFFFFFFF,
-                Wandscape.OMNI_SCEPTER.get());
+        }
+
+        @Override
+        public MapCodec<WandColor> type() { return MAP_CODEC; }
+    }
+
+    private record ScepterColor() implements ItemTintSource {
+        private static final MapCodec<ScepterColor> MAP_CODEC = MapCodec.unit(new ScepterColor());
+
+        @Override
+        public int calculate(ItemStack stack, ClientLevel level, LivingEntity owner) {
+            if (stack.getItem() instanceof ScepterItem item) return item.kind().themeColor();
+            if (stack.getItem() instanceof OmniScepterItem) return OmniScepterItem.getMode(stack).themeColor();
+            return 0xFFFFFFFF;
+        }
+
+        @Override
+        public MapCodec<ScepterColor> type() { return MAP_CODEC; }
+    }
+
+    /** Reuse vanilla compass smoothing against a detached stack with the colony target. */
+    private static final class ColonyCompass implements RangeSelectItemModelProperty {
+        private static final MapCodec<ColonyCompass> MAP_CODEC = MapCodec.unit(ColonyCompass::new);
+        private final CompassAngle angle = new CompassAngle(true, CompassAngleState.CompassTarget.LODESTONE);
+
+        @Override
+        public float get(ItemStack stack, ClientLevel level, ItemOwner owner, int seed) {
+            ItemStack displayStack = stack.copy();
+            displayStack.set(DataComponents.LODESTONE_TRACKER,
+                    new LodestoneTracker(java.util.Optional.ofNullable(CompassTargetClientCache.get()), false));
+            return angle.get(displayStack, level, owner, seed);
+        }
+
+        @Override
+        public MapCodec<ColonyCompass> type() { return MAP_CODEC; }
     }
 
     @SubscribeEvent
@@ -642,22 +676,24 @@ public class WandscapeClient {
     }
 
     @SubscribeEvent
-    static void onRegisterClientReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(Wandscape.DATA_LOADER);
-        event.registerReloadListener(Wandscape.BALANCE_LOADER);
+    static void onRegisterClientReloadListeners(AddClientReloadListenersEvent event) {
+        event.addListener(Identifier.fromNamespaceAndPath(Wandscape.MODID, "building_data"), Wandscape.DATA_LOADER);
+        event.addListener(Identifier.fromNamespaceAndPath(Wandscape.MODID, "balance_data"), Wandscape.BALANCE_LOADER);
         // A datapack reload recreates every BuildingConfig instance, so the GPU
         // buffers keyed by the old instances are stale — close them so they get
         // re-baked (not leaked). Runs after DATA_LOADER so new configs are ready.
-        event.registerReloadListener(new PreparableReloadListener() {
+        event.addListener(Identifier.fromNamespaceAndPath(Wandscape.MODID, "building_previews"), new PreparableReloadListener() {
             @Override
-            public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resourceManager,
-                                                  ProfilerFiller preparationsProfiler, ProfilerFiller reloadProfiler,
-                                                  Executor backgroundExecutor, Executor gameExecutor) {
-                return barrier.wait(CompletableFuture.completedFuture(null))
-                        .thenRun(BuildingGhostVboCache::closeAll)
-                        .thenRun(BuildingPreviewGifCache::closeAll)
-                        .thenRun(BuildingPreviewGifCache::warmAll);
+            public CompletableFuture<Void> reload(SharedState currentReload, Executor backgroundExecutor,
+                                                  PreparationBarrier barrier, Executor gameExecutor) {
+                return barrier.wait(null).thenRunAsync(() -> {
+                    BuildingGhostVboCache.closeAll();
+                    BuildingPreviewGifCache.closeAll();
+                    BuildingPreviewGifCache.warmAll();
+                }, gameExecutor);
             }
         });
+        event.addDependency(Identifier.fromNamespaceAndPath(Wandscape.MODID, "building_data"),
+                Identifier.fromNamespaceAndPath(Wandscape.MODID, "building_previews"));
     }
 }

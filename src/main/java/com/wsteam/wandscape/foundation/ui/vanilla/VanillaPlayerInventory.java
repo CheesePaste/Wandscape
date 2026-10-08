@@ -1,7 +1,6 @@
 package com.wsteam.wandscape.foundation.ui.vanilla;
-import com.wsteam.wandscape.content.task.ecs.World;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -35,8 +34,8 @@ public final class VanillaPlayerInventory {
     }
 
     /** 画原版槽底（inventory.png 槽区采样）；x/y 为槽外框左上角，局部/绝对坐标均可。 */
-    public static void blitSlotBackground(GuiGraphics g, int x, int y) {
-        g.blit(INVENTORY_TEXTURE, x + 1, y + 1, 9, 85, 16, 16);
+    public static void blitSlotBackground(GuiGraphicsExtractor g, int x, int y) {
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, x + 1, y + 1, 9, 85, 16, 16, 256, 256);
     }
 
     /** Adds the player's 36 slots as toggleable slots; returns them for later binding. */

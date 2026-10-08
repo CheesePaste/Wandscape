@@ -5,7 +5,7 @@ import com.wsteam.wandscape.foundation.ui.markdown.parser.MarkdownParser;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.*;
@@ -135,7 +135,7 @@ public class MarkdownRenderWidget extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (nodes == null || nodes.isEmpty()) {
             return;
         }
@@ -180,19 +180,19 @@ public class MarkdownRenderWidget extends AbstractWidget {
             RenderedLine hoveredLine = getLineAt(mouseX, mouseY);
             if (hoveredLine != null) {
                 int relX = mouseX - hoveredLine.x();
-                Style style = font.getSplitter().componentStyleAtWidth(hoveredLine.sequence(), relX);
-                if (style != null && style.getClickEvent() != null) {
-                    String action = style.getClickEvent().getValue();
+                Style style = styleAtWidth(font, hoveredLine.sequence(), relX);
+                if (style != null && style.getClickEvent() instanceof ClickEvent.RunCommand link) {
+                    String action = link.command();
                     Component tooltip = formatLinkTooltip(action);
                     if (tooltip != null) {
-                        g.renderTooltip(font, tooltip, mouseX, mouseY);
+                        g.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
                     }
                 }
             }
         }
     }
 
-    private int renderNode(GuiGraphics g, Font font, MarkdownNode node, int x, int y, int width, int mouseX, int mouseY) {
+    private int renderNode(GuiGraphicsExtractor g, Font font, MarkdownNode node, int x, int y, int width, int mouseX, int mouseY) {
         if (node instanceof HeaderNode(int level, String text)) {
             int color = level == 1 ? MedievalColors.BORDER_GOLD : level == 2 ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE;
             int lineHeight = level == 1 ? 16 : level == 2 ? 14 : 12;
@@ -203,7 +203,7 @@ public class MarkdownRenderWidget extends AbstractWidget {
 
             for (FormattedCharSequence line : lines) {
                 if (lineY + font.lineHeight >= getY() && lineY <= getY() + getHeight()) {
-                    g.drawString(font, line, x, lineY + 2, color, true);
+                    g.text(font, line, x, lineY + 2, color, true);
                     renderedLines.add(new RenderedLine(x, lineY + 2, font.width(line), font.lineHeight, line));
                 }
                 lineY += lineHeight;
@@ -223,7 +223,7 @@ public class MarkdownRenderWidget extends AbstractWidget {
 
             for (FormattedCharSequence line : lines) {
                 if (lineY + font.lineHeight >= getY() && lineY <= getY() + getHeight()) {
-                    g.drawString(font, line, x, lineY, MedievalColors.TEXT_WARM_WHITE, true);
+                    g.text(font, line, x, lineY, MedievalColors.TEXT_WARM_WHITE, true);
                     renderedLines.add(new RenderedLine(x, lineY, font.width(line), font.lineHeight, line));
                 }
                 lineY += font.lineHeight + 2;
@@ -241,13 +241,13 @@ public class MarkdownRenderWidget extends AbstractWidget {
                 try {
                     Identifier tex = Identifier.parse(resourceLocation);
                     Identifier activeTex = com.wsteam.wandscape.foundation.ui.markdown.texture.MarkdownTextureManager.getActiveTexture(tex);
-                    g.blit(activeTex, imgX, y, 0.0f, 0.0f, imgW, imgH, imgW, imgH);
+                    g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, activeTex, imgX, y, 0.0f, 0.0f, imgW, imgH, imgW, imgH);
                     // Gold border frame
-                    g.renderOutline(imgX - 1, y - 1, imgW + 2, imgH + 2, MedievalColors.BORDER_GOLD_DARK);
+                    g.outline(imgX - 1, y - 1, imgW + 2, imgH + 2, MedievalColors.BORDER_GOLD_DARK);
                 } catch (Exception e) {
                     // Fallback placeholder text if image texture missing
                     g.fill(imgX, y, imgX + imgW, y + imgH, MedievalColors.PARCHMENT_DARK);
-                    g.drawString(font, "[" + altText + "]", imgX + 4, y + imgH / 2 - 4, MedievalColors.TEXT_MUTED, false);
+                    g.text(font, "[" + altText + "]", imgX + 4, y + imgH / 2 - 4, MedievalColors.TEXT_MUTED, false);
                 }
             }
             return y + imgH + 8;
@@ -284,7 +284,7 @@ public class MarkdownRenderWidget extends AbstractWidget {
                 int prefixW = font.width(prefix);
 
                 if (listY + font.lineHeight >= getY() && listY <= getY() + getHeight()) {
-                    g.drawString(font, prefix, x, listY, MedievalColors.BORDER_GOLD, true);
+                    g.text(font, prefix, x, listY, MedievalColors.BORDER_GOLD, true);
                 }
                 int itemH = renderNode(g, font, item, x + prefixW + 2, listY, width - prefixW - 2, mouseX, mouseY);
                 listY = itemH;
@@ -315,7 +315,7 @@ public class MarkdownRenderWidget extends AbstractWidget {
                 for (int c = 0; c < numCols; c++) {
                     int cellX = x + c * colW + cellPadding;
                     String hText = headers.get(c);
-                    g.drawString(font, font.plainSubstrByWidth(hText, colW - cellPadding * 2), cellX, currentY + 3, MedievalColors.ACCENT_GOLD, true);
+                    g.text(font, font.plainSubstrByWidth(hText, colW - cellPadding * 2), cellX, currentY + 3, MedievalColors.ACCENT_GOLD, true);
                     if (c > 0) {
                         g.fill(x + c * colW, currentY, x + c * colW + 1, currentY + headerH, MedievalColors.BORDER_GOLD_DARK);
                     }
@@ -351,7 +351,7 @@ public class MarkdownRenderWidget extends AbstractWidget {
                         List<FormattedCharSequence> cellLines = cellLinesList.get(c);
                         int lineY = currentY + 2;
                         for (FormattedCharSequence line : cellLines) {
-                            g.drawString(font, line, cellX, lineY, MedievalColors.TEXT_WARM_WHITE, true);
+                            g.text(font, line, cellX, lineY, MedievalColors.TEXT_WARM_WHITE, true);
                             renderedLines.add(new RenderedLine(cellX, lineY, font.width(line), font.lineHeight, line));
                             lineY += font.lineHeight + 2;
                         }
@@ -399,8 +399,8 @@ public class MarkdownRenderWidget extends AbstractWidget {
             if (span.linkAction() != null) {
                 style = style.withColor(MedievalColors.BORDER_GOLD)
                         .withUnderlined(true)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, span.linkAction()))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(span.linkAction())));
+                        .withClickEvent(new ClickEvent.RunCommand(span.linkAction()))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(span.linkAction())));
             }
 
             root.append(Component.literal(span.text()).withStyle(style));
@@ -438,15 +438,18 @@ public class MarkdownRenderWidget extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button == 0 && isMouseOver(mouseX, mouseY)) {
             RenderedLine line = getLineAt(mouseX, mouseY);
             if (line != null) {
                 Font font = Minecraft.getInstance().font;
                 int relX = (int) (mouseX - line.x());
-                Style style = font.getSplitter().componentStyleAtWidth(line.sequence(), relX);
-                if (style != null && style.getClickEvent() != null) {
-                    String action = style.getClickEvent().getValue();
+                Style style = styleAtWidth(font, line.sequence(), relX);
+                if (style != null && style.getClickEvent() instanceof ClickEvent.RunCommand link) {
+                    String action = link.command();
                     if (actionClickListener != null) {
                         actionClickListener.accept(action);
                         return true;
@@ -454,7 +457,7 @@ public class MarkdownRenderWidget extends AbstractWidget {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -468,4 +471,20 @@ public class MarkdownRenderWidget extends AbstractWidget {
 
     @Override
     protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {}
+    /** Resolve a link from the same shaped sequence used to lay out the line. */
+    private static Style styleAtWidth(Font font, FormattedCharSequence sequence, int x) {
+        if (x < 0) return null;
+        float[] width = {0F};
+        Style[] hit = {null};
+        sequence.accept((index, style, codepoint) -> {
+            width[0] += font.getSplitter().stringWidth(FormattedCharSequence.codepoint(codepoint, style));
+            if (width[0] > x) {
+                hit[0] = style;
+                return false;
+            }
+            return true;
+        });
+        return hit[0];
+    }
+
 }

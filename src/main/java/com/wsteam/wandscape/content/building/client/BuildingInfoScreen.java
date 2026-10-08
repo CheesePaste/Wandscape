@@ -10,7 +10,7 @@ import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -59,7 +59,7 @@ public class BuildingInfoScreen extends MedievalScreen {
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         int x = leftPos + 16;
         int y = topPos + headerHeight + 12;
@@ -73,8 +73,8 @@ public class BuildingInfoScreen extends MedievalScreen {
         }
     }
 
-    private void renderService(GuiGraphics g, Font font, int x, int y) {
-        g.drawString(font, i18n("gui.wandscape.info.element_output", "Element Output"),
+    private void renderService(GuiGraphicsExtractor g, Font font, int x, int y) {
+        g.text(font, i18n("gui.wandscape.info.element_output", "Element Output"),
                 x, y, MedievalColors.ACCENT_GOLD);
         y += 12;
 
@@ -87,11 +87,11 @@ public class BuildingInfoScreen extends MedievalScreen {
                     x, y + 1, ICON_SIZE, ICON_SIZE, WandscapeTheme.elementColor(type.getId()));
 
             Component name = I18n.name("element.wandscape." + type.getId(), capitalize(type.getId()));
-            g.drawString(font, name, x + ICON_SIZE + 4, y + 4, MedievalColors.TEXT_WARM_WHITE);
+            g.text(font, name, x + ICON_SIZE + 4, y + 4, MedievalColors.TEXT_WARM_WHITE);
 
             String amountStr = String.valueOf(amount);
             int amountWidth = font.width(amountStr);
-            g.drawString(font, amountStr, leftPos + PW - 32 - amountWidth, y + 4,
+            g.text(font, amountStr, leftPos + PW - 32 - amountWidth, y + 4,
                     MedievalColors.TEXT_WARM_WHITE);
 
             y += ROW_H;
@@ -106,7 +106,7 @@ public class BuildingInfoScreen extends MedievalScreen {
                 formatDuration(interactionDurationTicks));
     }
 
-    private void renderRelax(GuiGraphics g, Font font, int x, int y) {
+    private void renderRelax(GuiGraphicsExtractor g, Font font, int x, int y) {
         drawInfoLine(g, font, x, y, i18n("gui.wandscape.info.energy_restore", "Energy Restore"),
                 String.valueOf(energyRestore));
         y += 12;
@@ -114,19 +114,19 @@ public class BuildingInfoScreen extends MedievalScreen {
                 formatDuration(interactionDurationTicks));
     }
 
-    private void renderIntro(GuiGraphics g, Font font, int x, int y, String key) {
+    private void renderIntro(GuiGraphicsExtractor g, Font font, int x, int y, String key) {
         String text = I18n.name(key, "").getString();
         List<FormattedCharSequence> lines = font.split(Component.literal(text), PW - 32);
         for (FormattedCharSequence line : lines) {
-            g.drawString(font, line, x, y, MedievalColors.TEXT_WARM_WHITE);
+            g.text(font, line, x, y, MedievalColors.TEXT_WARM_WHITE);
             y += 12;
             if (y > topPos + PH - 40) break;
         }
     }
 
-    private void drawInfoLine(GuiGraphics g, Font font, int x, int y, String label, String value) {
-        g.drawString(font, label, x, y, MedievalColors.TEXT_WARM_WHITE);
-        g.drawString(font, value, x + 140, y, MedievalColors.TEXT_MUTED);
+    private void drawInfoLine(GuiGraphicsExtractor g, Font font, int x, int y, String label, String value) {
+        g.text(font, label, x, y, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, value, x + 140, y, MedievalColors.TEXT_MUTED);
     }
 
     private static String i18n(String key, String fallback, Object... args) {

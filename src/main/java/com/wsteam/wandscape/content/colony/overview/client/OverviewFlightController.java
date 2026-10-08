@@ -1,7 +1,5 @@
 package com.wsteam.wandscape.content.colony.overview.client;
-import com.wsteam.wandscape.content.task.component.Position;
-import com.wsteam.wandscape.content.task.ecs.World;
-import com.wsteam.wandscape.content.task.types.EntityId;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket;
 import com.wsteam.wandscape.content.building.ui.BuildingSelectionOverlay;
 import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelController;
@@ -41,8 +39,6 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
-import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.UUID;
@@ -159,14 +155,14 @@ public final class OverviewFlightController {
         // When cursor is lifted to panel, only rotate if holding right mouse button
         boolean cursorLifted = com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.isPanelOpen()
                 && com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.isCursorLifted();
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         boolean rightDown = (window != 0L && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS)
                 || mc.mouseHandler.isRightPressed();
         if (cursorLifted && !rightDown) return;
 
         double sens = mc.options.sensitivity().get() * 0.6 + 0.2;
         double mult = sens * sens * sens * 8.0;
-        int invertY = mc.options.invertYMouse().get() ? -1 : 1;
+        int invertY = mc.options.invertMouseY().get() ? -1 : 1;
 
         float deltaYaw = (float) (dx * mult * 0.15);
         float deltaPitch = (float) (dy * mult * 0.15 * invertY);
@@ -180,7 +176,7 @@ public final class OverviewFlightController {
 
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (!OverviewClientState.isActive()) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+        if (!(event instanceof RenderLevelStageEvent.AfterSky)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
@@ -191,7 +187,7 @@ public final class OverviewFlightController {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
 
         // ── Frame-time delta (capped to prevent jumps when tabbing back) ──
         long now = System.nanoTime();
@@ -259,14 +255,14 @@ public final class OverviewFlightController {
         if (ProjectionClientState.isPinned()) return;
 
         Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 origin = camera.getPosition();
-        Vector3f jLook = camera.getLookVector();
+        Vec3 origin = camera.position();
+        org.joml.Vector3fc jLook = camera.forwardVector();
         Vec3 centerLookVec = new Vec3(jLook.x(), jLook.y(), jLook.z());
         Vec3 centerEnd = origin.add(centerLookVec.scale(REACH));
         ClipContext centerCtx = new ClipContext(origin, centerEnd, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player);
         BlockHitResult centerHit = mc.level.clip(centerCtx);
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         boolean rightDown = (window != 0L && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS)
                 || mc.mouseHandler.isRightPressed();
 
@@ -311,7 +307,7 @@ public final class OverviewFlightController {
         }
         lastHealth = health;
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
 
         // Same screen-close baseline as ProjectionFlightController: a left-click that
         // closes the Construction UI must not re-appear as a fresh world left-click.
@@ -404,14 +400,8 @@ public final class OverviewFlightController {
     static void onMovementInputUpdate(MovementInputUpdateEvent event) {
         if (!OverviewClientState.isActive()) return;
         var input = event.getInput();
-        input.forwardImpulse = 0;
-        input.leftImpulse = 0;
-        input.up = false;
-        input.down = false;
-        input.left = false;
-        input.right = false;
-        input.jumping = false;
-        input.shiftKeyDown = false;
+        input.moveVector = net.minecraft.world.phys.Vec2.ZERO;
+        input.keyPresses = net.minecraft.world.entity.player.Input.EMPTY;
     }
 
     /** Scroll → move camera along look direction (or let road mode handle width change). */
@@ -457,19 +447,19 @@ public final class OverviewFlightController {
 
         Camera cam = mc.gameRenderer.getMainCamera();
         float baseFov = (float) mc.options.fov().get();
-        float fovModifier = (mc.player != null) ? mc.player.getFieldOfViewModifier() : 1.0f;
+        float fovModifier = (mc.player != null) ? mc.player.getFieldOfViewModifier(mc.options.getCameraType().isFirstPerson(), mc.options.fovEffectScale().get().floatValue()) : 1.0f;
         float fov = baseFov * fovModifier;
         float fovRad = (float) Math.toRadians(fov);
         float aspect = (float) screenW / (float) screenH;
         float tanHalfFov = (float) Math.tan(fovRad * 0.5f);
 
-        Vector3f jLook = cam.getLookVector();
-        Vector3f jUp   = cam.getUpVector();
-        Vector3f jLeft = cam.getLeftVector();
+        org.joml.Vector3fc jLook = cam.forwardVector();
+        org.joml.Vector3fc jUp   = cam.upVector();
+        org.joml.Vector3fc jLeft = cam.leftVector();
 
-        Vec3 forward = new Vec3(jLook.x, jLook.y, jLook.z);
-        Vec3 up      = new Vec3(jUp.x,   jUp.y,   jUp.z);
-        Vec3 right   = new Vec3(jLeft.x, jLeft.y, jLeft.z).scale(-1.0);
+        Vec3 forward = new Vec3(jLook.x(), jLook.y(), jLook.z());
+        Vec3 up      = new Vec3(jUp.x(),   jUp.y(),   jUp.z());
+        Vec3 right   = new Vec3(jLeft.x(), jLeft.y(), jLeft.z()).scale(-1.0);
 
         return forward
                 .add(right.scale(ndcX * tanHalfFov * aspect))
@@ -512,13 +502,13 @@ public final class OverviewFlightController {
 
     private static void performRaycast(Minecraft mc) {
         Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 origin = camera.getPosition();
+        Vec3 origin = camera.position();
         // 常态（抓取）用准心（相机中心线）；自由光标（子模式/Tab 抬起）用鼠标射线。
         boolean cursorLifted = com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.isPanelOpen()
                 && com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.isCursorLifted();
         Vec3 rayDir = cursorLifted
                 ? getMouseWorldRay(mc)
-                : new Vec3(camera.getLookVector().x(), camera.getLookVector().y(), camera.getLookVector().z());
+                : new Vec3(camera.forwardVector().x(), camera.forwardVector().y(), camera.forwardVector().z());
         Vec3 end = origin.add(rayDir.scale(REACH));
 
         // ── Block raycast ──
@@ -610,7 +600,7 @@ public final class OverviewFlightController {
         // Entity under crosshair → interact (NPC / tourist)
         int entityId = OverviewClientState.getTargetEntityId();
         if (entityId >= 0) {
-            PacketDistributor.sendToServer(new OverviewEntityInteractPacket(entityId));
+            ClientPacketDistributor.sendToServer(new OverviewEntityInteractPacket(entityId));
             Log.info(TAG, "[Overview] Interacting with entity id={}", entityId);
             return;
         }
@@ -618,7 +608,7 @@ public final class OverviewFlightController {
         // Ray hits under-construction road → open road construction panel
         BlockPos road = OverviewClientState.getTargetRoadPos();
         if (road != null) {
-            PacketDistributor.sendToServer(new RoadInteractPacket(road));
+            ClientPacketDistributor.sendToServer(new RoadInteractPacket(road));
             Log.info(TAG, "[Overview] Interacting with road at {}", road);
             return;
         }
@@ -626,7 +616,7 @@ public final class OverviewFlightController {
         // Ray hits building → interact
         BlockPos target = OverviewClientState.getTargetBlockPos();
         if (target != null && OverviewClientState.getTargetBuildingId() != null) {
-            PacketDistributor.sendToServer(new OverviewInteractPacket(target));
+            ClientPacketDistributor.sendToServer(new OverviewInteractPacket(target));
             Log.info(TAG, "[Overview] Interacting with building at {}", target);
         }
     }

@@ -1,6 +1,5 @@
 package com.wsteam.wandscape.content.task.ui;
-import com.wsteam.wandscape.content.task.ecs.World;
-import com.wsteam.wandscape.content.task.types.EntityId;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 
 import com.wsteam.wandscape.content.colony.overview.client.OverviewClientState;
@@ -10,12 +9,10 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -52,11 +49,11 @@ public final class TaskManagementOverlay {
                 && WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.TASKS;
     }
 
-    public static void render(GuiGraphics g, Font font, int screenW, int screenH, double mx, double my) {
+    public static void render(GuiGraphicsExtractor g, Font font, int screenW, int screenH, double mx, double my) {
         if (!isActive()) return;
 
         // 1. Semi-transparent backdrop over 3D world
-        g.fill(RenderType.guiOverlay(), 0, 0, screenW, screenH, 0, BG_BACKDROP);
+        g.fill(0, 0, screenW, screenH, BG_BACKDROP);
 
         // 2. Top Header Bar (Navigation Tabs & Exit)
         renderHeader(g, font, screenW, mx, my);
@@ -89,9 +86,9 @@ public final class TaskManagementOverlay {
     // ── 1. Top Header ──
     // ═══════════════════════════════════════════════════════════════════
 
-    private static void renderHeader(GuiGraphics g, Font font, int screenW, double mx, double my) {
-        g.fill(RenderType.guiOverlay(), 0, 0, screenW, HEADER_H, 0, HEADER_BG);
-        g.fill(RenderType.guiOverlay(), 0, HEADER_H - 1, screenW, HEADER_H, 0, BORDER_GOLD);
+    private static void renderHeader(GuiGraphicsExtractor g, Font font, int screenW, double mx, double my) {
+        g.fill(0, 0, screenW, HEADER_H, HEADER_BG);
+        g.fill(0, HEADER_H - 1, screenW, HEADER_H, BORDER_GOLD);
 
         int btnY = 6;
         int btnH = 22;
@@ -102,7 +99,7 @@ public final class TaskManagementOverlay {
 
         // Colony / Hub Title (dropped on narrow screens so the tabs stay clear of the exit button)
         if (!lo.titleDraw().isEmpty()) {
-            g.drawString(font, lo.titleDraw(), 16, 12, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
+            g.text(font, lo.titleDraw(), 16, 12, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
         }
 
         TaskManagementClientState.SubTab tab = TaskManagementClientState.getActiveTab();
@@ -112,36 +109,36 @@ public final class TaskManagementOverlay {
         boolean tasksActive = tab == TaskManagementClientState.SubTab.TASKS;
         boolean taskHover = mx >= curX && mx <= curX + lo.taskW() && my >= btnY && my <= btnY + btnH;
         int taskBg = tasksActive ? 0xFF2A3240 : (taskHover ? 0x883E4A5E : 0x441E242E);
-        g.fill(RenderType.guiOverlay(), curX, btnY, curX + lo.taskW(), btnY + btnH, 0, taskBg);
+        g.fill(curX, btnY, curX + lo.taskW(), btnY + btnH, taskBg);
         if (tasksActive) {
-            g.fill(RenderType.guiOverlay(), curX, btnY + btnH - 2, curX + lo.taskW(), btnY + btnH, 0, BORDER_GOLD);
+            g.fill(curX, btnY + btnH - 2, curX + lo.taskW(), btnY + btnH, BORDER_GOLD);
         }
         int taskColor = tasksActive ? WandscapeTheme.COLOR_TEXT_ACTIVE : WandscapeTheme.COLOR_TEXT_NORMAL;
-        g.drawString(font, lo.taskLabel(), curX + (lo.taskW() - font.width(lo.taskLabel())) / 2, btnY + 7, taskColor, false);
+        g.text(font, lo.taskLabel(), curX + (lo.taskW() - font.width(lo.taskLabel())) / 2, btnY + 7, taskColor, false);
         curX += lo.taskW() + lo.gap();
 
         // Tab 2: Production
         boolean prodActive = tab == TaskManagementClientState.SubTab.PRODUCTION;
         boolean prodHover = mx >= curX && mx <= curX + lo.prodW() && my >= btnY && my <= btnY + btnH;
         int prodBg = prodActive ? 0xFF2A3240 : (prodHover ? 0x883E4A5E : 0x441E242E);
-        g.fill(RenderType.guiOverlay(), curX, btnY, curX + lo.prodW(), btnY + btnH, 0, prodBg);
+        g.fill(curX, btnY, curX + lo.prodW(), btnY + btnH, prodBg);
         if (prodActive) {
-            g.fill(RenderType.guiOverlay(), curX, btnY + btnH - 2, curX + lo.prodW(), btnY + btnH, 0, BORDER_GOLD);
+            g.fill(curX, btnY + btnH - 2, curX + lo.prodW(), btnY + btnH, BORDER_GOLD);
         }
         int prodColor = prodActive ? WandscapeTheme.COLOR_TEXT_ACTIVE : WandscapeTheme.COLOR_TEXT_NORMAL;
-        g.drawString(font, lo.prodLabel(), curX + (lo.prodW() - font.width(lo.prodLabel())) / 2, btnY + 7, prodColor, false);
+        g.text(font, lo.prodLabel(), curX + (lo.prodW() - font.width(lo.prodLabel())) / 2, btnY + 7, prodColor, false);
         curX += lo.prodW() + lo.gap();
 
         // Tab 3: Mages
         boolean magesActive = tab == TaskManagementClientState.SubTab.MAGES;
         boolean mageHover = mx >= curX && mx <= curX + lo.mageW() && my >= btnY && my <= btnY + btnH;
         int mageBg = magesActive ? 0xFF2A3240 : (mageHover ? 0x883E4A5E : 0x441E242E);
-        g.fill(RenderType.guiOverlay(), curX, btnY, curX + lo.mageW(), btnY + btnH, 0, mageBg);
+        g.fill(curX, btnY, curX + lo.mageW(), btnY + btnH, mageBg);
         if (magesActive) {
-            g.fill(RenderType.guiOverlay(), curX, btnY + btnH - 2, curX + lo.mageW(), btnY + btnH, 0, BORDER_GOLD);
+            g.fill(curX, btnY + btnH - 2, curX + lo.mageW(), btnY + btnH, BORDER_GOLD);
         }
         int mageColor = magesActive ? WandscapeTheme.COLOR_TEXT_ACTIVE : WandscapeTheme.COLOR_TEXT_NORMAL;
-        g.drawString(font, lo.mageLabel(), curX + (lo.mageW() - font.width(lo.mageLabel())) / 2, btnY + 7, mageColor, false);
+        g.text(font, lo.mageLabel(), curX + (lo.mageW() - font.width(lo.mageLabel())) / 2, btnY + 7, mageColor, false);
         curX += lo.mageW() + 24;
 
         // Live Metric Badges (Center): drawn in the gap between tabs and the exit button, elided
@@ -178,15 +175,15 @@ public final class TaskManagementOverlay {
             if (font.width(metrics) > metricsAvail) {
                 metrics = font.plainSubstrByWidth(metrics, metricsAvail);
             }
-            g.drawString(font, metrics, curX, 12, WandscapeTheme.COLOR_TEXT_DIM, false);
+            g.text(font, metrics, curX, 12, WandscapeTheme.COLOR_TEXT_DIM, false);
         }
 
         // Close / Exit Button [返回鸟瞰 (ESC)] (Right)
         boolean closeHover = mx >= closeX && mx <= closeX + closeW && my >= btnY && my <= btnY + btnH;
         int closeBg = closeHover ? 0xCCE53935 : 0x883A2020;
-        g.fill(RenderType.guiOverlay(), closeX, btnY, closeX + closeW, btnY + btnH, 0, closeBg);
+        g.fill(closeX, btnY, closeX + closeW, btnY + btnH, closeBg);
         String closeText = I18n.string("gui.wandscape.task.close", "返回鸟瞰 (ESC)");
-        g.drawString(font, closeText, closeX + (closeW - font.width(closeText)) / 2, btnY + 7, 0xFFFFFFFF, false);
+        g.text(font, closeText, closeX + (closeW - font.width(closeText)) / 2, btnY + 7, 0xFFFFFFFF, false);
     }
 
     /**
@@ -251,9 +248,9 @@ public final class TaskManagementOverlay {
     // ── 2. Toolbar & Filters ──
     // ═══════════════════════════════════════════════════════════════════
 
-    private static void renderToolbar(GuiGraphics g, Font font, int screenW, double mx, double my) {
+    private static void renderToolbar(GuiGraphicsExtractor g, Font font, int screenW, double mx, double my) {
         int y = HEADER_H;
-        g.fill(RenderType.guiOverlay(), 0, y, screenW, y + TOOLBAR_H, 0, TOOLBAR_BG);
+        g.fill(0, y, screenW, y + TOOLBAR_H, TOOLBAR_BG);
 
         int curX = 20;
         int btnY = y + 4;
@@ -270,9 +267,9 @@ public final class TaskManagementOverlay {
                 boolean active = f == currentFilter;
                 boolean hover = mx >= curX && mx <= curX + btnW && my >= btnY && my <= btnY + btnH;
                 int bg = active ? 0xFFC8A040 : (hover ? 0x883E4A5E : 0x44262E3B);
-                g.fill(RenderType.guiOverlay(), curX, btnY, curX + btnW, btnY + btnH, 0, bg);
+                g.fill(curX, btnY, curX + btnW, btnY + btnH, bg);
                 int txtColor = active ? 0xFF111214 : WandscapeTheme.COLOR_TEXT_NORMAL;
-                g.drawString(font, label, curX + 7, btnY + 5, txtColor, false);
+                g.text(font, label, curX + 7, btnY + 5, txtColor, false);
                 curX += btnW + 6;
             }
         } else if (tab == TaskManagementClientState.SubTab.PRODUCTION) {
@@ -285,9 +282,9 @@ public final class TaskManagementOverlay {
                 boolean active = f == currentFilter;
                 boolean hover = mx >= curX && mx <= curX + btnW && my >= btnY && my <= btnY + btnH;
                 int bg = active ? 0xFFC8A040 : (hover ? 0x883E4A5E : 0x44262E3B);
-                g.fill(RenderType.guiOverlay(), curX, btnY, curX + btnW, btnY + btnH, 0, bg);
+                g.fill(curX, btnY, curX + btnW, btnY + btnH, bg);
                 int txtColor = active ? 0xFF111214 : WandscapeTheme.COLOR_TEXT_NORMAL;
-                g.drawString(font, label, curX + 7, btnY + 5, txtColor, false);
+                g.text(font, label, curX + 7, btnY + 5, txtColor, false);
                 curX += btnW + 6;
             }
         } else {
@@ -299,12 +296,12 @@ public final class TaskManagementOverlay {
     // ── 3. Tasks Multi-Column Grid ──
     // ═══════════════════════════════════════════════════════════════════
 
-    private static void renderTasksGrid(GuiGraphics g, Font font, int x, int y, int w, int h, double mx, double my) {
+    private static void renderTasksGrid(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, double mx, double my) {
         List<TaskSummaryDto> tasks = TaskManagementClientState.getFilteredTasks();
 
         if (tasks.isEmpty()) {
             String empty = I18n.string("gui.wandscape.task.empty.tasks", "当前筛选分类下暂无任务");
-            g.drawString(font, empty, x + (w - font.width(empty)) / 2, y + 50, WandscapeTheme.COLOR_TEXT_DIM, false);
+            g.text(font, empty, x + (w - font.width(empty)) / 2, y + 50, WandscapeTheme.COLOR_TEXT_DIM, false);
             return;
         }
 
@@ -337,15 +334,15 @@ public final class TaskManagementOverlay {
             int sbX = x + w - 4;
             int sbH = Math.max(16, (h * h) / totalHeight);
             int sbY = y + (int) ((float) scroll / maxScroll * (h - sbH));
-            g.fill(RenderType.guiOverlay(), sbX, y, sbX + 3, y + h, 0, 0x33FFFFFF);
-            g.fill(RenderType.guiOverlay(), sbX, sbY, sbX + 3, sbY + sbH, 0, 0xFFAAAAAA);
+            g.fill(sbX, y, sbX + 3, y + h, 0x33FFFFFF);
+            g.fill(sbX, sbY, sbX + 3, sbY + sbH, 0xFFAAAAAA);
         }
     }
 
-    private static void renderTaskCard(GuiGraphics g, Font font, int x, int y, int w, TaskSummaryDto task, double mx, double my) {
+    private static void renderTaskCard(GuiGraphicsExtractor g, Font font, int x, int y, int w, TaskSummaryDto task, double mx, double my) {
         boolean hover = mx >= x && mx <= x + w && my >= y && my <= y + TASK_CARD_H;
-        g.fill(RenderType.guiOverlay(), x, y, x + w, y + TASK_CARD_H, 0, hover ? CARD_BG_HOVER : CARD_BG);
-        g.fill(RenderType.guiOverlay(), x, y, x + 3, y + TASK_CARD_H, 0, getStateAccentColor(task.state()));
+        g.fill(x, y, x + w, y + TASK_CARD_H, hover ? CARD_BG_HOVER : CARD_BG);
+        g.fill(x, y, x + 3, y + TASK_CARD_H, getStateAccentColor(task.state()));
 
         // Line 1: Priority Badge + Title + Category Tag
         String pTag = "[P" + task.priority() + "] ";
@@ -353,10 +350,10 @@ public final class TaskManagementOverlay {
         if (font.width(title) > w - 80) {
             title = font.plainSubstrByWidth(title, w - 85) + "...";
         }
-        g.drawString(font, title, x + 8, y + 6, WandscapeTheme.COLOR_TEXT_NORMAL, false);
+        g.text(font, title, x + 8, y + 6, WandscapeTheme.COLOR_TEXT_NORMAL, false);
 
         String catTag = "[" + formatCategory(task.category()) + "]";
-        g.drawString(font, catTag, x + w - font.width(catTag) - 8, y + 6, WandscapeTheme.COLOR_TEXT_DIM, false);
+        g.text(font, catTag, x + w - font.width(catTag) - 8, y + 6, WandscapeTheme.COLOR_TEXT_DIM, false);
 
         // Line 2: Status Details
         int statusY = y + 20;
@@ -366,14 +363,14 @@ public final class TaskManagementOverlay {
                     : task.assignedNpcName();
             String status = I18n.string("gui.wandscape.task.status.executing", "正在执行: %s (步骤 %s/%s)",
                     mage, String.valueOf(task.stepIndex() + 1), String.valueOf(task.totalSteps()));
-            g.drawString(font, status, x + 8, statusY, 0xFF81C784, false);
+            g.text(font, status, x + 8, statusY, 0xFF81C784, false);
 
             // Progress Bar
             int barW = w - 170;
             int barY = y + 52;
-            g.fill(RenderType.guiOverlay(), x + 8, barY, x + 8 + barW, barY + 4, 0, 0xFF2A2E38);
+            g.fill(x + 8, barY, x + 8 + barW, barY + 4, 0xFF2A2E38);
             int fillW = (int) (barW * task.getProgress());
-            g.fill(RenderType.guiOverlay(), x + 8, barY, x + 8 + fillW, barY + 4, 0, 0xFFC8A040);
+            g.fill(x + 8, barY, x + 8 + fillW, barY + 4, 0xFFC8A040);
         } else if ("AWAITING_RESOURCES".equalsIgnoreCase(task.state())) {
             if (task.shortages() != null && !task.shortages().isEmpty()) {
                 ResourceShortageDto s = task.shortages().getFirst();
@@ -381,18 +378,18 @@ public final class TaskManagementOverlay {
                         "缺少前置: %s x%s (库存: %s / 需: %s)",
                         s.displayName(), String.valueOf(s.getMissingAmount()),
                         String.valueOf(s.currentAmount()), String.valueOf(s.requiredAmount()));
-                g.drawString(font, shortStr, x + 8, statusY, 0xFFE57373, false);
+                g.text(font, shortStr, x + 8, statusY, 0xFFE57373, false);
             } else {
-                g.drawString(font, I18n.string("gui.wandscape.task.status.missing_prereq_short", "缺少前置资源"),
+                g.text(font, I18n.string("gui.wandscape.task.status.missing_prereq_short", "缺少前置资源"),
                         x + 8, statusY, 0xFFE57373, false);
             }
         } else if ("PENDING_ASSIGN".equalsIgnoreCase(task.state())) {
             String reason = "WAITING_NPC".equals(task.blockerReason())
                     ? I18n.string("gui.wandscape.task.status.no_idle_mage", "暂无空闲法师，等待调度认领")
                     : I18n.string("gui.wandscape.task.status.queued_dispatch", "排队等待调度中");
-            g.drawString(font, reason, x + 8, statusY, 0xFFFFD54F, false);
+            g.text(font, reason, x + 8, statusY, 0xFFFFD54F, false);
         } else if ("QUEUED".equalsIgnoreCase(task.state())) {
-            g.drawString(font, I18n.string("gui.wandscape.task.status.building_queued", "建筑队列排队中 (待办阶段)"),
+            g.text(font, I18n.string("gui.wandscape.task.status.building_queued", "建筑队列排队中 (待办阶段)"),
                     x + 8, statusY, 0xFFB0BEC5, false);
         }
 
@@ -400,42 +397,42 @@ public final class TaskManagementOverlay {
         renderTaskActionButtons(g, font, x + w - 150, y + 44, task, mx, my);
     }
 
-    private static void renderTaskActionButtons(GuiGraphics g, Font font, int x, int y, TaskSummaryDto task, double mx, double my) {
+    private static void renderTaskActionButtons(GuiGraphicsExtractor g, Font font, int x, int y, TaskSummaryDto task, double mx, double my) {
         int btnH = 20;
 
         // [定位]
         if (task.hasTargetPos()) {
             int btnW = 44;
             boolean hover = mx >= x && mx <= x + btnW && my >= y && my <= y + btnH;
-            g.fill(RenderType.guiOverlay(), x, y, x + btnW, y + btnH, 0, hover ? 0xEE3E4A5E : 0x882A313D);
-            g.drawString(font, locateLabel(), x + 6, y + 6, 0xFFFFFFFF, false);
+            g.fill(x, y, x + btnW, y + btnH, hover ? 0xEE3E4A5E : 0x882A313D);
+            g.text(font, locateLabel(), x + 6, y + 6, 0xFFFFFFFF, false);
         }
 
         // [加急]
         int rushX = x + 48;
         int rushW = 44;
         boolean rushHover = mx >= rushX && mx <= rushX + rushW && my >= y && my <= y + btnH;
-        g.fill(RenderType.guiOverlay(), rushX, y, rushX + rushW, y + btnH, 0, rushHover ? 0xEEC8A040 : 0x885C4B20);
-        g.drawString(font, I18n.string("gui.wandscape.task.action.rush", "加急"), rushX + 6, y + 6, 0xFFFFFFFF, false);
+        g.fill(rushX, y, rushX + rushW, y + btnH, rushHover ? 0xEEC8A040 : 0x885C4B20);
+        g.text(font, I18n.string("gui.wandscape.task.action.rush", "加急"), rushX + 6, y + 6, 0xFFFFFFFF, false);
 
         // [取消]
         int cancelX = x + 96;
         int cancelW = 44;
         boolean cancelHover = mx >= cancelX && mx <= cancelX + cancelW && my >= y && my <= btnH;
-        g.fill(RenderType.guiOverlay(), cancelX, y, cancelX + cancelW, y + btnH, 0, cancelHover ? 0xEEE53935 : 0x885C2020);
-        g.drawString(font, I18n.string("gui.wandscape.task.action.cancel", "取消"), cancelX + 6, y + 6, 0xFFFFFFFF, false);
+        g.fill(cancelX, y, cancelX + cancelW, y + btnH, cancelHover ? 0xEEE53935 : 0x885C2020);
+        g.text(font, I18n.string("gui.wandscape.task.action.cancel", "取消"), cancelX + 6, y + 6, 0xFFFFFFFF, false);
     }
 
     // ═══════════════════════════════════════════════════════════════════
     // ── 3.5. Production Workshops & Supply Chain Grid ──
     // ═══════════════════════════════════════════════════════════════════
 
-    private static void renderProductionGrid(GuiGraphics g, Font font, int x, int y, int w, int h, double mx, double my) {
+    private static void renderProductionGrid(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, double mx, double my) {
         List<ProductionGroupDto> groups = TaskManagementClientState.getFilteredProductionGroups();
 
         if (groups.isEmpty()) {
             String empty = I18n.string("gui.wandscape.task.empty.production", "当前筛选分类下暂无工坊生产任务");
-            g.drawString(font, empty, x + (w - font.width(empty)) / 2, y + 50, WandscapeTheme.COLOR_TEXT_DIM, false);
+            g.text(font, empty, x + (w - font.width(empty)) / 2, y + 50, WandscapeTheme.COLOR_TEXT_DIM, false);
             return;
         }
 
@@ -476,14 +473,14 @@ public final class TaskManagementOverlay {
             int sbX = x + w - 4;
             int sbH = Math.max(16, (h * h) / totalHeight);
             int sbY = y + (int) ((float) scroll / maxScroll * (h - sbH));
-            g.fill(RenderType.guiOverlay(), sbX, y, sbX + 3, y + h, 0, 0x33FFFFFF);
-            g.fill(RenderType.guiOverlay(), sbX, sbY, sbX + 3, sbY + sbH, 0, 0xFFAAAAAA);
+            g.fill(sbX, y, sbX + 3, y + h, 0x33FFFFFF);
+            g.fill(sbX, sbY, sbX + 3, sbY + sbH, 0xFFAAAAAA);
         }
     }
 
-    private static void renderProductionGroupHeader(GuiGraphics g, Font font, int x, int y, int w, ProductionGroupDto group, double mx, double my) {
-        g.fill(RenderType.guiOverlay(), x, y, x + w, y + 26, 0, 0xEE1A202C);
-        g.fill(RenderType.guiOverlay(), x, y, x + 3, y + 26, 0, BORDER_GOLD);
+    private static void renderProductionGroupHeader(GuiGraphicsExtractor g, Font font, int x, int y, int w, ProductionGroupDto group, double mx, double my) {
+        g.fill(x, y, x + w, y + 26, 0xEE1A202C);
+        g.fill(x, y, x + 3, y + 26, BORDER_GOLD);
 
         String catName = switch (group.category().toLowerCase()) {
             case "workstation" -> I18n.string("gui.wandscape.task.group.workstation", "工作站");
@@ -497,27 +494,27 @@ public final class TaskManagementOverlay {
         int queued = Math.max(0, group.items().size() - active);
         String title = I18n.string("gui.wandscape.task.group.header", "[%s] %s  (制作中: %s | 排队: %s)",
                 catName, group.buildingName(), String.valueOf(active), String.valueOf(queued));
-        g.drawString(font, title, x + 8, y + 8, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
+        g.text(font, title, x + 8, y + 8, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
 
         // [定位] Button
         int btnW = 44;
         int btnX = x + w - btnW - 8;
         int btnY = y + 4;
         boolean hover = mx >= btnX && mx <= btnX + btnW && my >= btnY && my <= btnY + 18;
-        g.fill(RenderType.guiOverlay(), btnX, btnY, btnX + btnW, btnY + 18, 0, hover ? 0xEE3E4A5E : 0x882A313D);
-        g.drawString(font, locateLabel(), btnX + 6, btnY + 5, 0xFFFFFFFF, false);
+        g.fill(btnX, btnY, btnX + btnW, btnY + 18, hover ? 0xEE3E4A5E : 0x882A313D);
+        g.text(font, locateLabel(), btnX + 6, btnY + 5, 0xFFFFFFFF, false);
     }
 
-    private static void renderProductionItemCard(GuiGraphics g, Font font, int x, int y, int w, ProductionItemDto item, double mx, double my) {
+    private static void renderProductionItemCard(GuiGraphicsExtractor g, Font font, int x, int y, int w, ProductionItemDto item, double mx, double my) {
         boolean hover = mx >= x && mx <= x + w && my >= y && my <= y + PROD_CARD_H;
-        g.fill(RenderType.guiOverlay(), x, y, x + w, y + PROD_CARD_H, 0, hover ? CARD_BG_HOVER : CARD_BG);
+        g.fill(x, y, x + w, y + PROD_CARD_H, hover ? CARD_BG_HOVER : CARD_BG);
 
         int accentColor = switch (item.status().toUpperCase()) {
             case "RUNNING" -> 0xFF81C784; // Green
             case "MISSING_ELEMENTS" -> 0xFFE57373; // Red
             default -> 0xFFFFD54F; // Yellow / Queued
         };
-        g.fill(RenderType.guiOverlay(), x, y, x + 3, y + PROD_CARD_H, 0, accentColor);
+        g.fill(x, y, x + 3, y + PROD_CARD_H, accentColor);
 
         // Line 1: Index + Display Name × Count + Category Tag
         String prefix = item.queueIndex() == 0
@@ -525,10 +522,10 @@ public final class TaskManagementOverlay {
                 : I18n.string("gui.wandscape.task.prod.queued_prefix", "[#%s 排队] ",
                         String.valueOf(item.queueIndex()));
         String title = prefix + item.displayName() + " × " + item.count();
-        g.drawString(font, title, x + 8, y + 6, WandscapeTheme.COLOR_TEXT_NORMAL, false);
+        g.text(font, title, x + 8, y + 6, WandscapeTheme.COLOR_TEXT_NORMAL, false);
 
         String catTag = "[" + formatCategory(item.category()) + "]";
-        g.drawString(font, catTag, x + w - font.width(catTag) - 75, y + 6, WandscapeTheme.COLOR_TEXT_DIM, false);
+        g.text(font, catTag, x + w - font.width(catTag) - 75, y + 6, WandscapeTheme.COLOR_TEXT_DIM, false);
 
         // Line 2: Status Details & Elements
         int statusY = y + 22;
@@ -536,15 +533,15 @@ public final class TaskManagementOverlay {
             String npcName = item.assignedNpcName().isEmpty()
                     ? I18n.string("gui.wandscape.task.default_workshop_mage", "工坊法师")
                     : item.assignedNpcName();
-            g.drawString(font, I18n.string("gui.wandscape.task.prod.making", "正在制作: %s", npcName),
+            g.text(font, I18n.string("gui.wandscape.task.prod.making", "正在制作: %s", npcName),
                     x + 8, statusY, 0xFF81C784, false);
 
             // Progress Bar
             int barW = w - 160;
             int barY = y + 54;
-            g.fill(RenderType.guiOverlay(), x + 8, barY, x + 8 + barW, barY + 4, 0, 0xFF2A2E38);
+            g.fill(x + 8, barY, x + 8 + barW, barY + 4, 0xFF2A2E38);
             int fillW = (int) (barW * Math.clamp(item.progress(), 0f, 1f));
-            g.fill(RenderType.guiOverlay(), x + 8, barY, x + 8 + fillW, barY + 4, 0, 0xFF81C784);
+            g.fill(x + 8, barY, x + 8 + fillW, barY + 4, 0xFF81C784);
         } else if ("MISSING_ELEMENTS".equalsIgnoreCase(item.status())) {
             StringBuilder sb = new StringBuilder(
                     I18n.string("gui.wandscape.task.prod.missing_elements", "缺少元素: "));
@@ -556,26 +553,26 @@ public final class TaskManagementOverlay {
                     }
                 }
             }
-            g.drawString(font, sb.toString().trim(), x + 8, statusY, 0xFFE57373, false);
+            g.text(font, sb.toString().trim(), x + 8, statusY, 0xFFE57373, false);
         } else {
-            g.drawString(font, I18n.string("gui.wandscape.task.prod.elements_ready", "元素充足，等待工坊空闲开工"),
+            g.text(font, I18n.string("gui.wandscape.task.prod.elements_ready", "元素充足，等待工坊空闲开工"),
                     x + 8, statusY, 0xFFFFD54F, false);
         }
 
         // Line 3: Supply Chain / Auto-Gather status / Upstream Source
         int line3Y = y + 38;
         if (item.activeSupplyingGather()) {
-            g.drawString(font, I18n.string("gui.wandscape.task.prod.gathering", "元素节点正在自动采集补齐中..."),
+            g.text(font, I18n.string("gui.wandscape.task.prod.gathering", "元素节点正在自动采集补齐中..."),
                     x + 8, line3Y, 0xFF80DEEA, false);
         } else if ("MISSING_ELEMENTS".equalsIgnoreCase(item.status())) {
-            g.drawString(font, I18n.string("gui.wandscape.task.prod.not_gathering",
+            g.text(font, I18n.string("gui.wandscape.task.prod.not_gathering",
                             "暂无采集进行中 (需建造元素节点或等待空闲法师)"),
                     x + 8, line3Y, 0xFFFFB74D, false);
         } else {
             String src = item.dependencySource().isEmpty()
                     ? I18n.string("gui.wandscape.task.source.manual", "工坊手动排队")
                     : item.dependencySource();
-            g.drawString(font, I18n.string("gui.wandscape.task.prod.source", "来源: %s", src),
+            g.text(font, I18n.string("gui.wandscape.task.prod.source", "来源: %s", src),
                     x + 8, line3Y, 0xFFB0BEC5, false);
         }
 
@@ -585,11 +582,11 @@ public final class TaskManagementOverlay {
         int btnY = y + 46;
         int btnH = 20;
         boolean btnHover = mx >= btnX && mx <= btnX + btnW && my >= btnY && my <= btnY + btnH;
-        g.fill(RenderType.guiOverlay(), btnX, btnY, btnX + btnW, btnY + btnH, 0, btnHover ? 0xEEC8A040 : 0x885C4B20);
-        g.drawString(font, I18n.string("gui.wandscape.task.action.deps", "依赖链"), btnX + 7, btnY + 6, 0xFFFFFFFF, false);
+        g.fill(btnX, btnY, btnX + btnW, btnY + btnH, btnHover ? 0xEEC8A040 : 0x885C4B20);
+        g.text(font, I18n.string("gui.wandscape.task.action.deps", "依赖链"), btnX + 7, btnY + 6, 0xFFFFFFFF, false);
     }
 
-    private static void renderDependencyModal(GuiGraphics g, Font font, int screenW, int screenH, double mx, double my) {
+    private static void renderDependencyModal(GuiGraphicsExtractor g, Font font, int screenW, int screenH, double mx, double my) {
         long selectedId = TaskManagementClientState.getSelectedProductionVirtualId();
         ProductionItemDto targetItem = null;
         ProductionGroupDto targetGroup = null;
@@ -611,7 +608,7 @@ public final class TaskManagementOverlay {
         }
 
         // Dim background
-        g.fill(RenderType.guiOverlay(), 0, 0, screenW, screenH, 0, 0xCC080B10);
+        g.fill(0, 0, screenW, screenH, 0xCC080B10);
 
         int modalW = 540;
         int modalH = 310;
@@ -619,38 +616,38 @@ public final class TaskManagementOverlay {
         int my0 = (screenH - modalH) / 2;
 
         // Modal Window
-        g.fill(RenderType.guiOverlay(), mx0, my0, mx0 + modalW, my0 + modalH, 0, 0xFA151A24);
-        g.fill(RenderType.guiOverlay(), mx0, my0, mx0 + modalW, my0 + 2, 0, BORDER_GOLD);
-        g.fill(RenderType.guiOverlay(), mx0, my0 + modalH - 2, mx0 + modalW, my0 + modalH, 0, BORDER_GOLD);
-        g.fill(RenderType.guiOverlay(), mx0, my0, mx0 + 2, my0 + modalH, 0, BORDER_GOLD);
-        g.fill(RenderType.guiOverlay(), mx0 + modalW - 2, my0, mx0 + modalW, my0 + modalH, 0, BORDER_GOLD);
+        g.fill(mx0, my0, mx0 + modalW, my0 + modalH, 0xFA151A24);
+        g.fill(mx0, my0, mx0 + modalW, my0 + 2, BORDER_GOLD);
+        g.fill(mx0, my0 + modalH - 2, mx0 + modalW, my0 + modalH, BORDER_GOLD);
+        g.fill(mx0, my0, mx0 + 2, my0 + modalH, BORDER_GOLD);
+        g.fill(mx0 + modalW - 2, my0, mx0 + modalW, my0 + modalH, BORDER_GOLD);
 
         // Header Title
-        g.drawString(font, I18n.string("gui.wandscape.task.deps.title", "【全链路供应链与依赖溯源】"),
+        g.text(font, I18n.string("gui.wandscape.task.deps.title", "【全链路供应链与依赖溯源】"),
                 mx0 + 16, my0 + 14, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
 
         // Close [X] top right
         int closeX = mx0 + modalW - 24;
         int closeY = my0 + 10;
         boolean closeHover = mx >= closeX && mx <= closeX + 16 && my >= closeY && my <= closeY + 16;
-        g.drawString(font, "×", closeX, closeY, closeHover ? 0xFFE53935 : 0xFFB0BEC5, false);
+        g.text(font, "×", closeX, closeY, closeHover ? 0xFFE53935 : 0xFFB0BEC5, false);
 
         int contentY = my0 + 36;
 
         // Step 1: Upstream Trigger
-        g.fill(RenderType.guiOverlay(), mx0 + 16, contentY, mx0 + modalW - 16, contentY + 44, 0, 0xEE1E2430);
-        g.drawString(font, I18n.string("gui.wandscape.task.deps.step1", "1. 需求发起源头 (Upstream Trigger)"),
+        g.fill(mx0 + 16, contentY, mx0 + modalW - 16, contentY + 44, 0xEE1E2430);
+        g.text(font, I18n.string("gui.wandscape.task.deps.step1", "1. 需求发起源头 (Upstream Trigger)"),
                 mx0 + 24, contentY + 6, 0xFFFFD54F, false);
         String srcText = targetItem.dependencySource().isEmpty()
                 ? I18n.string("gui.wandscape.task.source.manual_production", "工坊手动排队生产")
                 : targetItem.dependencySource();
-        g.drawString(font, I18n.string("gui.wandscape.task.deps.source", "来源: %s", srcText),
+        g.text(font, I18n.string("gui.wandscape.task.deps.source", "来源: %s", srcText),
                 mx0 + 24, contentY + 22, 0xFFE0E0E0, false);
         contentY += 50;
 
         // Step 2: Workshop & Recipe
-        g.fill(RenderType.guiOverlay(), mx0 + 16, contentY, mx0 + modalW - 16, contentY + 44, 0, 0xEE1E2430);
-        g.drawString(font, I18n.string("gui.wandscape.task.deps.step2", "2. 当前生产工坊 (Workshop Node)"),
+        g.fill(mx0 + 16, contentY, mx0 + modalW - 16, contentY + 44, 0xEE1E2430);
+        g.text(font, I18n.string("gui.wandscape.task.deps.step2", "2. 当前生产工坊 (Workshop Node)"),
                 mx0 + 24, contentY + 6, 0xFF81C784, false);
         String statusText = "RUNNING".equalsIgnoreCase(targetItem.status())
                 ? I18n.string("gui.wandscape.task.deps.state.running", "正在制作中")
@@ -660,12 +657,12 @@ public final class TaskManagementOverlay {
         String wsText = I18n.string("gui.wandscape.task.deps.workshop", "工坊: %s | 产物: %s × %s | 状态: %s",
                 targetGroup.buildingName(), targetItem.displayName(),
                 String.valueOf(targetItem.count()), statusText);
-        g.drawString(font, wsText, mx0 + 24, contentY + 22, 0xFFE0E0E0, false);
+        g.text(font, wsText, mx0 + 24, contentY + 22, 0xFFE0E0E0, false);
         contentY += 50;
 
         // Step 3: Elements Requirement Breakdown
-        g.fill(RenderType.guiOverlay(), mx0 + 16, contentY, mx0 + modalW - 16, contentY + 64, 0, 0xEE1E2430);
-        g.drawString(font, I18n.string("gui.wandscape.task.deps.step3", "3. 元素消耗与库存核算 (Element Cost & Stock)"),
+        g.fill(mx0 + 16, contentY, mx0 + modalW - 16, contentY + 64, 0xEE1E2430);
+        g.text(font, I18n.string("gui.wandscape.task.deps.step3", "3. 元素消耗与库存核算 (Element Cost & Stock)"),
                 mx0 + 24, contentY + 6, 0xFF4FC3F7, false);
         if (targetItem.elementCosts() != null && !targetItem.elementCosts().isEmpty()) {
             int elemY = contentY + 22;
@@ -676,29 +673,29 @@ public final class TaskManagementOverlay {
                         cost.getMissingAmount() > 0
                                 ? I18n.string("gui.wandscape.task.deps.short", "§c缺 %s", String.valueOf(cost.getMissingAmount()))
                                 : I18n.string("gui.wandscape.task.deps.ok", "§a满足"));
-                g.drawString(font, elemStr, mx0 + 24, elemY, 0xFFE0E0E0, false);
+                g.text(font, elemStr, mx0 + 24, elemY, 0xFFE0E0E0, false);
                 elemY += 14;
             }
         } else {
-            g.drawString(font, I18n.string("gui.wandscape.task.deps.no_elements", "• 本配方无元素消耗（如物品分解/初级转换）"),
+            g.text(font, I18n.string("gui.wandscape.task.deps.no_elements", "• 本配方无元素消耗（如物品分解/初级转换）"),
                     mx0 + 24, contentY + 22, 0xFFB0BEC5, false);
         }
         contentY += 70;
 
         // Step 4: Downstream Auto-Supply
-        g.fill(RenderType.guiOverlay(), mx0 + 16, contentY, mx0 + modalW - 16, contentY + 44, 0, 0xEE1E2430);
-        g.drawString(font, I18n.string("gui.wandscape.task.deps.step4", "4. 自动化补料闭环 (Downstream Auto-Supply)"),
+        g.fill(mx0 + 16, contentY, mx0 + modalW - 16, contentY + 44, 0xEE1E2430);
+        g.text(font, I18n.string("gui.wandscape.task.deps.step4", "4. 自动化补料闭环 (Downstream Auto-Supply)"),
                 mx0 + 24, contentY + 6, 0xFFCE93D8, false);
         if (targetItem.activeSupplyingGather()) {
-            g.drawString(font, I18n.string("gui.wandscape.task.deps.loop_active",
+            g.text(font, I18n.string("gui.wandscape.task.deps.loop_active",
                             "闭环运转中: 元素节点已自动发布 node:gather 采集任务，法师正在采集中！"),
                     mx0 + 24, contentY + 22, 0xFF80DEEA, false);
         } else if ("MISSING_ELEMENTS".equalsIgnoreCase(targetItem.status())) {
-            g.drawString(font, I18n.string("gui.wandscape.task.deps.loop_blocked",
+            g.text(font, I18n.string("gui.wandscape.task.deps.loop_blocked",
                             "采集阻塞: 当前殖民地缺少对应元素节点建筑，或所有法师均忙碌中。"),
                     mx0 + 24, contentY + 22, 0xFFFFB74D, false);
         } else {
-            g.drawString(font, I18n.string("gui.wandscape.task.deps.loop_ready",
+            g.text(font, I18n.string("gui.wandscape.task.deps.loop_ready",
                             "物资已就绪: 所需元素已全部齐备，排队就绪即可自动开工。"),
                     mx0 + 24, contentY + 22, 0xFF81C784, false);
         }
@@ -709,20 +706,20 @@ public final class TaskManagementOverlay {
         int okX = mx0 + (modalW - okW) / 2;
         int okY = my0 + modalH - 26;
         boolean okHover = mx >= okX && mx <= okX + okW && my >= okY && my <= okY + okH;
-        g.fill(RenderType.guiOverlay(), okX, okY, okX + okW, okY + okH, 0, okHover ? 0xEE3E4A5E : 0x882A313D);
-        g.drawString(font, I18n.string("gui.wandscape.task.action.close", "关闭 (ESC)"), okX + 16, okY + 6, 0xFFFFFFFF, false);
+        g.fill(okX, okY, okX + okW, okY + okH, okHover ? 0xEE3E4A5E : 0x882A313D);
+        g.text(font, I18n.string("gui.wandscape.task.action.close", "关闭 (ESC)"), okX + 16, okY + 6, 0xFFFFFFFF, false);
     }
 
     // ═══════════════════════════════════════════════════════════════════
     // ── 4. Mages Multi-Column Grid ──
     // ═══════════════════════════════════════════════════════════════════
 
-    private static void renderMagesGrid(GuiGraphics g, Font font, int x, int y, int w, int h, double mx, double my) {
+    private static void renderMagesGrid(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, double mx, double my) {
         List<MageSummaryDto> mages = TaskManagementClientState.getFilteredMages();
 
         if (mages.isEmpty()) {
             String empty = I18n.string("gui.wandscape.task.empty.mages", "当前小镇暂无法师");
-            g.drawString(font, empty, x + (w - font.width(empty)) / 2, y + 50, WandscapeTheme.COLOR_TEXT_DIM, false);
+            g.text(font, empty, x + (w - font.width(empty)) / 2, y + 50, WandscapeTheme.COLOR_TEXT_DIM, false);
             return;
         }
 
@@ -754,15 +751,15 @@ public final class TaskManagementOverlay {
             int sbX = x + w - 4;
             int sbH = Math.max(16, (h * h) / totalHeight);
             int sbY = y + (int) ((float) scroll / maxScroll * (h - sbH));
-            g.fill(RenderType.guiOverlay(), sbX, y, sbX + 3, y + h, 0, 0x33FFFFFF);
-            g.fill(RenderType.guiOverlay(), sbX, sbY, sbX + 3, sbY + sbH, 0, 0xFFAAAAAA);
+            g.fill(sbX, y, sbX + 3, y + h, 0x33FFFFFF);
+            g.fill(sbX, sbY, sbX + 3, sbY + sbH, 0xFFAAAAAA);
         }
     }
 
-    private static void renderMageCard(GuiGraphics g, Font font, int x, int y, int w, MageSummaryDto mage, double mx, double my) {
+    private static void renderMageCard(GuiGraphicsExtractor g, Font font, int x, int y, int w, MageSummaryDto mage, double mx, double my) {
         boolean hover = mx >= x && mx <= x + w && my >= y && my <= y + MAGE_CARD_H;
-        g.fill(RenderType.guiOverlay(), x, y, x + w, y + MAGE_CARD_H, 0, hover ? CARD_BG_HOVER : CARD_BG);
-        g.fill(RenderType.guiOverlay(), x, y, x + 3, y + MAGE_CARD_H, 0, getMageStateAccentColor(mage.state()));
+        g.fill(x, y, x + w, y + MAGE_CARD_H, hover ? CARD_BG_HOVER : CARD_BG);
+        g.fill(x, y, x + 3, y + MAGE_CARD_H, getMageStateAccentColor(mage.state()));
 
         // Line 1: Name + State Tag
         String name = mage.name();
@@ -771,26 +768,26 @@ public final class TaskManagementOverlay {
         if (!"npc".equals(mage.kind())) {
             name = Component.translatable("gui.wandscape.task.worker_tag").getString() + " " + name;
         }
-        g.drawString(font, name, x + 8, y + 6, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
+        g.text(font, name, x + 8, y + 6, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
 
         String stateTag = formatMageState(mage);
-        g.drawString(font, stateTag, x + w - font.width(stateTag) - 8, y + 6, getMageStateTextColor(mage.state()), false);
+        g.text(font, stateTag, x + w - font.width(stateTag) - 8, y + 6, getMageStateTextColor(mage.state()), false);
 
         // Line 2: HP & MP Gauges
         int barW = 64;
         int barY = y + 22;
         // HP
-        g.drawString(font, "HP", x + 8, barY, 0xFF81C784, false);
-        g.fill(RenderType.guiOverlay(), x + 24, barY + 2, x + 24 + barW, barY + 6, 0, 0xFF3E2723);
+        g.text(font, "HP", x + 8, barY, 0xFF81C784, false);
+        g.fill(x + 24, barY + 2, x + 24 + barW, barY + 6, 0xFF3E2723);
         int hpFill = (int) (barW * mage.getHealthRatio());
-        g.fill(RenderType.guiOverlay(), x + 24, barY + 2, x + 24 + hpFill, barY + 6, 0, 0xFF4CAF50);
+        g.fill(x + 24, barY + 2, x + 24 + hpFill, barY + 6, 0xFF4CAF50);
 
         // MP
         int mpX = x + 96;
-        g.drawString(font, "MP", mpX, barY, 0xFF42A5F5, false);
-        g.fill(RenderType.guiOverlay(), mpX + 18, barY + 2, mpX + 18 + barW, barY + 6, 0, 0xFF0D47A1);
+        g.text(font, "MP", mpX, barY, 0xFF42A5F5, false);
+        g.fill(mpX + 18, barY + 2, mpX + 18 + barW, barY + 6, 0xFF0D47A1);
         int manaFill = (int) (barW * mage.getManaRatio());
-        g.fill(RenderType.guiOverlay(), mpX + 18, barY + 2, mpX + 18 + manaFill, barY + 6, 0, 0xFF2196F3);
+        g.fill(mpX + 18, barY + 2, mpX + 18 + manaFill, barY + 6, 0xFF2196F3);
 
         // Line 3: Attributes + Wand
         String attrStr = I18n.string("gui.wandscape.task.mage.attrs", "法强:%s  工速:%s  护甲:%s",
@@ -800,7 +797,7 @@ public final class TaskManagementOverlay {
         if (!mage.equippedWand().isEmpty()) {
             attrStr += "  |  " + mage.equippedWand();
         }
-        g.drawString(font, attrStr, x + 8, y + 36, WandscapeTheme.COLOR_TEXT_DIM, false);
+        g.text(font, attrStr, x + 8, y + 36, WandscapeTheme.COLOR_TEXT_DIM, false);
 
         // Line 4: Action Buttons (Right Aligned) —— 仅法师。
         // 跟随/和平是 WandscapeNpc 的模式开关（服务端 MageModeActionPacket 对非法师直接 warn+return），
@@ -810,15 +807,15 @@ public final class TaskManagementOverlay {
         }
     }
 
-    private static void renderMageActionButtons(GuiGraphics g, Font font, int x, int y, MageSummaryDto mage, double mx, double my) {
+    private static void renderMageActionButtons(GuiGraphicsExtractor g, Font font, int x, int y, MageSummaryDto mage, double mx, double my) {
         int btnH = 20;
 
         // [跟随]
         int followW = 48;
         boolean followHover = mx >= x && mx <= x + followW && my >= y && my <= y + btnH;
         int followBg = mage.followMode() ? 0xFF4CAF50 : (followHover ? 0xEE3E4A5E : 0x882A313D);
-        g.fill(RenderType.guiOverlay(), x, y, x + followW, y + btnH, 0, followBg);
-        g.drawString(font, mage.followMode()
+        g.fill(x, y, x + followW, y + btnH, followBg);
+        g.text(font, mage.followMode()
                         ? I18n.string("gui.wandscape.task.mage.unfollow", "取消跟随")
                         : I18n.string("gui.wandscape.task.mage.follow", "跟随"),
                 x + 5, y + 6, 0xFFFFFFFF, false);
@@ -828,8 +825,8 @@ public final class TaskManagementOverlay {
         int peaceW = 48;
         boolean peaceHover = mx >= peaceX && mx <= peaceX + peaceW && my >= y && my <= y + btnH;
         int peaceBg = mage.peaceMode() ? 0xFF42A5F5 : (peaceHover ? 0xEE3E4A5E : 0x882A313D);
-        g.fill(RenderType.guiOverlay(), peaceX, y, peaceX + peaceW, y + btnH, 0, peaceBg);
-        g.drawString(font, mage.peaceMode()
+        g.fill(peaceX, y, peaceX + peaceW, y + btnH, peaceBg);
+        g.text(font, mage.peaceMode()
                         ? I18n.string("gui.wandscape.task.mage.unpeace", "取消和平")
                         : I18n.string("gui.wandscape.task.mage.peace", "和平"),
                 peaceX + 5, y + 6, 0xFFFFFFFF, false);
@@ -976,7 +973,7 @@ public final class TaskManagementOverlay {
                     // [加急]
                     int rushX = btnBaseX + 48;
                     if (mx >= rushX && mx <= rushX + 44 && my >= btnBaseY && my <= btnBaseY + btnH2) {
-                        PacketDistributor.sendToServer(new TaskManagementActionPacket(
+                        ClientPacketDistributor.sendToServer(new TaskManagementActionPacket(
                                 t.taskId(), TaskManagementActionPacket.ACTION_RUSH, 100));
                         playClickSound();
                         return true;
@@ -985,7 +982,7 @@ public final class TaskManagementOverlay {
                     // [取消]
                     int cancelX = btnBaseX + 96;
                     if (mx >= cancelX && mx <= cancelX + 44 && my >= btnBaseY && my <= btnBaseY + btnH2) {
-                        PacketDistributor.sendToServer(new TaskManagementActionPacket(
+                        ClientPacketDistributor.sendToServer(new TaskManagementActionPacket(
                                 t.taskId(), TaskManagementActionPacket.ACTION_CANCEL, 0));
                         playClickSound();
                         return true;
@@ -1052,7 +1049,7 @@ public final class TaskManagementOverlay {
 
                     // [跟随]
                     if (mx >= btnBaseX && mx <= btnBaseX + 48 && my >= btnBaseY && my <= btnBaseY + btnH2) {
-                        PacketDistributor.sendToServer(new MageModeActionPacket(
+                        ClientPacketDistributor.sendToServer(new MageModeActionPacket(
                                 m.entityId(), MageModeActionPacket.MODE_FOLLOW, !m.followMode()));
                         playClickSound();
                         return true;
@@ -1061,7 +1058,7 @@ public final class TaskManagementOverlay {
                     // [和平]
                     int peaceX = btnBaseX + 52;
                     if (mx >= peaceX && mx <= peaceX + 48 && my >= btnBaseY && my <= btnBaseY + btnH2) {
-                        PacketDistributor.sendToServer(new MageModeActionPacket(
+                        ClientPacketDistributor.sendToServer(new MageModeActionPacket(
                                 m.entityId(), MageModeActionPacket.MODE_PEACE, !m.peaceMode()));
                         playClickSound();
                         return true;

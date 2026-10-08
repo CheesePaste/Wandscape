@@ -1,15 +1,12 @@
 package com.wsteam.wandscape.content.tourist.client;
-import com.wsteam.wandscape.content.task.ecs.World;
-import com.wsteam.wandscape.foundation.log.Log;
 
-import com.wsteam.wandscape.foundation.registry.WandscapeConstants;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.content.tourist.network.TouristDataPacket;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -73,13 +70,13 @@ public class TouristScreen extends MedievalScreen {
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         int leftCol = leftPos + 12;
         int contentTop = topPos + headerHeight + 6;
 
         // ── 画像 + 三条需求条 ──
-        g.drawString(font, personaLabel(), leftCol, contentTop, MedievalColors.ACCENT_GOLD);
+        g.text(font, personaLabel(), leftCol, contentTop, MedievalColors.ACCENT_GOLD);
         int sepY = contentTop + 8;
         g.fill(leftCol, sepY, leftCol + 50, sepY + 1, MedievalColors.BORDER_GOLD_DARK);
 
@@ -88,7 +85,7 @@ public class TouristScreen extends MedievalScreen {
         int barW = 100;
 
         // Comfort bar
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.comfort", "舒适:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, I18n.name("gui.wandscape.touristscreen.comfort", "舒适:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
         drawStatBar(g, leftCol + labelW, statY, barW, 10,
                 ratio(comfortSat, comfortNeed),
                 comfortSat + "/" + comfortNeed,
@@ -96,7 +93,7 @@ public class TouristScreen extends MedievalScreen {
         statY += 11;
 
         // Magic bar
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.magic", "魔法:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, I18n.name("gui.wandscape.touristscreen.magic", "魔法:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
         drawStatBar(g, leftCol + labelW, statY, barW, 10,
                 ratio(magicSat, magicNeed),
                 magicSat + "/" + magicNeed,
@@ -104,7 +101,7 @@ public class TouristScreen extends MedievalScreen {
         statY += 11;
 
         // Wonder bar
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.wonder", "奇观:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, I18n.name("gui.wandscape.touristscreen.wonder", "奇观:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
         drawStatBar(g, leftCol + labelW, statY, barW, 10,
                 ratio(wonderSat, wonderNeed),
                 wonderSat + "/" + wonderNeed,
@@ -112,7 +109,7 @@ public class TouristScreen extends MedievalScreen {
         statY += 11;
 
         // Energy bar
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.energy", "精力:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, I18n.name("gui.wandscape.touristscreen.energy", "精力:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
         drawStatBar(g, leftCol + labelW, statY, barW, 10,
                 Math.clamp((float) energy / com.wsteam.wandscape.Config.TOURIST_MAX_ENERGY.get(), 0f, 1f),
                 energy + "/" + com.wsteam.wandscape.Config.TOURIST_MAX_ENERGY.get(),
@@ -120,28 +117,28 @@ public class TouristScreen extends MedievalScreen {
         statY += 11;
 
         // Level text
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.level", "等级:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
-        g.drawString(font, String.valueOf(level), leftCol + labelW, statY, MedievalColors.TEXT_MUTED);
+        g.text(font, I18n.name("gui.wandscape.touristscreen.level", "等级:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, String.valueOf(level), leftCol + labelW, statY, MedievalColors.TEXT_MUTED);
         statY += 11;
 
         // Wallet
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.wallet", "钱包:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
-        g.drawString(font, String.valueOf(wallet), leftCol + labelW, statY, MedievalColors.TEXT_MUTED);
+        g.text(font, I18n.name("gui.wandscape.touristscreen.wallet", "钱包:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, String.valueOf(wallet), leftCol + labelW, statY, MedievalColors.TEXT_MUTED);
         statY += 11;
 
         // Stay
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.stay", "停留:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.stay_detail",
+        g.text(font, I18n.name("gui.wandscape.touristscreen.stay", "停留:").getString(), leftCol, statY, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, I18n.name("gui.wandscape.touristscreen.stay_detail",
                 "已住 %d 晚 / 共 %d 天", nightsStayed, stayDaysTotal).getString(), leftCol + labelW, statY, MedievalColors.TEXT_MUTED);
         statY += 11;
 
         // ── Visits ──
         int visitsTop = statY + 20;
-        g.drawString(font, I18n.name("gui.wandscape.touristscreen.visits", "行程").getString(), leftCol, visitsTop, MedievalColors.ACCENT_GOLD);
+        g.text(font, I18n.name("gui.wandscape.touristscreen.visits", "行程").getString(), leftCol, visitsTop, MedievalColors.ACCENT_GOLD);
         g.fill(leftCol, visitsTop + 10, leftPos + PW - 12, visitsTop + 11, MedievalColors.BORDER_GOLD_DARK);
 
         if (recentVisits.isEmpty()) {
-            g.drawString(font, I18n.name("gui.wandscape.touristscreen.no_visits", "暂无行程记录").getString(), leftCol, visitsTop + 22, MedievalColors.TEXT_MUTED);
+            g.text(font, I18n.name("gui.wandscape.touristscreen.no_visits", "暂无行程记录").getString(), leftCol, visitsTop + 22, MedievalColors.TEXT_MUTED);
         } else {
             int visitY = visitsTop + 17;
             int maxLines = (topPos + PH - 24 - visitY) / 10;
@@ -161,7 +158,7 @@ public class TouristScreen extends MedievalScreen {
                         .append(localizeItemName(visit.whatHappened()))
                         .append(Component.literal(" (" + outcomes + ")"));
 
-                g.drawString(font, line, leftCol, visitY, MedievalColors.TEXT_MUTED);
+                g.text(font, line, leftCol, visitY, MedievalColors.TEXT_MUTED);
                 visitY += 10;
                 count++;
             }
@@ -203,7 +200,7 @@ public class TouristScreen extends MedievalScreen {
             id = whatHappened.substring(0, sep);
             suffix = whatHappened.substring(sep);
         }
-        var item = BuiltInRegistries.ITEM.get(Identifier.tryParse(id));
+        var item = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(id));
         if (item != null && item != Items.AIR) {
             return new ItemStack(item).getHoverName().copy().append(Component.literal(suffix));
         }
@@ -211,7 +208,7 @@ public class TouristScreen extends MedievalScreen {
     }
 
     /** Draw a compact stat bar. */
-    private void drawStatBar(GuiGraphics g, int x, int y, int barWidth, int barHeight,
+    private void drawStatBar(GuiGraphicsExtractor g, int x, int y, int barWidth, int barHeight,
                              float ratio, String label, int fillColor) {
         g.fill(x, y, x + barWidth, y + barHeight, MedievalColors.PROGRESS_BG);
         int fillW = (int) (barWidth * Math.clamp(ratio, 0f, 1f));
@@ -219,7 +216,7 @@ public class TouristScreen extends MedievalScreen {
             g.fill(x, y, x + fillW, y + barHeight, fillColor);
         }
         var font = Minecraft.getInstance().font;
-        g.drawCenteredString(font, label, x + barWidth / 2, y + (barHeight - 9) / 2,
+        g.centeredText(font, label, x + barWidth / 2, y + (barHeight - 9) / 2,
                 MedievalColors.TEXT_WARM_WHITE);
     }
 

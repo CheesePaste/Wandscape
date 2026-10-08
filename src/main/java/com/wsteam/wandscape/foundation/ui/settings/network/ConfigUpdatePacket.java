@@ -59,8 +59,8 @@ public record ConfigUpdatePacket(String path, String value) implements CustomPac
     public static void handleServer(ConfigUpdatePacket packet, ServerPlayer player) {
         if (player == null || player.isRemoved()) return;
 
-        boolean isOp = player.hasPermissions(2)
-                || (player.getServer() != null && player.getServer().isSingleplayerOwner(player.getGameProfile()));
+        boolean isOp = player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)
+                || (player.level().getServer() != null && player.level().getServer().isSingleplayerOwner(player.nameAndId()));
         if (!isOp) {
             Log.warn(TAG, "Player {} attempted to modify config {} without permissions",
                     player.getName().getString(), packet.path);

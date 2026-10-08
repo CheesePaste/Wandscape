@@ -2,7 +2,7 @@ package com.wsteam.wandscape.foundation.ui.component;
 
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -45,7 +45,10 @@ public class TabBar extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (!visible || !active) return false;
 
         if (button == 0 && isMouseOver(mouseX, mouseY)) {
@@ -63,7 +66,7 @@ public class TabBar extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
 
         var font = Minecraft.getInstance().font;
@@ -71,8 +74,7 @@ public class TabBar extends AbstractWidget {
         int y = getY();
 
         // Tab separator line (full width, bottom)
-        g.fill(getX(), y + TAB_HEIGHT - 1, getX() + width, y + TAB_HEIGHT,
-                MedievalColors.BORDER_GOLD_DARK);
+        g.fill(getX(), y + TAB_HEIGHT - 1, getX() + width, y + TAB_HEIGHT, MedievalColors.BORDER_GOLD_DARK);
 
         for (int i = 0; i < tabs.size(); i++) {
             int tabX = getX() + (int) (i * tabWidth);
@@ -92,13 +94,11 @@ public class TabBar extends AbstractWidget {
             // Text centered in tab area
             int textWidth = font.width(tabs.get(i));
             int textX = tabX + (tabW - textWidth) / 2;
-            g.drawString(font, tabs.get(i), textX, y + 3, textColor);
+            g.text(font, tabs.get(i), textX, y + 3, textColor);
 
             // Gold underline for selected tab
             if (selected) {
-                g.fill(tabX + TAB_PADDING, y + TAB_HEIGHT - UNDERLINE_HEIGHT,
-                        tabX + tabW - TAB_PADDING, y + TAB_HEIGHT,
-                        MedievalColors.ACCENT_GOLD);
+                g.fill(tabX + TAB_PADDING, y + TAB_HEIGHT - UNDERLINE_HEIGHT, tabX + tabW - TAB_PADDING, y + TAB_HEIGHT, MedievalColors.ACCENT_GOLD);
             }
         }
     }

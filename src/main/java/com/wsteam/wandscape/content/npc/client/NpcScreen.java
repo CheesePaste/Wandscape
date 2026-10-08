@@ -1,6 +1,5 @@
 package com.wsteam.wandscape.content.npc.client;
-import com.wsteam.wandscape.content.task.ecs.World;
-import com.wsteam.wandscape.content.task.types.EntityId;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.compat.curios.CuriosCompat;
@@ -18,7 +17,7 @@ import com.wsteam.wandscape.foundation.ui.skin.SkinRender;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.vanilla.VanillaPlayerInventory;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -27,7 +26,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -87,9 +85,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
     private NpcInventoryButton inventoryButton;
 
     public NpcScreen(NpcMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title);
-        this.imageWidth = NpcMenu.PANEL_W;
-        this.imageHeight = NpcMenu.PANEL_H;
+        super(menu, playerInventory, title, NpcMenu.PANEL_W, NpcMenu.PANEL_H);
     }
 
     // ── 数据刷新 ──
@@ -162,7 +158,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
             curiosButton = new NpcCuriosButton(modelX + 6, modelY + 6, () -> {
                 if (entityId >= 0) {
                     NpcScreenNavigator.prepareTransition(entityId);
-                    PacketDistributor.sendToServer(new NpcOpenCuriosPacket(entityId));
+                    ClientPacketDistributor.sendToServer(new NpcOpenCuriosPacket(entityId));
                 }
             });
         }
@@ -172,7 +168,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
         inventoryButton = new NpcInventoryButton(invBtnX, modelY + 6, () -> {
             if (entityId >= 0) {
                 NpcScreenNavigator.prepareTransition(entityId);
-                PacketDistributor.sendToServer(new NpcOpenInventoryPacket(entityId));
+                ClientPacketDistributor.sendToServer(new NpcOpenInventoryPacket(entityId));
             }
         });
 
@@ -181,9 +177,9 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
         nameBox = new EditBox(font, leftPos + 10, topPos + (HEADER_H - boxH) / 2,
                 Math.max(60, closeBtnX - 60 - 40), boxH, Component.literal("Name")) {
             @Override
-            public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
                 drawInsetField(g, getX() - 1, getY() - 2, getWidth() + 2, getHeight() + 4);
-                super.renderWidget(g, mouseX, mouseY, partialTick);
+                super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
             }
         };
         nameBox.setValue(npcName != null ? npcName : "");
@@ -202,13 +198,13 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
                 peaceLabel(), () -> {
             peaceMode = !peaceMode;
             refreshToggleButtons();
-            PacketDistributor.sendToServer(new NpcTogglePacket(entityId, NpcTogglePacket.FLAG_PEACE, peaceMode));
+            ClientPacketDistributor.sendToServer(new NpcTogglePacket(entityId, NpcTogglePacket.FLAG_PEACE, peaceMode));
         });
         followButton = new MedievalButton(bx + 70, btnY, 68, 16,
                 followLabel(), () -> {
             followMode = !followMode;
             refreshToggleButtons();
-            PacketDistributor.sendToServer(new NpcTogglePacket(entityId, NpcTogglePacket.FLAG_FOLLOW, followMode));
+            ClientPacketDistributor.sendToServer(new NpcTogglePacket(entityId, NpcTogglePacket.FLAG_FOLLOW, followMode));
         });
         addRenderableWidget(peaceButton);
         addRenderableWidget(followButton);
@@ -217,7 +213,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
                 () -> {
                     if (entityId >= 0) {
                         NpcScreenNavigator.prepareTransition(entityId);
-                        PacketDistributor.sendToServer(new NpcOpenStrategyPacket(entityId));
+                        ClientPacketDistributor.sendToServer(new NpcOpenStrategyPacket(entityId));
                     }
                 }));
         addRenderableWidget(new MedievalButton(bx + 190, btnY, 46, 16,
@@ -236,7 +232,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
                 autoPickupItems = false;
             }
             refreshToggleButtons();
-            PacketDistributor.sendToServer(new NpcTogglePacket(entityId, NpcTogglePacket.FLAG_PICKUP, pickupItems));
+            ClientPacketDistributor.sendToServer(new NpcTogglePacket(entityId, NpcTogglePacket.FLAG_PICKUP, pickupItems));
         });
         autoPickupButton = new MedievalButton(dropBoxX + 4, topPos + 190, 108, 16,
                 autoPickupLabel(), () -> {
@@ -245,7 +241,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
                 pickupItems = true;
             }
             refreshToggleButtons();
-            PacketDistributor.sendToServer(new NpcTogglePacket(entityId, NpcTogglePacket.FLAG_AUTO_PICKUP, autoPickupItems));
+            ClientPacketDistributor.sendToServer(new NpcTogglePacket(entityId, NpcTogglePacket.FLAG_AUTO_PICKUP, autoPickupItems));
         });
         addRenderableWidget(pickupButton);
         addRenderableWidget(autoPickupButton);
@@ -283,7 +279,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
         if (trimmed.isEmpty() || trimmed.equals(lastServerName)) return;
         lastServerName = trimmed;
         this.npcName = trimmed;
-        PacketDistributor.sendToServer(new NpcRenamePacket(entityId, trimmed));
+        ClientPacketDistributor.sendToServer(new NpcRenamePacket(entityId, trimmed));
     }
 
     private void onDismiss() {
@@ -293,7 +289,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
                 I18n.name("gui.wandscape.npc.dismiss_title", "解雇法师"),
                 I18n.name("gui.wandscape.npc.dismiss_confirm", "确定解雇法师 %s？其装备将掉落。", name),
                 () -> {
-                    PacketDistributor.sendToServer(new NpcDismissPacket(entityId));
+                    ClientPacketDistributor.sendToServer(new NpcDismissPacket(entityId));
                     // 标准容器关闭（closeContainer + setScreen(null)），与关闭按钮一致；
                     // 服务端收到 close 包后立即同步关闭容器，避免面板残留/容器状态不一致
                     onClose();
@@ -309,40 +305,36 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
     // ── 渲染 ──
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         renderModel(g, mouseX, mouseY);
         renderAttributes(g);
         // Curios 饰品按钮绘制在模型之上（widget 列表渲染早于模型底，会被盖住，需手动后置）
         if (curiosButton != null && CuriosCompat.isLoaded()) {
-            curiosButton.render(g, mouseX, mouseY, partialTick);
+            curiosButton.extractRenderState(g, mouseX, mouseY, partialTick);
         }
         // 背包按钮同样绘制在模型之上
         if (inventoryButton != null) {
-            inventoryButton.render(g, mouseX, mouseY, partialTick);
-        }
-        // 与仓库一致：原版 render 不画 tooltip，需显式调用（悬停物品显示介绍）
-        if (!confirmDialog.isOpen()) {
-            renderTooltip(g, mouseX, mouseY);
+            inventoryButton.extractRenderState(g, mouseX, mouseY, partialTick);
         }
         // Curios 按钮悬停提示（置于物品 tooltip 之后保证浮在最上）
         if (curiosButton != null && CuriosCompat.isLoaded() && curiosButton.isHovered()) {
-            g.renderTooltip(font, I18n.name("gui.wandscape.curios.open", "Trinkets"),
+            g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.curios.open", "Trinkets"),
                     mouseX, mouseY);
         }
         // 背包按钮悬停提示
         if (inventoryButton != null && inventoryButton.isHovered()) {
-            g.renderTooltip(font, I18n.name("gui.wandscape.npc.inventory", "Inventory"),
+            g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.npc.inventory", "Inventory"),
                     mouseX, mouseY);
         }
         // 拾取按钮悬停提示
         if (pickupButton != null && pickupButton.isHovered()) {
-            g.renderTooltip(font, I18n.name("gui.wandscape.npc.pickup_tooltip", "开启后，法师能像玩家一样拾取周围掉落物"),
+            g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.npc.pickup_tooltip", "开启后，法师能像玩家一样拾取周围掉落物"),
                     mouseX, mouseY);
         }
         // 自动拾取按钮悬停提示
         if (autoPickupButton != null && autoPickupButton.isHovered()) {
-            g.renderTooltip(font, I18n.name("gui.wandscape.npc.auto_pickup_tooltip", "开启后，空闲且安全时法师会自动走向并拾取周围掉落物"),
+            g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.npc.auto_pickup_tooltip", "开启后，空闲且安全时法师会自动走向并拾取周围掉落物"),
                     mouseX, mouseY);
         }
         // 确认框置于最顶层
@@ -352,7 +344,12 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
     }
 
     @Override
-    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+    protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        if (!confirmDialog.isOpen()) super.extractTooltip(g, mouseX, mouseY);
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fillGradient(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight,
                 GLASS_TOP, GLASS_BOTTOM);
         drawGlowBorder(g, leftPos, topPos, imageWidth, imageHeight, MedievalColors.BORDER_GOLD);
@@ -360,22 +357,21 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
         renderInventoryBackground(g);
         renderPickupSettingsBackground(g);
         // 分隔线（装备区与背包之间）
-        g.fill(leftPos + 8, topPos + 143, leftPos + imageWidth - 8, topPos + 144,
-                MedievalColors.BORDER_GOLD_DARK);
+        g.fill(leftPos + 8, topPos + 143, leftPos + imageWidth - 8, topPos + 144, MedievalColors.BORDER_GOLD_DARK);
     }
 
-    private void renderPickupSettingsBackground(GuiGraphics g) {
+    private void renderPickupSettingsBackground(GuiGraphicsExtractor g) {
         int dropBoxX = leftPos + 176;
         int dropBoxY = topPos + NpcMenu.PLAYER_INV_Y;
         int dropBoxW = 116;
         int dropBoxH = 76;
         g.fill(dropBoxX, dropBoxY, dropBoxX + dropBoxW, dropBoxY + dropBoxH, MedievalColors.PARCHMENT_DEEPEST);
         drawGlowBorder(g, dropBoxX, dropBoxY, dropBoxW, dropBoxH, MedievalColors.BORDER_GOLD_DARK);
-        g.drawCenteredString(font, I18n.name("gui.wandscape.npc.pickup_settings", "掉落物"),
+        g.centeredText(font, I18n.name("gui.wandscape.npc.pickup_settings", "掉落物"),
                 dropBoxX + dropBoxW / 2, dropBoxY + 5, MedievalColors.ACCENT_GOLD);
     }
 
-    private void renderHeader(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderHeader(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int hx = leftPos + 1;
         int hy = topPos + 1;
         g.fillGradient(hx, hy, hx + imageWidth - 2, hy + HEADER_H, 0xFF502870, 0xFF1A0830);
@@ -386,26 +382,26 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
     }
 
     /** 玩家背包区底（原版 inventory.png 下区，3×9+快捷栏）。 */
-    private void renderInventoryBackground(GuiGraphics g) {
+    private void renderInventoryBackground(GuiGraphicsExtractor g) {
         int dstY = topPos + NpcMenu.PLAYER_INV_Y;
-        g.blit(INVENTORY_TEXTURE, leftPos + 8, dstY, 8, 84, 9 * 18, 76);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, leftPos + 8, dstY, 8, 84, 9 * 18, 76, 256, 256);
     }
-    private void renderModel(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderModel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         g.fill(modelX, modelY, modelX + modelW, modelY + modelH, MedievalColors.PARCHMENT_DEEPEST);
         g.fill(modelX, modelY, modelX + modelW, modelY + 1, MedievalColors.BORDER_GOLD);
         g.fill(modelX, modelY + modelH - 1, modelX + modelW, modelY + modelH, MedievalColors.BORDER_GOLD);
         g.fill(modelX, modelY, modelX + 1, modelY + modelH, MedievalColors.BORDER_GOLD);
         g.fill(modelX + modelW - 1, modelY, modelX + modelW, modelY + modelH, MedievalColors.BORDER_GOLD);
         if (displayNpc != null) {
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
+            InventoryScreen.extractEntityInInventoryFollowsMouse(
                     g, modelX + 4, modelY + 4, modelX + modelW - 4, modelY + modelH - 4,
                     28, 0.0625f, mouseX, mouseY, displayNpc);
         }
     }
 
-    private void renderAttributes(GuiGraphics g) {
+    private void renderAttributes(GuiGraphicsExtractor g) {
         int y = contentTop + 6;
-        g.drawString(font, I18n.name("gui.wandscape.npc.attributes", "Attributes"),
+        g.text(font, I18n.name("gui.wandscape.npc.attributes", "Attributes"),
                 rightCol, contentTop, MedievalColors.ACCENT_GOLD);
         y += 2;
         int labelW = 40;
@@ -414,14 +410,14 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
         drawStatBar(g, rightCol + labelW, y, barWidth, 10,
                 (float) currentHealth / maxHealth,
                 currentHealth + "/" + maxHealth, MedievalColors.DANGER_RED);
-        g.drawString(font, I18n.name("gui.wandscape.npc.health", "Health").getString() + ":",
+        g.text(font, I18n.name("gui.wandscape.npc.health", "Health").getString() + ":",
                 rightCol, y, MedievalColors.TEXT_WARM_WHITE);
         y += 12;
 
         drawStatBar(g, rightCol + labelW, y, barWidth, 10,
                 maxMana > 0 ? (float) currentMana / maxMana : 0f,
                 currentMana + "/" + maxMana, MedievalColors.MANA_BLUE);
-        g.drawString(font, I18n.name("gui.wandscape.npc.mana", "Mana").getString() + ":",
+        g.text(font, I18n.name("gui.wandscape.npc.mana", "Mana").getString() + ":",
                 rightCol, y, MedievalColors.TEXT_WARM_WHITE);
         y += 12;
 
@@ -431,73 +427,79 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
                 new Object[]{"gui.wandscape.npc.work", "Work", String.format("%.1f", workSpeed)},
                 new Object[]{"gui.wandscape.npc.spellSpeed", "Cast", String.format("%.1f", spellSpeed)},
                 new Object[]{"gui.wandscape.npc.armor", "Armor", String.format("%.1f", armorValue)})) {
-            g.drawString(font, I18n.name((String) entry[0], (String) entry[1]).getString() + ":",
+            g.text(font, I18n.name((String) entry[0], (String) entry[1]).getString() + ":",
                     rightCol, y, MedievalColors.TEXT_WARM_WHITE);
-            g.drawString(font, (String) entry[2], rightCol + labelW, y, MedievalColors.TEXT_MUTED);
+            g.text(font, (String) entry[2], rightCol + labelW, y, MedievalColors.TEXT_MUTED);
             y += 10;
         }
     }
 
     @Override
-    protected void renderSlot(GuiGraphics g, Slot slot) {
+    protected void extractSlot(GuiGraphicsExtractor g, Slot slot, int mouseX, int mouseY) {
         if (slot instanceof NpcMenu.NpcArmorSlot || slot instanceof NpcMenu.MainHandSlot) {
             VanillaPlayerInventory.blitSlotBackground(g, slot.x, slot.y);
         }
         // 空主手（法杖）槽显示默认法杖图标（默认法杖不可卸，暗示槽位用途）
         if (slot instanceof NpcMenu.MainHandSlot && slot.getItem().isEmpty()) {
-            g.renderItem(new ItemStack(Wandscape.WAND.get()), slot.x, slot.y,
+            g.item(new ItemStack(Wandscape.WAND.get()), slot.x, slot.y,
                     slot.x + slot.y * imageWidth);
             return;
         }
-        super.renderSlot(g, slot);
+        super.extractSlot(g, slot, mouseX, mouseY);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         // 面板装饰由 renderBg 绘制；不画 vanilla 标签。
     }
 
-    private void drawStatBar(GuiGraphics g, int x, int y, int barWidth, int barHeight,
+    private void drawStatBar(GuiGraphicsExtractor g, int x, int y, int barWidth, int barHeight,
                              float ratio, String label, int fillColor) {
         g.fill(x, y, x + barWidth, y + barHeight, MedievalColors.PROGRESS_BG);
         int fillW = (int) (barWidth * Math.clamp(ratio, 0f, 1f));
         if (fillW > 0) {
             g.fill(x, y, x + fillW, y + barHeight, fillColor);
         }
-        g.drawCenteredString(font, label, x + barWidth / 2, y + (barHeight - 9) / 2,
+        g.centeredText(font, label, x + barWidth / 2, y + (barHeight - 9) / 2,
                 MedievalColors.TEXT_WARM_WHITE);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         // Confirm dialog open: it consumes all clicks, blocking the screen behind.
         if (confirmDialog.isOpen()) {
-            return confirmDialog.mouseClicked(mouseX, mouseY, button);
+            return confirmDialog.mouseClicked(event, doubleClick);
         }
         // Curios 饰品按钮（点击发 NpcOpenCuriosPacket 打开法师饰品栏）
         if (curiosButton != null && CuriosCompat.isLoaded()
-                && curiosButton.mouseClicked(mouseX, mouseY, button)) {
+                && curiosButton.mouseClicked(event, doubleClick)) {
             return true;
         }
         // 背包按钮（点击发 NpcOpenInventoryPacket 打开法师背包）
         if (inventoryButton != null
-                && inventoryButton.mouseClicked(mouseX, mouseY, button)) {
+                && inventoryButton.mouseClicked(event, doubleClick)) {
             return true;
         }
         if (button == 0 && isInRect(mouseX, mouseY, closeBtnX, closeBtnY, CLOSE_W, CLOSE_H)) {
             onClose();
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         // Confirm dialog open: swallow everything (Esc cancel / Enter confirm handled inside).
         if (confirmDialog.isOpen()) {
-            return confirmDialog.keyPressed(keyCode, scanCode, modifiers);
+            return confirmDialog.keyPressed(event);
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
@@ -507,7 +509,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
 
     // ── 皮肤工具 ──
 
-    private static void drawGlowBorder(GuiGraphics g, int x, int y, int w, int h, int color) {
+    private static void drawGlowBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         int c0 = color;
         int c1 = (color & 0x00FFFFFF) | 0x66000000;
         g.fill(x, y, x + w, y + 1, c0);
@@ -520,7 +522,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
         g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, c1);
     }
 
-    private static void drawInsetField(GuiGraphics g, int x, int y, int w, int h) {
+    private static void drawInsetField(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fillGradient(x, y, x + w, y + h, 0x44000000, 0x33000000);
         g.fill(x, y, x + w, y + 1, 0x55000000);
         g.fill(x, y, x + 1, y + h, 0x55000000);

@@ -1,18 +1,17 @@
 package com.wsteam.wandscape.content.road.client.studio;
-import com.wsteam.wandscape.content.task.component.Position;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Immediate-mode self-drawn widgets for the Road Studio overlay.
- * All widget methods draw directly via {@link GuiGraphics} and return interaction results.
+ * All widget methods draw directly via {@link GuiGraphicsExtractor} and return interaction results.
  */
 public final class StudioWidgets {
     private StudioWidgets() {}
 
     // ── Per-frame state ──
-    private static GuiGraphics g;
+    private static GuiGraphicsExtractor g;
     private static Font font;
     private static int mouseX, mouseY;
     private static boolean mouseDown, mouseClicked, mouseReleased;
@@ -35,7 +34,7 @@ public final class StudioWidgets {
     private static int comboMaxScroll = 0;
 
     /** Call once per frame before any widget rendering. */
-    public static void beginFrame(GuiGraphics graphics, Font f,
+    public static void beginFrame(GuiGraphicsExtractor graphics, Font f,
                                    int mx, int my,
                                    boolean down, boolean clicked, boolean released,
                                    int cLeft, int cRight) {
@@ -81,29 +80,29 @@ public final class StudioWidgets {
 
     public static void sectionHeader(String title) {
         spacing();
-        g.drawString(font, title, layoutX, layoutY, StudioColors.TEXT_GOLD);
+        g.text(font, title, layoutX, layoutY, StudioColors.TEXT_GOLD);
         layoutY += LINE_H;
         g.fill(layoutX, layoutY, layoutX + layoutW, layoutY + 1, StudioColors.SEPARATOR);
         layoutY += 1 + SPACING;
     }
 
     public static void textMuted(String text) {
-        g.drawString(font, text, layoutX, layoutY, StudioColors.TEXT_MUTED);
+        g.text(font, text, layoutX, layoutY, StudioColors.TEXT_MUTED);
         layoutY += LINE_H;
     }
 
     public static void text(String text) {
-        g.drawString(font, text, layoutX, layoutY, StudioColors.TEXT_WARM);
+        g.text(font, text, layoutX, layoutY, StudioColors.TEXT_WARM);
         layoutY += LINE_H;
     }
 
     public static void textColored(String text, int color) {
-        g.drawString(font, text, layoutX, layoutY, color);
+        g.text(font, text, layoutX, layoutY, color);
         layoutY += LINE_H;
     }
 
     public static void textDisabled(String text) {
-        g.drawString(font, text, layoutX, layoutY, StudioColors.TEXT_DISABLED);
+        g.text(font, text, layoutX, layoutY, StudioColors.TEXT_DISABLED);
         layoutY += LINE_H;
     }
 
@@ -131,7 +130,7 @@ public final class StudioWidgets {
         int tw = font.width(label);
         int tx = x + (w - tw) / 2;
         int ty = y + (h - font.lineHeight) / 2;
-        g.drawString(font, label, tx, ty, hovered ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
+        g.text(font, label, tx, ty, hovered ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
 
         return clicked;
     }
@@ -157,7 +156,7 @@ public final class StudioWidgets {
         int tw = font.width(label);
         int tx = x + (w - tw) / 2;
         int ty = y + (h - font.lineHeight) / 2;
-        g.drawString(font, label, tx, ty, selected ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
+        g.text(font, label, tx, ty, selected ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
 
         return clicked;
     }
@@ -184,7 +183,7 @@ public final class StudioWidgets {
             g.fill(boxX + 2, boxY + 2, boxX + boxSize - 2, boxY + boxSize - 2, StudioColors.CHECK_MARK);
         }
 
-        g.drawString(font, label, boxX + boxSize + 6, layoutY + 2,
+        g.text(font, label, boxX + boxSize + 6, layoutY + 2,
                 hovered ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
         layoutY += totalH + SPACING;
 
@@ -210,7 +209,7 @@ public final class StudioWidgets {
             g.fill(x + 2, y + 3, x + dotSize - 2, y + 1 + dotSize - 2, StudioColors.RADIO_DOT);
         }
 
-        g.drawString(font, label, x + dotSize + 6, y + 1,
+        g.text(font, label, x + dotSize + 6, y + 1,
                 selected ? StudioColors.TEXT_GOLD : hovered ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
         return clicked;
     }
@@ -232,8 +231,8 @@ public final class StudioWidgets {
 
         String display = (currentIndex >= 0 && currentIndex < options.length)
                 ? options[currentIndex] : "---";
-        g.drawString(font, display, x + 6, y + (h - font.lineHeight) / 2, StudioColors.TEXT_WARM);
-        g.drawString(font, "\u25BC", x + w - 14, y + (h - font.lineHeight) / 2, StudioColors.TEXT_MUTED);
+        g.text(font, display, x + 6, y + (h - font.lineHeight) / 2, StudioColors.TEXT_WARM);
+        g.text(font, "\u25BC", x + w - 14, y + (h - font.lineHeight) / 2, StudioColors.TEXT_MUTED);
 
         if (clicked) {
             if (id.equals(openCombo)) {
@@ -298,11 +297,11 @@ public final class StudioWidgets {
         }
 
         // 1. Flush previous panel draw calls so text does not draw over dropdown
-        g.flush();
+        g.nextStratum();
 
         var poseStack = g.pose();
-        poseStack.pushPose();
-        poseStack.translate(0, 0, 400.0f);
+        poseStack.pushMatrix();
+        g.nextStratum();
 
         // 2. Opaque solid background & bright gold border
         g.fill(x, y, x + w, y + dropH, StudioColors.DROPDOWN_BG);
@@ -321,7 +320,7 @@ public final class StudioWidgets {
             if (hov) {
                 g.fill(x + 1, iy, x + w - 1, iy + itemH, StudioColors.LIST_ITEM_HOVER);
             }
-            g.drawString(font, opts[i], x + 6, iy + 3, hov ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
+            g.text(font, opts[i], x + 6, iy + 3, hov ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
             if (hov && mouseClicked && (System.currentTimeMillis() - comboOpenTime > 50)) {
                 result = i;
                 openCombo = null;
@@ -342,8 +341,8 @@ public final class StudioWidgets {
             g.fill(x + w - sbW - 2, thumbY, x + w - 2, thumbY + thumbH, StudioColors.BORDER_GOLD_BRIGHT);
         }
 
-        g.flush();
-        poseStack.popPose();
+        g.nextStratum();
+        poseStack.popMatrix();
 
         if (mouseClicked && (System.currentTimeMillis() - comboOpenTime > 50)
                 && !(mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + dropH)) {
@@ -388,7 +387,7 @@ public final class StudioWidgets {
         int trackH = 14;
 
         String display = label + ": " + value;
-        g.drawString(font, display, x, y, StudioColors.TEXT_WARM);
+        g.text(font, display, x, y, StudioColors.TEXT_WARM);
         y += LINE_H;
 
         g.fill(x, y, x + w, y + trackH, StudioColors.SLIDER_TRACK);
@@ -431,7 +430,7 @@ public final class StudioWidgets {
         int trackH = 14;
 
         String display = label + ": " + String.format(fmt, value);
-        g.drawString(font, display, x, y, StudioColors.TEXT_WARM);
+        g.text(font, display, x, y, StudioColors.TEXT_WARM);
         y += LINE_H;
 
         g.fill(x, y, x + w, y + trackH, StudioColors.SLIDER_TRACK);
@@ -497,7 +496,7 @@ public final class StudioWidgets {
             }
 
             int textColor = sel ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM;
-            g.drawString(font, items[i], x + 5, iy + 3, textColor);
+            g.text(font, items[i], x + 5, iy + 3, textColor);
 
             if (hov && mouseClicked) {
                 result = i;
@@ -538,7 +537,7 @@ public final class StudioWidgets {
                     active ? StudioColors.TAB_BORDER : StudioColors.BORDER_GOLD);
 
             int tw = font.width(labels[i]);
-            g.drawString(font, labels[i], tx + (tabW - tw) / 2,
+            g.text(font, labels[i], tx + (tabW - tw) / 2,
                     y + (tabH - font.lineHeight) / 2, active ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
 
             if (hov && mouseClicked) {
@@ -560,34 +559,32 @@ public final class StudioWidgets {
         int w = layoutW;
         int rowH = 18;
 
-        g.drawString(font, label + ":", x, y, StudioColors.TEXT_MUTED);
+        g.text(font, label + ":", x, y, StudioColors.TEXT_MUTED);
         y += LINE_H;
 
         int result = 0;
         if (pos != null) {
             String coordStr = String.format("(%d, %d, %d)", pos.getX(), pos.getY(), pos.getZ());
-            g.drawString(font, coordStr, x + 4, y + 3, StudioColors.TEXT_GREEN);
+            g.text(font, coordStr, x + 4, y + 3, StudioColors.TEXT_GREEN);
 
             int clearW = font.width("×") + 10;
             int clearX = x + w - clearW;
             boolean clearHov = isHovered(clearX, y, clearW, rowH);
-            g.fill(clearX, y, clearX + clearW, y + rowH,
-                    clearHov ? StudioColors.BUTTON_RED_HOVER : StudioColors.BUTTON_RED);
-            g.drawString(font, "×", clearX + 5, y + 4, StudioColors.TEXT_WARM);
+            g.fill(clearX, y, clearX + clearW, y + rowH, clearHov ? StudioColors.BUTTON_RED_HOVER : StudioColors.BUTTON_RED);
+            g.text(font, "×", clearX + 5, y + 4, StudioColors.TEXT_WARM);
             if (clearHov && mouseClicked) result = 1;
             y += rowH;
         } else {
-            g.drawString(font, "  [未设置]", x + 4, y + 2, StudioColors.TEXT_DISABLED);
+            g.text(font, "  [未设置]", x + 4, y + 2, StudioColors.TEXT_DISABLED);
             y += LINE_H + 2;
 
             int capH = 20;
             boolean capHov = isHovered(x, y, w, capH);
-            g.fill(x, y, x + w, y + capH,
-                    capHov ? StudioColors.BUTTON_HOVER : StudioColors.BUTTON_NORMAL);
+            g.fill(x, y, x + w, y + capH, capHov ? StudioColors.BUTTON_HOVER : StudioColors.BUTTON_NORMAL);
             drawBorder(x, y, w, capH, capHov ? StudioColors.BORDER_GOLD_BRIGHT : StudioColors.BORDER_GOLD);
             String capLabel = "捕捉脚下位点";
             int ctw = font.width(capLabel);
-            g.drawString(font, capLabel, x + (w - ctw) / 2, y + 4,
+            g.text(font, capLabel, x + (w - ctw) / 2, y + 4,
                     capHov ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
             if (capHov && mouseClicked) result = 2;
             y += capH;
@@ -603,7 +600,7 @@ public final class StudioWidgets {
         int w = layoutW;
         int rowH = 18;
 
-        g.drawString(font, label + ":", x, y, StudioColors.TEXT_MUTED);
+        g.text(font, label + ":", x, y, StudioColors.TEXT_MUTED);
         y += LINE_H;
 
         int btnW = 24;
@@ -626,7 +623,7 @@ public final class StudioWidgets {
         drawBorder(cx, y, centerW, rowH, StudioColors.BORDER_GOLD);
         String yStr = "Y: " + currentY;
         int tw = font.width(yStr);
-        g.drawString(font, yStr, cx + (centerW - tw) / 2, y + 4, StudioColors.TEXT_GOLD);
+        g.text(font, yStr, cx + (centerW - tw) / 2, y + 4, StudioColors.TEXT_GOLD);
 
         // Button +1
         if (buttonAt("+1", cx + centerW + spacing, y, btnW, rowH, StudioColors.BUTTON_NORMAL, StudioColors.BUTTON_HOVER, StudioColors.BUTTON_ACTIVE)) {
@@ -657,8 +654,7 @@ public final class StudioWidgets {
         int thumbY = y + (int)(scrollRatio * (h - thumbH));
 
         boolean thumbHov = mouseX >= x && mouseX < x + barW && mouseY >= thumbY && mouseY < thumbY + thumbH;
-        g.fill(x, thumbY, x + barW, thumbY + thumbH,
-                thumbHov ? StudioColors.SCROLLBAR_THUMB_HOVER : StudioColors.SCROLLBAR_THUMB);
+        g.fill(x, thumbY, x + barW, thumbY + thumbH, thumbHov ? StudioColors.SCROLLBAR_THUMB_HOVER : StudioColors.SCROLLBAR_THUMB);
 
         return scrollOffset;
     }

@@ -5,7 +5,7 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -49,7 +49,7 @@ public class ElementPanel extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
 
         var font = Minecraft.getInstance().font;
@@ -66,13 +66,13 @@ public class ElementPanel extends AbstractWidget {
             // Name
             int nameColor = NAME_COLORS.getOrDefault(type, MedievalColors.TEXT_WARM_WHITE);
             Component displayName = I18n.name("element.wandscape." + type.getId(), capitalize(type.getId()));
-            g.drawString(font, displayName, getX() + ICON_SIZE + 4, rowY + 4, nameColor);
+            g.text(font, displayName, getX() + ICON_SIZE + 4, rowY + 4, nameColor);
 
             // Amount (right-aligned)
             String amountStr = amount == 0 ? "0" : formatAmount(amount);
             int amountColor = amount > 0 ? MedievalColors.TEXT_WARM_WHITE : MedievalColors.TEXT_DIM;
             int amountWidth = font.width(amountStr);
-            g.drawString(font, amountStr, getX() + width - amountWidth - 2, rowY + 4, amountColor);
+            g.text(font, amountStr, getX() + width - amountWidth - 2, rowY + 4, amountColor);
 
             idx++;
         }

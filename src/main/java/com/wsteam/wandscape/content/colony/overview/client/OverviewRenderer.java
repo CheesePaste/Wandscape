@@ -1,9 +1,6 @@
 package com.wsteam.wandscape.content.colony.overview.client;
 import com.wsteam.wandscape.content.task.ecs.World;
-import com.wsteam.wandscape.content.task.types.EntityId;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.wsteam.wandscape.content.tourist.entity.TouristEntity;
@@ -11,9 +8,8 @@ import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket;
 import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -73,25 +69,17 @@ public final class OverviewRenderer {
         if (mc.screen != null) return;
         if (WandscapePanelState.isPanelOpen() && WandscapePanelState.isCursorLifted()) return;
 
-        GuiGraphics g = event.getGuiGraphics();
+        GuiGraphicsExtractor g = event.getGuiGraphics();
         int w = g.guiWidth();
         int h = g.guiHeight();
         // Same inverted blend as vanilla so the crosshair stays visible on any background.
-        RenderSystem.enableBlend();
-        RenderSystem.blendFuncSeparate(
-                GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR,
-                GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
-                GlStateManager.SourceFactor.ONE,
-                GlStateManager.DestFactor.ZERO);
-        g.blitSprite(CROSSHAIR, (w - CROSSHAIR_SIZE) / 2, (h - CROSSHAIR_SIZE) / 2, CROSSHAIR_SIZE, CROSSHAIR_SIZE);
-        g.flush();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.CROSSHAIR, CROSSHAIR,
+                (w - CROSSHAIR_SIZE) / 2, (h - CROSSHAIR_SIZE) / 2, CROSSHAIR_SIZE, CROSSHAIR_SIZE);
     }
 
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (!OverviewClientState.isActive()) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
+        if (!(event instanceof RenderLevelStageEvent.AfterTranslucentBlocks)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -100,7 +88,7 @@ public final class OverviewRenderer {
         int entityId = OverviewClientState.getTargetEntityId();
         if (targetPos == null && entityId < 0) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getLevelRenderState().cameraRenderState.pos;
         PoseStack poseStack = event.getPoseStack();
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
 
@@ -145,7 +133,7 @@ public final class OverviewRenderer {
         float y1 = (float) bb.maxY;
         float z1 = (float) bb.maxZ;
 
-        VertexConsumer vc = buf.getBuffer(RenderType.lines());
+        VertexConsumer vc = buf.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.lines());
 
         // Bottom face (y0)
         line(vc, pose, x0, y0, z0, x1, y0, z0, r, g, b, a);
@@ -165,7 +153,7 @@ public final class OverviewRenderer {
         line(vc, pose, x1, y0, z1, x1, y1, z1, r, g, b, a);
         line(vc, pose, x0, y0, z1, x0, y1, z1, r, g, b, a);
 
-        buf.endBatch(RenderType.lines());
+        buf.endBatch(net.minecraft.client.renderer.rendertype.RenderTypes.lines());
     }
 
     /**
@@ -181,7 +169,7 @@ public final class OverviewRenderer {
         float y1 = anchor.getY() + entry.bMaxY() + 1f;
         float z1 = anchor.getZ() + entry.bMaxZ() + 1f;
 
-        VertexConsumer vc = buf.getBuffer(RenderType.lines());
+        VertexConsumer vc = buf.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.lines());
 
         // Bottom face (y0)
         line(vc, pose, x0, y0, z0, x1, y0, z0, r, g, b, a);
@@ -201,7 +189,7 @@ public final class OverviewRenderer {
         line(vc, pose, x1, y0, z1, x1, y1, z1, r, g, b, a);
         line(vc, pose, x0, y0, z1, x0, y1, z1, r, g, b, a);
 
-        buf.endBatch(RenderType.lines());
+        buf.endBatch(net.minecraft.client.renderer.rendertype.RenderTypes.lines());
     }
 
     // ── Helpers ──
@@ -218,7 +206,10 @@ public final class OverviewRenderer {
     private static void line(VertexConsumer vc, PoseStack.Pose pose,
                              float x1, float y1, float z1, float x2, float y2, float z2,
                              int r, int g, int b, int a) {
-        vc.addVertex(pose, x1, y1, z1).setColor(r, g, b, a).setNormal(pose, 0, 1, 0);
-        vc.addVertex(pose, x2, y2, z2).setColor(r, g, b, a).setNormal(pose, 0, 1, 0);
+        float dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+        float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (length == 0F) return;
+        vc.addVertex(pose, x1, y1, z1).setColor(r, g, b, a).setNormal(pose, dx / length, dy / length, dz / length).setLineWidth(1F);
+        vc.addVertex(pose, x2, y2, z2).setColor(r, g, b, a).setNormal(pose, dx / length, dy / length, dz / length).setLineWidth(1F);
     }
 }

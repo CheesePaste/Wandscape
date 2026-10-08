@@ -1,9 +1,8 @@
 package com.wsteam.wandscape.foundation.ui.component;
-import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -32,9 +31,9 @@ public class SearchBox extends EditBox {
     }
 
     @Override
-    public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         MedievalScreen.drawInsetField(g, getX() - 1, getY() - 2, getWidth() + 2, getHeight() + 4);
-        super.renderWidget(g, mouseX, mouseY, partialTick);
+        super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
     }
 
     // ── 搜索匹配工具（统一写法：忽略大小写，匹配本地化名 + raw id）──
@@ -52,7 +51,7 @@ public class SearchBox extends EditBox {
 
     /** Localized display name + raw id — makes both Chinese and English search work. */
     public static String itemSearchText(String itemId) {
-        var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(itemId));
+        var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(itemId));
         String name = (registryItem != null && registryItem != Items.AIR)
                 ? new ItemStack(registryItem).getHoverName().getString()
                 : itemId;

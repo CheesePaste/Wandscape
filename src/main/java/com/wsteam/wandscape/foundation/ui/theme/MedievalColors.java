@@ -2,7 +2,7 @@ package com.wsteam.wandscape.foundation.ui.theme;
 
 /**
  * Color palette for the medieval magic UI theme.
- * All colors are 0xAARRGGBB ints suitable for {@code GuiGraphics.fill()}.
+ * All colors are 0xAARRGGBB ints suitable for {@code GuiGraphicsExtractor.fill()}.
  */
 public final class MedievalColors {
 

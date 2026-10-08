@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.building.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.content.building.network.MageHutActionPacket;
 import com.wsteam.wandscape.content.building.network.MageHutDataPacket;
@@ -16,7 +17,7 @@ import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
@@ -24,7 +25,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -255,7 +255,7 @@ public class MageHutScreen extends MedievalScreen {
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         int contentTop = topPos + headerHeight + 6;
 
@@ -268,13 +268,13 @@ public class MageHutScreen extends MedievalScreen {
         // Toast feedback — top-right (only while an action toast is showing)
         if (toastMessage != null && System.currentTimeMillis() < toastExpireTick) {
             String toast = toastMessage.getString();
-            g.drawString(font, toast, leftPos + PW - font.width(toast) - 12,
+            g.text(font, toast, leftPos + PW - font.width(toast) - 12,
                     topPos + headerHeight + 8, toastColor);
         }
     }
 
     @Override
-    protected void renderForeground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderForeground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         int contentTop = topPos + headerHeight + 6;
 
@@ -295,7 +295,7 @@ public class MageHutScreen extends MedievalScreen {
         }
     }
 
-    private void renderOccupied(GuiGraphics g, net.minecraft.client.gui.Font font,
+    private void renderOccupied(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font,
                                 int mouseX, int mouseY, int contentTop) {
         // ══════════════════════════════════════════════════════════
         // ── Left: Mage Dossier & Interactive 7-Attribute Rows ──
@@ -316,7 +316,7 @@ public class MageHutScreen extends MedievalScreen {
         g.fill(px, py, px + pw, py + ph, MedievalColors.PARCHMENT_DEEPEST);
         drawGlowBorder(g, px, py, pw, ph, MedievalColors.BORDER_GOLD);
         if (previewNpc != null) {
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
+            InventoryScreen.extractEntityInInventoryFollowsMouse(
                     g, px + 2, py + 2, px + pw - 2, py + ph - 2, 22, 0.0625f, mouseX, mouseY, previewNpc);
         }
 
@@ -326,10 +326,10 @@ public class MageHutScreen extends MedievalScreen {
         if (font.width(nameText) > 130) {
             nameText = font.plainSubstrByWidth(nameText, 122) + "…";
         }
-        g.drawString(font, nameText, hx, ly + 8, MedievalColors.ACCENT_GOLD);
-        g.drawString(font, I18n.name("gui.wandscape.mage_hut.level", "等级 Lv.%d", mageLevel).getString(),
+        g.text(font, nameText, hx, ly + 8, MedievalColors.ACCENT_GOLD);
+        g.text(font, I18n.name("gui.wandscape.mage_hut.level", "等级 Lv.%d", mageLevel).getString(),
                 hx, ly + 21, MedievalColors.TEXT_WARM_WHITE);
-        g.drawString(font, I18n.name("gui.wandscape.mage_hut.colony_level", "城镇 Lv.%d", colonyLevel).getString(),
+        g.text(font, I18n.name("gui.wandscape.mage_hut.colony_level", "城镇 Lv.%d", colonyLevel).getString(),
                 hx, ly + 34, MedievalColors.TEXT_MUTED);
 
         String status;
@@ -344,7 +344,7 @@ public class MageHutScreen extends MedievalScreen {
             status = I18n.name("gui.wandscape.mage_hut.status_idle", "正常执勤").getString();
             statusCol = MedievalColors.SUCCESS_GREEN;
         }
-        g.drawString(font, status, hx, ly + 47, statusCol);
+        g.text(font, status, hx, ly + 47, statusCol);
 
         // Divider
         g.fill(lx + 4, ly + 65, lx + lw - 4, ly + 66, MedievalColors.BORDER_GOLD_DARK);
@@ -373,7 +373,7 @@ public class MageHutScreen extends MedievalScreen {
 
             // Stat name
             String attrName = attrKeyLabel(type);
-            g.drawString(font, attrName, rx + 6, rowY + 4,
+            g.text(font, attrName, rx + 6, rowY + 4,
                     isSel ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE);
 
             // Mini progress bar for base training
@@ -399,20 +399,20 @@ public class MageHutScreen extends MedievalScreen {
             }
 
             // Base value
-            g.drawString(font, fmt(b), rx + 94, rowY + 4, MedievalColors.TEXT_MUTED);
+            g.text(font, fmt(b), rx + 94, rowY + 4, MedievalColors.TEXT_MUTED);
 
             // Bonus value
             float lvl = NpcAttributes.perLevel(type) * Math.max(0, mageLevel - 1);
             float eq = equip[i];
             if (lvl + eq > 0.001f) {
                 String bonusStr = "+" + fmt(lvl + eq);
-                g.drawString(font, bonusStr, rx + 124, rowY + 4, MedievalColors.SUCCESS_GREEN);
+                g.text(font, bonusStr, rx + 124, rowY + 4, MedievalColors.SUCCESS_GREEN);
             }
 
             // Total effective
             float eff = b + lvl + eq;
             String effStr = fmt(eff);
-            g.drawString(font, effStr, rx + rw - font.width(effStr) - 4, rowY + 4,
+            g.text(font, effStr, rx + rw - font.width(effStr) - 4, rowY + 4,
                     isSel ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE);
         }
 
@@ -429,7 +429,7 @@ public class MageHutScreen extends MedievalScreen {
 
         // ── Card 1: Stat Training Module ──
         drawMinimalBox(g, rightX + 4, rightY + 4, rightW - 8, 80, false, false);
-        g.drawCenteredString(font, I18n.name("gui.wandscape.mage_hut.training_title", "属性特训"),
+        g.centeredText(font, I18n.name("gui.wandscape.mage_hut.training_title", "属性特训"),
                 rightX + rightW / 2, rightY + 8, MedievalColors.ACCENT_GOLD);
 
         AttributeType selType = NpcAttributes.ORDER.get(selectedTrain);
@@ -438,15 +438,15 @@ public class MageHutScreen extends MedievalScreen {
         float selStep = NpcAttributes.trainStep(selType);
 
         String curStr = attrKeyLabel(selType) + ": " + fmt(selBase) + " / " + fmt(selUpper);
-        g.drawString(font, curStr, rightX + 8, rightY + 22, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, curStr, rightX + 8, rightY + 22, MedievalColors.TEXT_WARM_WHITE);
 
         boolean canTrain = canOperate() && NpcAttributes.canTrain(selType, selBase);
         if (canTrain) {
             String stepStr = I18n.name("gui.wandscape.mage_hut.train_step", "单次特训: +%s", fmt(selStep)).getString();
-            g.drawString(font, stepStr, rightX + 8, rightY + 34, MedievalColors.SUCCESS_GREEN);
+            g.text(font, stepStr, rightX + 8, rightY + 34, MedievalColors.SUCCESS_GREEN);
         } else {
             String maxStr = I18n.name("gui.wandscape.mage_hut.maxed_attr", "已达属性上限").getString();
-            g.drawString(font, maxStr, rightX + 8, rightY + 34, MedievalColors.ACCENT_GOLD);
+            g.text(font, maxStr, rightX + 8, rightY + 34, MedievalColors.ACCENT_GOLD);
         }
 
         if (canTrain) {
@@ -456,23 +456,23 @@ public class MageHutScreen extends MedievalScreen {
             for (ElementType t : els) {
                 WandscapeTheme.drawIcon(g, WandscapeTheme.elementIcon(t.getId()),
                         cx, rightY + 46, 14, 14, WandscapeTheme.elementColor(t.getId()));
-                g.drawString(font, "×" + cost, cx + 17, rightY + 47, MedievalColors.TEXT_DIM);
+                g.text(font, "×" + cost, cx + 17, rightY + 47, MedievalColors.TEXT_DIM);
                 cx += 17 + font.width("×" + cost) + 6;
             }
         }
 
         // ── Card 2: Promotion & Commands Module ──
         drawMinimalBox(g, rightX + 4, rightY + 88, rightW - 8, 88, false, false);
-        g.drawCenteredString(font, I18n.name("gui.wandscape.mage_hut.command_title", "晋升与指令"),
+        g.centeredText(font, I18n.name("gui.wandscape.mage_hut.command_title", "晋升与指令"),
                 rightX + rightW / 2, rightY + 94, MedievalColors.ACCENT_GOLD);
         if (NpcAttributes.canLevelUp(mageLevel, colonyLevel)) {
             String upCost = I18n.name("gui.wandscape.mage_hut.upgrade_cost", "消耗 7 系元素各 %d",
                     NpcAttributes.upgradeCostPerElement(mageLevel)).getString();
-            g.drawString(font, upCost, rightX + 8, rightY + 104, MedievalColors.TEXT_DIM);
+            g.text(font, upCost, rightX + 8, rightY + 104, MedievalColors.TEXT_DIM);
         }
     }
 
-    private void renderEmpty(GuiGraphics g, net.minecraft.client.gui.Font font,
+    private void renderEmpty(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font,
                             int mouseX, int mouseY, int contentTop) {
         // ══════════════════════════════════════════════════════════
         // ── Left: Candidate Mages List ──
@@ -487,18 +487,18 @@ public class MageHutScreen extends MedievalScreen {
 
         String listTitle = I18n.name("gui.wandscape.mage_hut.candidate_list", "小镇法师名单").getString()
                 + " (" + candidates.size() + ")";
-        g.drawString(font, listTitle, lx + 6, ly + 6, MedievalColors.ACCENT_GOLD);
+        g.text(font, listTitle, lx + 6, ly + 6, MedievalColors.ACCENT_GOLD);
         g.fill(lx + 4, ly + 17, lx + lw - 4, ly + 18, MedievalColors.BORDER_GOLD_DARK);
 
         if (candidates.isEmpty()) {
             int cx = lx + lw / 2;
-            g.drawCenteredString(font, I18n.name("gui.wandscape.mage_hut.no_candidate", "暂无可指派法师"),
+            g.centeredText(font, I18n.name("gui.wandscape.mage_hut.no_candidate", "暂无可指派法师"),
                     cx, ly + 50, MedievalColors.TEXT_MUTED);
             String[] hintLines = I18n.name("gui.wandscape.mage_hut.no_candidate_sub",
                     "在酒馆招募法师后\n可在此指派入住").getString().split("\n", 2);
-            g.drawCenteredString(font, hintLines[0], cx, ly + 70, MedievalColors.TEXT_DIM);
+            g.centeredText(font, hintLines[0], cx, ly + 70, MedievalColors.TEXT_DIM);
             if (hintLines.length > 1) {
-                g.drawCenteredString(font, hintLines[1], cx, ly + 82, MedievalColors.TEXT_DIM);
+                g.centeredText(font, hintLines[1], cx, ly + 82, MedievalColors.TEXT_DIM);
             }
         } else {
             int cardH = 26;
@@ -540,11 +540,11 @@ public class MageHutScreen extends MedievalScreen {
                 if (font.width(cName) > cw - 12) {
                     cName = font.plainSubstrByWidth(cName, cw - 18) + "…";
                 }
-                g.drawString(font, cName, cx + 6, cy + 3,
+                g.text(font, cName, cx + 6, cy + 3,
                         isSel ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE);
 
                 String cStatus = c.idle() ? "空闲待命" : "正在忙碌";
-                g.drawString(font, cStatus, cx + 6, cy + 14,
+                g.text(font, cStatus, cx + 6, cy + 14,
                         c.idle() ? MedievalColors.SUCCESS_GREEN : MedievalColors.TEXT_MUTED);
             }
             g.disableScissor();
@@ -556,8 +556,7 @@ public class MageHutScreen extends MedievalScreen {
                 // Track
                 g.fill(sbX, viewY, sbX + sbW, viewY + viewH, MedievalColors.SCROLLBAR_TRACK);
                 // Thumb
-                g.fill(sbX, thumbY, sbX + sbW, thumbY + thumbH,
-                        candidateScrollDragging ? MedievalColors.BORDER_GOLD : MedievalColors.SCROLLBAR_THUMB);
+                g.fill(sbX, thumbY, sbX + sbW, thumbY + thumbH, candidateScrollDragging ? MedievalColors.BORDER_GOLD : MedievalColors.SCROLLBAR_THUMB);
             }
         }
 
@@ -575,7 +574,7 @@ public class MageHutScreen extends MedievalScreen {
         if (!candidates.isEmpty() && selectedCandidate >= 0 && selectedCandidate < candidates.size()) {
             MageCandidate c = candidates.get(selectedCandidate);
 
-            g.drawCenteredString(font, I18n.name("gui.wandscape.mage_hut.assign_title", "法师入住指派"),
+            g.centeredText(font, I18n.name("gui.wandscape.mage_hut.assign_title", "法师入住指派"),
                     rx + rw / 2, ry + 6, MedievalColors.ACCENT_GOLD);
 
             // 3D Avatar Box
@@ -586,41 +585,41 @@ public class MageHutScreen extends MedievalScreen {
             g.fill(px, py, px + pw, py + ph, MedievalColors.PARCHMENT_DEEPEST);
             drawGlowBorder(g, px, py, pw, ph, MedievalColors.BORDER_GOLD);
             if (previewNpc != null) {
-                InventoryScreen.renderEntityInInventoryFollowsMouse(
+                InventoryScreen.extractEntityInInventoryFollowsMouse(
                         g, px + 2, py + 2, px + pw - 2, py + ph - 2, 22, 0.0625f, mouseX, mouseY, previewNpc);
             }
 
             // Summary text
             int hx = rx + 56;
-            g.drawString(font, c.name(), hx, ry + 22, MedievalColors.ACCENT_GOLD);
-            g.drawString(font, c.idle() ? "状态: 空闲待命" : "状态: 任务执行中",
+            g.text(font, c.name(), hx, ry + 22, MedievalColors.ACCENT_GOLD);
+            g.text(font, c.idle() ? "状态: 空闲待命" : "状态: 任务执行中",
                     hx, ry + 36, MedievalColors.TEXT_WARM_WHITE);
-            g.drawString(font, "居所: 尚未分配专属居所", hx, ry + 50, MedievalColors.TEXT_MUTED);
+            g.text(font, "居所: 尚未分配专属居所", hx, ry + 50, MedievalColors.TEXT_MUTED);
 
             // Description Box
             drawMinimalBox(g, rx + 6, ry + 74, rw - 12, 64, false, false);
             int dx = rx + 10;
             int dy = ry + 78;
-            g.drawString(font, I18n.name("gui.wandscape.mage_hut.assign_desc_1", "指派后该法师将以此小屋为居所。").getString(),
+            g.text(font, I18n.name("gui.wandscape.mage_hut.assign_desc_1", "指派后该法师将以此小屋为居所。").getString(),
                     dx, dy, MedievalColors.TEXT_WARM_WHITE);
-            g.drawString(font, I18n.name("gui.wandscape.mage_hut.assign_desc_2", "• 开启 7 项属性专项特训").getString(),
+            g.text(font, I18n.name("gui.wandscape.mage_hut.assign_desc_2", "• 开启 7 项属性专项特训").getString(),
                     dx, dy + 13, MedievalColors.TEXT_MUTED);
-            g.drawString(font, I18n.name("gui.wandscape.mage_hut.assign_desc_3", "• 随小镇等级晋升职业等阶").getString(),
+            g.text(font, I18n.name("gui.wandscape.mage_hut.assign_desc_3", "• 随小镇等级晋升职业等阶").getString(),
                     dx, dy + 25, MedievalColors.TEXT_MUTED);
-            g.drawString(font, I18n.name("gui.wandscape.mage_hut.assign_desc_4", "• 获得专属休息与恢复据点").getString(),
+            g.text(font, I18n.name("gui.wandscape.mage_hut.assign_desc_4", "• 获得专属休息与恢复据点").getString(),
                     dx, dy + 37, MedievalColors.TEXT_MUTED);
         } else {
             int cx = rx + rw / 2;
-            g.drawCenteredString(font, I18n.name("gui.wandscape.mage_hut.title", "法师专属住宅").getString(),
+            g.centeredText(font, I18n.name("gui.wandscape.mage_hut.title", "法师专属住宅").getString(),
                     cx, ry + 35, MedievalColors.ACCENT_GOLD);
-            g.drawCenteredString(font, "法师小屋是小镇法师的成长居所", cx, ry + 58, MedievalColors.TEXT_WARM_WHITE);
-            g.drawCenteredString(font, "• 招募法师后在此完成入住指派", cx, ry + 78, MedievalColors.TEXT_MUTED);
-            g.drawCenteredString(font, "• 定向强化法师的施法与建造属性", cx, ry + 94, MedievalColors.TEXT_MUTED);
-            g.drawCenteredString(font, "• 随小镇等级提升职业等阶", cx, ry + 110, MedievalColors.TEXT_MUTED);
+            g.centeredText(font, "法师小屋是小镇法师的成长居所", cx, ry + 58, MedievalColors.TEXT_WARM_WHITE);
+            g.centeredText(font, "• 招募法师后在此完成入住指派", cx, ry + 78, MedievalColors.TEXT_MUTED);
+            g.centeredText(font, "• 定向强化法师的施法与建造属性", cx, ry + 94, MedievalColors.TEXT_MUTED);
+            g.centeredText(font, "• 随小镇等级提升职业等阶", cx, ry + 110, MedievalColors.TEXT_MUTED);
         }
     }
 
-    private void renderAttributeTooltip(GuiGraphics g, net.minecraft.client.gui.Font font,
+    private void renderAttributeTooltip(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font,
                                         int mouseX, int mouseY, AttributeType type, int index) {
         float b = base[index];
         float upper = NpcAttributes.upper(type);
@@ -649,11 +648,14 @@ public class MageHutScreen extends MedievalScreen {
                     .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
         }
 
-        g.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+        g.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button == 0) {
             int contentTop = topPos + headerHeight + 6;
             if (hasResident) {
@@ -730,7 +732,7 @@ public class MageHutScreen extends MedievalScreen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -758,7 +760,10 @@ public class MageHutScreen extends MedievalScreen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (candidateScrollDragging && !hasResident && !candidates.isEmpty()) {
             int contentTop = topPos + headerHeight + 6;
             int ly = contentTop;
@@ -779,13 +784,16 @@ public class MageHutScreen extends MedievalScreen {
                 return true;
             }
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         candidateScrollDragging = false;
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private void onTrain(AttributeType type) {
@@ -819,11 +827,11 @@ public class MageHutScreen extends MedievalScreen {
     /** Open the colony warehouse to check remaining element counts. */
     private void onOpenWarehouse() {
         if (buildingPos == null) return;
-        PacketDistributor.sendToServer(new OpenWarehousePacket(buildingPos));
+        ClientPacketDistributor.sendToServer(new OpenWarehousePacket(buildingPos));
     }
 
     private void sendAction(String action) {
-        PacketDistributor.sendToServer(new MageHutActionPacket(buildingPos, action));
+        ClientPacketDistributor.sendToServer(new MageHutActionPacket(buildingPos, action));
         Minecraft.getInstance().getSoundManager().play(
                 SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
     }

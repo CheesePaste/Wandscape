@@ -1,5 +1,5 @@
 package com.wsteam.wandscape.content.warehouse.client;
-import com.wsteam.wandscape.content.task.ecs.World;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import com.wsteam.wandscape.WandscapeClient;
 import com.wsteam.wandscape.content.element.data.ElementType;
@@ -19,9 +19,8 @@ import com.wsteam.wandscape.content.warehouse.network.WarehouseActionPacket;
 import com.wsteam.wandscape.content.warehouse.network.WarehouseDataPacket;
 import com.wsteam.wandscape.content.warehouse.network.WarehouseDataPacket.ItemEntry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -31,7 +30,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.*;
 
@@ -134,7 +132,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     private static final long FEEDBACK_DURATION_MS = 3000L;
 
     public WarehouseScreen(WarehouseMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title);
+        super(menu, playerInventory, title, PANEL_W, PANEL_H);
     }
 
     // ── 数据更新 ──
@@ -186,8 +184,6 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
 
     /** 两个页签共用同一面板（与市政厅统一尺寸）；矮屏贴顶保证顶部工具栏可见。 */
     private void configureLayout() {
-        this.imageWidth = PANEL_W;
-        this.imageHeight = PANEL_H;
         this.leftPos = (this.width - this.imageWidth) / 2;
         this.topPos = Math.max((this.height - this.imageHeight) / 2, TOOLBAR_H + 4);
     }
@@ -251,19 +247,19 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     private ScrollableList<ItemEntry> buildItemList(int x, int y, int w, int h) {
         return new ScrollableList<>(x, y, w, h, 20) {
             @Override
-            protected void renderRow(GuiGraphics g, ItemEntry item, int rx, int ry, int index,
+            protected void renderRow(GuiGraphicsExtractor g, ItemEntry item, int rx, int ry, int index,
                                      boolean selected, boolean hovered) {
                 ItemStack icon = toStack(item);
-                g.renderItem(icon, rx, ry + 2);
+                g.item(icon, rx, ry + 2);
                 Component name = icon.isEmpty() ? Component.literal(item.itemId()) : icon.getHoverName();
                 int textColor = selected ? MedievalColors.BORDER_GOLD
                         : hovered ? MedievalColors.TEXT_WARM_WHITE
                         : MedievalColors.TEXT_MUTED;
-                g.drawString(Minecraft.getInstance().font, name, rx + 20, ry + 3, textColor);
+                g.text(Minecraft.getInstance().font, name, rx + 20, ry + 3, textColor);
 
                 String count = WarehousePager.formatCount(item.count());
                 int countW = Minecraft.getInstance().font.width(count);
-                g.drawString(Minecraft.getInstance().font, count,
+                g.text(Minecraft.getInstance().font, count,
                         rx + getWidth() - 6 - countW - 8, ry + 3,
                         MedievalColors.TEXT_MUTED);
             }
@@ -311,7 +307,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
         trashY = topPos + PANEL_H - TRASH_BOTTOM_MARGIN - TRASH_SIZE;
     }
 
-    private void renderToolbar(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderToolbar(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         computeToolbar();
         g.fillGradient(leftPos, toolbarY, leftPos + imageWidth, toolbarY + TOOLBAR_H,
                 GLASS_BOX_TOP, GLASS_BOX_BOTTOM);
@@ -324,7 +320,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
             int color = active ? MedievalColors.BORDER_GOLD
                     : hovered ? MedievalColors.TEXT_WARM_WHITE
                     : MedievalColors.TEXT_MUTED;
-            g.drawString(font, tabLabel(i),
+            g.text(font, tabLabel(i),
                     tabX[i] + (tabW[i] - font.width(tabLabel(i))) / 2,
                     toolbarY + (TOOLBAR_H - font.lineHeight) / 2, color);
         }
@@ -335,12 +331,12 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
         }
     }
 
-    private void drawNavButton(GuiGraphics g, int x, int y, int w, int h, String label,
+    private void drawNavButton(GuiGraphicsExtractor g, int x, int y, int w, int h, String label,
                                boolean active, int mouseX, int mouseY) {
         boolean hovered = isInRect(mouseX, mouseY, x, y, w, h);
         drawMinimalBox(g, x, y, w, h, active && hovered, !active && hovered);
         int color = active ? MedievalColors.TEXT_WARM_WHITE : MedievalColors.TEXT_DIM;
-        g.drawString(font, label, x + (w - font.width(label)) / 2,
+        g.text(font, label, x + (w - font.width(label)) / 2,
                 y + (h - font.lineHeight) / 2, color);
     }
 
@@ -394,7 +390,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
         String action = button == 1
                 ? WarehouseActionPacket.ACTION_CURSOR_DESTROY_ONE
                 : WarehouseActionPacket.ACTION_CURSOR_DESTROY_ALL;
-        PacketDistributor.sendToServer(new WarehouseActionPacket(
+        ClientPacketDistributor.sendToServer(new WarehouseActionPacket(
                 menu.containerId, action, "", null, 0));
         return true;
     }
@@ -402,16 +398,15 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     // ── 渲染 ──
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         renderCreatorFooter(g);
         renderFeedback(g);
-        renderTooltip(g, mouseX, mouseY);
         renderTrashTooltip(g, mouseX, mouseY);
     }
 
     @Override
-    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         renderToolbar(g, mouseX, mouseY);
         if (activeTab == 0) {
             g.fillGradient(leftPos, topPos, leftPos + PANEL_W, topPos + PANEL_H,
@@ -424,29 +419,29 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     }
 
     /** Exchange 背景：面板左侧贴原版 6 行箱（仓库格+玩家背包），右侧放分页控件。 */
-    private void renderChest(GuiGraphics g, int mouseX, int mouseY) {
-        g.blit(CHEST_TEXTURE, leftPos, topPos, 0, 0, CHEST_W, CHEST_H);
-        g.drawString(font, I18n.name("gui.wandscape.warehouse.title", "Colony Warehouse").getString(),
-                leftPos + 8, topPos + 6, 0x404040);
+    private void renderChest(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CHEST_TEXTURE, leftPos, topPos, 0, 0, CHEST_W, CHEST_H, 256, 256);
+        g.text(font, I18n.name("gui.wandscape.warehouse.title", "Colony Warehouse").getString(),
+                leftPos + 8, topPos + 6, 0xFF404040);
         drawExchangeCapacity(g);
         renderPager(g, mouseX, mouseY);
         renderTrash(g, mouseX, mouseY);
     }
 
     /** 总览页：元素 7 行下方画容量读数（未设上限则隐藏）。 */
-    private void drawOverviewCapacity(GuiGraphics g) {
+    private void drawOverviewCapacity(GuiGraphicsExtractor g) {
         if (capacity <= 0) return;
         int x = leftPos + OVERVIEW_PAD;
         int y = topPos + OVERVIEW_PAD + 7 * 18 + 4;
-        g.drawString(font, capacityText(), x, y, capacityColor());
+        g.text(font, capacityText(), x, y, capacityColor());
     }
 
     /** Exchange 页：\"仓库\"标题右侧画容量读数（未设上限则隐藏）。 */
-    private void drawExchangeCapacity(GuiGraphics g) {
+    private void drawExchangeCapacity(GuiGraphicsExtractor g) {
         if (capacity <= 0) return;
         String title = I18n.name("gui.wandscape.warehouse.title", "Colony Warehouse").getString();
         int titleW = font.width(title);
-        g.drawString(font, capacityText(), leftPos + 8 + titleW + 12, topPos + 6, capacityColor());
+        g.text(font, capacityText(), leftPos + 8 + titleW + 12, topPos + 6, capacityColor());
     }
 
     private String capacityText() {
@@ -460,18 +455,18 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
         return usedCapacity >= capacity ? 0xFFFF6B5E : MedievalColors.TEXT_MUTED;
     }
 
-    private void renderPager(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderPager(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         computePager();
         int x = leftPos + CHEST_W + 14;
         drawNavButton(g, prevX, prevY, prevW, prevH, "◀", prevActive, mouseX, mouseY);
         drawNavButton(g, nextX, nextY, nextW, nextH, "▶", nextActive, mouseX, mouseY);
         String pageText = I18n.name("gui.wandscape.warehouse.page", "%s / %s",
                 page + 1, totalPages).getString();
-        g.drawString(font, pageText, x, topPos + 64, MedievalColors.TEXT_MUTED);
+        g.text(font, pageText, x, topPos + 64, MedievalColors.TEXT_MUTED);
     }
 
     /** X 销毁格：槽位式小按钮 + 红 ×；光标有物品时点亮（可销毁），否则置灰提示先拾起。 */
-    private void renderTrash(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderTrash(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         computeTrash();
         boolean hovered = isInRect(mouseX, mouseY, trashX, trashY, TRASH_SIZE, TRASH_SIZE);
         drawMinimalBox(g, trashX, trashY, TRASH_SIZE, TRASH_SIZE, false, hovered);
@@ -482,18 +477,19 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     }
 
     /** 把字体 × 放大居中画进销毁格（18px 格内约居其 2/3）。 */
-    private void drawTrashGlyph(GuiGraphics g, int color) {
+    private void drawTrashGlyph(GuiGraphicsExtractor g, int color) {
         String glyph = "×";
         float scale = 1.8F;
-        g.pose().pushPose();
-        g.pose().translate(trashX + TRASH_SIZE / 2F, trashY + TRASH_SIZE / 2F, 100F);
-        g.pose().scale(scale, scale, 1F);
-        g.drawString(font, glyph, -font.width(glyph) / 2, -font.lineHeight / 2, color, false);
-        g.pose().popPose();
+        g.pose().pushMatrix();
+        g.nextStratum();
+        g.pose().translate((float)(trashX + TRASH_SIZE / 2F), (float)(trashY + TRASH_SIZE / 2F));
+        g.pose().scale(scale, scale);
+        g.text(font, glyph, -font.width(glyph) / 2, -font.lineHeight / 2, color, false);
+        g.pose().popMatrix();
     }
 
     /** 悬停 X 时提示用途（仅 Exchange 页）。 */
-    private void renderTrashTooltip(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderTrashTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (activeTab != 1) return;
         computeTrash();
         if (!isInRect(mouseX, mouseY, trashX, trashY, TRASH_SIZE, TRASH_SIZE)) return;
@@ -501,28 +497,28 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
                 I18n.name("gui.wandscape.warehouse.trash", "Delete item"),
                 I18n.name("gui.wandscape.warehouse.trash_hint",
                         "Pick up an item, then click here to delete it"));
-        g.renderComponentTooltip(font, lines, mouseX, mouseY);
+        g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         // 标题/工具条由皮肤绘制；不画 vanilla 标签。
     }
 
     @Override
-    protected void renderSlot(GuiGraphics g, Slot slot) {
+    protected void extractSlot(GuiGraphicsExtractor g, Slot slot, int mouseX, int mouseY) {
         if (slot instanceof WarehouseSlot) {
             renderWarehouseSlot(g, slot);
         } else {
-            super.renderSlot(g, slot);
+            super.extractSlot(g, slot, mouseX, mouseY);
         }
     }
 
     /** 原版箱子格样式：不画自绘边框（纹理自带槽框），数量按 RS 式白字描边显示在图标右上。 */
-    private void renderWarehouseSlot(GuiGraphics g, Slot slot) {
+    private void renderWarehouseSlot(GuiGraphicsExtractor g, Slot slot) {
         ItemStack stack = slot.getItem();
         if (stack.isEmpty()) return;
-        g.renderItem(stack, slot.x, slot.y, slot.x + slot.y * imageWidth);
+        g.item(stack, slot.x, slot.y, slot.x + slot.y * imageWidth);
         long count = slot.index < visibleEntries.size() ? visibleEntries.get(slot.index).count() : 0;
         if (count > 1) {
             renderAmount(g, slot.x, slot.y, count);
@@ -530,27 +526,28 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     }
 
     /** RS 式数量：z 抬到图标之上（避免被贴图盖住）、白字描边、长文本半尺寸。 */
-    private void renderAmount(GuiGraphics g, int x, int y, long count) {
+    private void renderAmount(GuiGraphicsExtractor g, int x, int y, long count) {
         String text = WarehousePager.formatCount(count);
         boolean large = font.width(text) <= 16;
-        g.pose().pushPose();
-        g.pose().translate(x + (large ? 1D : 0D), y + (large ? 1D : 0D), 300D);
+        g.pose().pushMatrix();
+        g.nextStratum();
+        g.pose().translate((float)(x + (large ? 1D : 0D)), (float)(y + (large ? 1D : 0D)));
         if (!large) {
-            g.pose().scale(0.5F, 0.5F, 1F);
+            g.pose().scale(0.5F, 0.5F);
         }
-        g.drawString(font, text, (large ? 16 : 30) - font.width(text), large ? 8 : 22, 0xFFFFFF, true);
-        g.pose().popPose();
+        g.text(font, text, (large ? 16 : 30) - font.width(text), large ? 8 : 22, 0xFFFFFFFF, true);
+        g.pose().popMatrix();
     }
 
-    private void renderCreatorFooter(GuiGraphics g) {
+    private void renderCreatorFooter(GuiGraphicsExtractor g) {
         if (buildingCreator.isBlank() || activeTab != 0) return;
         String text = I18n.name("gui.wandscape.common.creator_label", "Creator").getString()
                 + ": " + buildingCreator;
-        g.drawString(font, text, leftPos + 16, topPos + PANEL_H - 24,
+        g.text(font, text, leftPos + 16, topPos + PANEL_H - 24,
                 MedievalColors.TEXT_DIM);
     }
 
-    private void renderFeedback(GuiGraphics g) {
+    private void renderFeedback(GuiGraphicsExtractor g) {
         if (feedback == null) return;
         if (System.currentTimeMillis() > feedbackExpireTick) {
             feedback = null;
@@ -570,19 +567,22 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
         g.fill(x, y, x + 1, y + h, borderCol);
         g.fill(x + w - 1, y, x + w, y + h, borderCol);
 
-        g.drawString(font, feedback, x + pad, y + (h - font.lineHeight) / 2, feedbackColor);
+        g.text(font, feedback, x + pad, y + (h - font.lineHeight) / 2, feedbackColor);
     }
 
     @Override
-    protected void renderTooltip(GuiGraphics g, int x, int y) {
+    protected void extractTooltip(GuiGraphicsExtractor g, int x, int y) {
         // 仓库格走标准物品 tooltip（与 RS 一致，不附加数量行）。
-        super.renderTooltip(g, x, y);
+        super.extractTooltip(g, x, y);
     }
 
     // ── 输入 ──
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         // 顶部工具栏（tabs/帮助/关闭）优先；tab 必须在 super 前拦截，
         // 因 AbstractContainerScreen.mouseClicked 走到槽位逻辑后无条件返回 true。
         if (handleToolbarClick(mouseX, mouseY, button)) {
@@ -606,7 +606,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     /** 存储区矩形（原版 6 行箱格区，相对面板：8..170 × 18..126）。 */
@@ -622,18 +622,21 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
         String action = button == 1
                 ? WarehouseActionPacket.ACTION_CURSOR_DEPOSIT_ONE
                 : WarehouseActionPacket.ACTION_CURSOR_DEPOSIT_ALL;
-        PacketDistributor.sendToServer(new WarehouseActionPacket(
+        ClientPacketDistributor.sendToServer(new WarehouseActionPacket(
                 menu.containerId, action, "", null, 0));
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
+        if (super.keyPressed(event)) {
             return true;
         }
         if (showHelpButton && helpDocumentPath != null
                 && !(getFocused() instanceof EditBox box && box.canConsumeInput())
-                && WandscapeClient.GUIDEBOOK_TOGGLE.matches(keyCode, scanCode)) {
+                && WandscapeClient.GUIDEBOOK_TOGGLE.matches(event)) {
             openHelpDocument();
             return true;
         }
@@ -662,7 +665,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
 
         String action;
         if (button == 0) {
-            if (hasShiftDown()) {
+            if (Minecraft.getInstance().hasShiftDown()) {
                 action = WarehouseActionPacket.ACTION_TAKE_TO_INVENTORY;
             } else if (menu.getCarried().isEmpty()) {
                 action = WarehouseActionPacket.ACTION_CURSOR_TAKE_ALL;
@@ -678,7 +681,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     }
 
     private void sendAction(ItemEntry entry, String action, int param) {
-        PacketDistributor.sendToServer(new WarehouseActionPacket(
+        ClientPacketDistributor.sendToServer(new WarehouseActionPacket(
                 menu.containerId, action, entry.itemId(), entry.nbt(), param));
     }
 
@@ -690,32 +693,32 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
             double delta = scrollX != 0 ? scrollX : scrollY;
             boolean up = delta > 0;
             // 无修饰滚轮：翻页（Shift/Ctrl 滚轮保留转移功能）
-            if (!hasShiftDown() && !Screen.hasControlDown()) {
+            if (!Minecraft.getInstance().hasShiftDown() && !Minecraft.getInstance().hasControlDown()) {
                 page += up ? -1 : 1;
                 recomputeVisible(); // PAGER 自动 clamp 到有效页
                 return true;
             }
             if (hoveredSlot instanceof WarehouseSlot ws && ws.index < visibleEntries.size()) {
                 ItemEntry entry = visibleEntries.get(ws.index);
-                if (up && hasShiftDown()) {
+                if (up && Minecraft.getInstance().hasShiftDown()) {
                     sendAction(entry, WarehouseActionPacket.ACTION_DEPOSIT_INVENTORY_TYPE, 0);
                     return true;
                 }
                 if (!up) {
-                    if (hasShiftDown()) {
+                    if (Minecraft.getInstance().hasShiftDown()) {
                         sendAction(entry, WarehouseActionPacket.ACTION_TAKE_TO_INVENTORY, 0);
                         return true;
                     }
-                    if (Screen.hasControlDown()) {
+                    if (Minecraft.getInstance().hasControlDown()) {
                         sendAction(entry, WarehouseActionPacket.ACTION_CURSOR_TAKE_ALL, 0);
                         return true;
                     }
                 }
-            } else if (hasShiftDown() && hoveredSlot != null && hoveredSlot.hasItem()
+            } else if (Minecraft.getInstance().hasShiftDown() && hoveredSlot != null && hoveredSlot.hasItem()
                     && !(hoveredSlot instanceof WarehouseSlot)) {
                 int slotIndex = hoveredSlot.getContainerSlot();
                 if (up) {
-                    PacketDistributor.sendToServer(new WarehouseActionPacket(menu.containerId,
+                    ClientPacketDistributor.sendToServer(new WarehouseActionPacket(menu.containerId,
                             WarehouseActionPacket.ACTION_DEPOSIT_SLOT, "", null, slotIndex));
                     return true;
                 }
@@ -726,7 +729,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
                     CompoundTag nbt = (minecraft != null && minecraft.level != null && !stack.isEmpty())
                             ? ItemKey.fromStack(stack, minecraft.level.registryAccess()).nbt()
                             : null;
-                    PacketDistributor.sendToServer(new WarehouseActionPacket(menu.containerId,
+                    ClientPacketDistributor.sendToServer(new WarehouseActionPacket(menu.containerId,
                             WarehouseActionPacket.ACTION_TAKE_TO_SLOT, rl.toString(), nbt, slotIndex));
                     return true;
                 }
@@ -766,7 +769,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     }
 
     private ItemStack toStack(ItemEntry entry) {
-        var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(entry.itemId()));
+        var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(entry.itemId()));
         if (registryItem == null || registryItem == Items.AIR) return ItemStack.EMPTY;
         int count = (int) Math.min(Math.max(entry.count(), 1), Integer.MAX_VALUE);
         if (minecraft == null || minecraft.level == null) return new ItemStack(registryItem, count);
@@ -776,7 +779,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
 
     // ── 皮肤绘制工具 ──
 
-    private static void drawGlowBorder(GuiGraphics g, int x, int y, int w, int h, int color) {
+    private static void drawGlowBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         int c0 = color;
         int c1 = (color & 0x00FFFFFF) | 0x66000000;
         g.fill(x, y, x + w, y + 1, c0);
@@ -789,7 +792,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
         g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, c1);
     }
 
-    private static void drawMinimalBox(GuiGraphics g, int x, int y, int w, int h,
+    private static void drawMinimalBox(GuiGraphicsExtractor g, int x, int y, int w, int h,
                                        boolean active, boolean hovered) {
         if (active) {
             g.fillGradient(x, y, x + w, y + h, GLASS_BOX_TOP, GLASS_BOX_BOTTOM);

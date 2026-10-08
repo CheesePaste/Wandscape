@@ -1,5 +1,4 @@
 package com.wsteam.wandscape.compat.jei;
-import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.content.element.data.ElementType;
@@ -16,7 +15,7 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -193,7 +192,7 @@ public class ElementRecipeCategory implements IRecipeCategory<ElementRecipe> {
         try {
             Identifier rl = Identifier.tryParse(itemId);
             if (rl == null) return ItemStack.EMPTY;
-            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(rl));
+            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(rl));
             if (nbt != null && !nbt.isEmpty()) {
                 stack.set(DataComponents.CUSTOM_DATA, CustomData.of(nbt.copy()));
             }
@@ -221,7 +220,7 @@ public class ElementRecipeCategory implements IRecipeCategory<ElementRecipe> {
     }
 
     @Override
-    public void draw(ElementRecipe recipe, IRecipeSlotsView slotsView, GuiGraphics guiGraphics,
+    public void draw(ElementRecipe recipe, IRecipeSlotsView slotsView, GuiGraphicsExtractor guiGraphics,
                      double mouseX, double mouseY) {
         int ARROW_X=0;
         if(recipe.kind()==ElementRecipeKind.SYNTHESIZE)
@@ -235,12 +234,12 @@ public class ElementRecipeCategory implements IRecipeCategory<ElementRecipe> {
         Font font = Minecraft.getInstance().font;
         // 站名标签：箭头正上方
         Component station = stationName(recipe);
-        guiGraphics.drawString(font, station, ARROW_X, ARROW_Y - 8, 0xff404040, false);
+        guiGraphics.text(font, station, ARROW_X, ARROW_Y - 8, 0xff404040, false);
 
         if (recipe.kind() == ElementRecipeKind.DECOMPOSE) {
             Component divide = Component.translatable("gui.wandscape.jei.decompose.divide",
                     (long) getDecomposeDivisor());
-            guiGraphics.drawString(font, divide, ARROW_X, ARROW_Y + 18, 0xff404040, false);
+            guiGraphics.text(font, divide, ARROW_X, ARROW_Y + 18, 0xff404040, false);
         }
     }
 

@@ -1,7 +1,7 @@
 package com.wsteam.wandscape.content.npc.client;
 
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -21,14 +21,14 @@ public class NpcInventoryButton extends AbstractButton {
     }
 
     @Override
-    public void onPress() {
+    public void onPress(net.minecraft.client.input.InputWithModifiers input) {
         if (onClick != null) {
             onClick.run();
         }
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
 
         int x = getX();

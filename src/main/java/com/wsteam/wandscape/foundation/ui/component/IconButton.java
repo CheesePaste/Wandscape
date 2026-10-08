@@ -4,7 +4,7 @@ import com.wsteam.wandscape.foundation.ui.skin.SkinRender;
 import com.wsteam.wandscape.foundation.ui.skin.SkinSprite;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -44,12 +44,12 @@ public class IconButton extends AbstractButton {
     }
 
     @Override
-    public void onPress() {
+    public void onPress(net.minecraft.client.input.InputWithModifiers input) {
         if (onPress != null) onPress.onPress();
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
 
         if (spriteSheet != null) {
@@ -59,7 +59,7 @@ public class IconButton extends AbstractButton {
         }
     }
 
-    private void renderSprite(GuiGraphics g) {
+    private void renderSprite(GuiGraphicsExtractor g) {
         int state;
         if (!active) state = 3;
         else if (isHoveredOrFocused()) state = 1;
@@ -74,7 +74,7 @@ public class IconButton extends AbstractButton {
         }
     }
 
-    private void renderProgrammatic(GuiGraphics g) {
+    private void renderProgrammatic(GuiGraphicsExtractor g) {
         int bgColor;
         int borderColor;
         int charColor;
@@ -94,11 +94,11 @@ public class IconButton extends AbstractButton {
         }
 
         g.fill(getX(), getY(), getX() + width, getY() + height, bgColor);
-        g.renderOutline(getX(), getY(), width, height, borderColor);
+        g.outline(getX(), getY(), width, height, borderColor);
 
         var font = Minecraft.getInstance().font;
         int charW = font.width(iconChar);
-        g.drawString(font, iconChar,
+        g.text(font, iconChar,
                 getX() + (width - charW) / 2,
                 getY() + (height - 9) / 2,
                 charColor);

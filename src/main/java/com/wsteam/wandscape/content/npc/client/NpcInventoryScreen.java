@@ -1,18 +1,18 @@
 package com.wsteam.wandscape.content.npc.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.npc.NpcInventoryMenu;
 import com.wsteam.wandscape.content.npc.network.NpcOpenEquipPacket;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.vanilla.VanillaPlayerInventory;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * 法师背包容器屏幕：顶部法师 27 格背包（3×9），下方原版玩家背包。
@@ -27,9 +27,7 @@ public class NpcInventoryScreen extends AbstractContainerScreen<NpcInventoryMenu
             Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
 
     public NpcInventoryScreen(NpcInventoryMenu menu, Inventory playerInventory, Component title) {
-        super(menu, playerInventory, title);
-        this.imageWidth = NpcInventoryMenu.PANEL_W;
-        this.imageHeight = NpcInventoryMenu.PANEL_H;
+        super(menu, playerInventory, title, NpcInventoryMenu.PANEL_W, NpcInventoryMenu.PANEL_H);
     }
 
     @Override
@@ -49,20 +47,19 @@ public class NpcInventoryScreen extends AbstractContainerScreen<NpcInventoryMenu
         int entityId = menu.getEntityId() >= 0 ? menu.getEntityId() : NpcScreenNavigator.getLastEntityId();
         if (entityId >= 0 && minecraft != null) {
             NpcScreenNavigator.prepareTransition(entityId);
-            PacketDistributor.sendToServer(new NpcOpenEquipPacket(entityId));
+            ClientPacketDistributor.sendToServer(new NpcOpenEquipPacket(entityId));
         } else if (minecraft != null && minecraft.player != null) {
             minecraft.player.closeContainer();
         }
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
-        renderTooltip(g, mouseX, mouseY);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
     @Override
-    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fillGradient(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight,
                 GLASS_TOP, GLASS_BOTTOM);
         drawGlowBorder(g, leftPos, topPos, imageWidth, imageHeight, MedievalColors.BORDER_GOLD);
@@ -75,31 +72,28 @@ public class NpcInventoryScreen extends AbstractContainerScreen<NpcInventoryMenu
         }
 
         // 玩家背包底（3×9 + 快捷栏）
-        g.blit(INVENTORY_TEXTURE, leftPos + 8, topPos + NpcInventoryMenu.PLAYER_INV_Y,
-                8, 84, 9 * 18, 76);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, leftPos + 8, topPos + NpcInventoryMenu.PLAYER_INV_Y, 8, 84, 9 * 18, 76, 256, 256);
 
         // header 与背包区之间的分隔线
-        g.fill(leftPos + 8, topPos + NpcInventoryMenu.PLAYER_INV_Y - 4,
-                leftPos + imageWidth - 8, topPos + NpcInventoryMenu.PLAYER_INV_Y - 3,
-                MedievalColors.BORDER_GOLD_DARK);
+        g.fill(leftPos + 8, topPos + NpcInventoryMenu.PLAYER_INV_Y - 4, leftPos + imageWidth - 8, topPos + NpcInventoryMenu.PLAYER_INV_Y - 3, MedievalColors.BORDER_GOLD_DARK);
     }
 
-    private void renderHeader(GuiGraphics g) {
+    private void renderHeader(GuiGraphicsExtractor g) {
         int hx = leftPos + 1;
         int hy = topPos + 1;
         g.fillGradient(hx, hy, hx + imageWidth - 2, hy + HEADER_H, 0xFF502870, 0xFF1A0830);
         g.fill(hx, hy + HEADER_H, hx + imageWidth - 2, hy + HEADER_H + 1, MedievalColors.BORDER_GOLD);
         g.fillGradient(hx, hy, hx + 3, hy + HEADER_H, 0xFFD4A840, 0xFF6A4020);
-        g.drawString(font, I18n.name("gui.wandscape.npc.inventory", "Inventory"),
+        g.text(font, I18n.name("gui.wandscape.npc.inventory", "Inventory"),
                 leftPos + 10, topPos + (HEADER_H - 9) / 2, 0xFFE8D8B0);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         // header 已覆盖面板标题；不画 vanilla 标签
     }
 
-    private static void drawGlowBorder(GuiGraphics g, int x, int y, int w, int h, int color) {
+    private static void drawGlowBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         int c0 = color;
         int c1 = (color & 0x00FFFFFF) | 0x66000000;
         g.fill(x, y, x + w, y + 1, c0);

@@ -3,7 +3,7 @@ package com.wsteam.wandscape.foundation.ui.component;
 import com.wsteam.wandscape.foundation.ui.skin.SkinRender;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -26,14 +26,14 @@ public class MedievalButton extends AbstractButton {
     }
 
     @Override
-    public void onPress() {
+    public void onPress(net.minecraft.client.input.InputWithModifiers input) {
         if (onPress != null) {
             onPress.onPress();
         }
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
 
         int state = active ? 0 : 3;
@@ -49,7 +49,7 @@ public class MedievalButton extends AbstractButton {
         }
 
         int textY = getY() + (height - 9) / 2;
-        g.drawCenteredString(Minecraft.getInstance().font, getMessage(),
+        g.centeredText(Minecraft.getInstance().font, getMessage(),
                 getX() + width / 2, textY, textColor);
     }
 

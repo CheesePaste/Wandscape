@@ -72,7 +72,7 @@ public final class GifTextureManager {
                             loc.getNamespace(),
                             loc.getPath().replace(".gif", "_frame_" + idx + ".png")
                     );
-                    DynamicTexture dynTex = new DynamicTexture(frame.image());
+                    DynamicTexture dynTex = new DynamicTexture(() -> "Wandscape guide image", frame.image());
                     Minecraft.getInstance().getTextureManager().register(frameLoc, dynTex);
                     frameLocs.add(frameLoc);
                     idx++;

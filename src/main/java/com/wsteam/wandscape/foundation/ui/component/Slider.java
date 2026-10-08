@@ -2,7 +2,7 @@ package com.wsteam.wandscape.foundation.ui.component;
 
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -61,14 +61,14 @@ public class Slider extends AbstractWidget {
     // ── render ──
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
 
         var font = Minecraft.getInstance().font;
         int trackY = getY() + LABEL_H + 2;
 
         // Value label centered above track
-        g.drawCenteredString(font, String.valueOf(value),
+        g.centeredText(font, String.valueOf(value),
                 getX() + width / 2, getY(), MedievalColors.TEXT_WARM_WHITE);
 
         // Track — dark blue-black
@@ -86,7 +86,10 @@ public class Slider extends AbstractWidget {
     // ── input ──
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (!visible || !active || button != 0) return false;
         if (isMouseOver(mouseX, mouseY)) {
             updateValueFromMouse(mouseX);
@@ -96,12 +99,17 @@ public class Slider extends AbstractWidget {
     }
 
     @Override
-    protected void onDrag(double mouseX, double mouseY, double dragX, double dragY) {
+    protected void onDrag(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         updateValueFromMouse(mouseX);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         if (keyCode == 263) { // left arrow
             setValue(value - 1);
             if (onValueChanged != null) onValueChanged.accept(value);
@@ -112,7 +120,7 @@ public class Slider extends AbstractWidget {
             if (onValueChanged != null) onValueChanged.accept(value);
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     private void updateValueFromMouse(double mouseX) {

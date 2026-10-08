@@ -1,17 +1,15 @@
 package com.wsteam.wandscape.foundation.ui.bubble;
-import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.wsteam.wandscape.ClientConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -38,28 +36,34 @@ public final class SpeechBubbleRenderer {
     private static final int   ELLIPSE_SEGMENTS = 20;
     private static final float TEXT_Z_OFFSET   = 0.05F;
 
-    private static final float[][] FONT_WHITE_UVS = {
-        {0.5F, 0.5F}, {0.5625F, 0.4375F}, {0.625F, 0.5F}, {0.5625F, 0.5625F}
-    };
-
     private static final Map<UUID, BubbleState> STATES = new ConcurrentHashMap<>();
 
     private SpeechBubbleRenderer() {}
 
-    public static void renderBubble(LivingEntity entity, PoseStack poseStack,
-                                    MultiBufferSource buffer, int packedLight,
-                                    IBubbleTextProvider textProvider) {
-        if (entity.isInvisible()) return;
+    /** Immutable per-frame input; submission never reads the live entity. */
+    public record BubbleRenderState(Component text, @Nullable ItemStackRenderState icon,
+                                    float height, float alpha, float textWidth, float textHeight) {}
 
-        // Transient event bubble (purchase / service feedback) temporarily overrides ambient text
+    public static @Nullable BubbleRenderState extractBubble(LivingEntity entity, IBubbleTextProvider textProvider) {
+        if (entity.isInvisible()) return null;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (entity.distanceToSqr(minecraft.gameRenderer.getMainCamera().position()) > MAX_DIST_SQ) return null;
+
         TransientBubbleStore.Event event = TransientBubbleStore.get(entity.getUUID(), entity.tickCount);
         if (event != null) {
-            renderEventBubble(entity, event, poseStack, buffer, packedLight);
-            return;
+            float alpha = TransientBubbleStore.alpha(Math.max(0, entity.tickCount - event.startTick()));
+            Identifier itemId = event.iconId() == null ? null : Identifier.tryParse(event.iconId());
+            if (alpha <= 0.005F || itemId == null) return null;
+            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(itemId));
+            ItemStackRenderState icon = new ItemStackRenderState();
+            minecraft.getItemModelResolver().updateForLiving(icon, stack, ItemDisplayContext.GUI, entity);
+            Component text = Component.literal("×" + event.count());
+            return new BubbleRenderState(text, icon, entity.getBbHeight(), alpha,
+                    minecraft.font.width(text), minecraft.font.lineHeight);
         }
 
         // Ambient chatter is client-configurable；事件气泡在其上方已提前返回，不受此开关影响
-        if (!ClientConfig.SHOW_SPEECH_BUBBLES.get()) return;
+        if (!ClientConfig.SHOW_SPEECH_BUBBLES.get()) return null;
 
         UUID uuid = entity.getUUID();
         BubbleState state = STATES.computeIfAbsent(uuid, k -> new BubbleState(entity));
@@ -81,108 +85,54 @@ public final class SpeechBubbleRenderer {
             }
         }
 
-        if (timer < fadeInStart) return;
+        if (timer < fadeInStart) return null;
 
         Component textComp = state.currentText;
-        if (textComp == null) return;
+        if (textComp == null) return null;
 
         float alpha = getAlpha(timer, fadeInStart);
-        if (alpha <= 0.005F) return;
+        if (alpha <= 0.005F) return null;
 
-        EntityRenderDispatcher renderDispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        double distSq = renderDispatcher.distanceToSqr(entity);
-        if (distSq > MAX_DIST_SQ) return;
-
-        Font font = Minecraft.getInstance().font;
-        float textWidth = font.width(textComp);
-        float textHeight = font.lineHeight;
-
-        float bubbleW = textWidth + BUBBLE_PADDING * 2;
-        float bubbleH = textHeight + BUBBLE_PADDING * 2;
-        float totalH = bubbleH + TRIANGLE_SIZE;
-
-        float by = -totalH;
-
-        poseStack.pushPose();
-        poseStack.translate(0, entity.getBbHeight() + Y_OFFSET, 0);
-        poseStack.mulPose(renderDispatcher.cameraOrientation());
-        poseStack.scale(SCALE, -SCALE, SCALE);
-        Matrix4f matrix = poseStack.last().pose();
-
-        float ey = by + bubbleH / 2F;
-
-        // Draw filled ellipse + pointer using debug quads (POSITION_COLOR, works in entity pipeline)
-        drawEllipseBody(buffer, matrix, bubbleW, bubbleH, by, alpha);
-
-        // Text (offset along +Z towards camera and use POLYGON_OFFSET to prevent shader z-fighting)
-        poseStack.pushPose();
-        poseStack.translate(0, 0, TEXT_Z_OFFSET);
-        Matrix4f textMatrix = poseStack.last().pose();
-        float textX = -textWidth / 2F;
-        float textY = ey - textHeight / 2F;
-        font.drawInBatch(textComp, textX, textY, 0xFF000000, false,
-                textMatrix, buffer, Font.DisplayMode.POLYGON_OFFSET, 0, packedLight);
-        poseStack.popPose();
-
-        poseStack.popPose();
+        return new BubbleRenderState(textComp.copy(), null, entity.getBbHeight(), alpha,
+                minecraft.font.width(textComp), minecraft.font.lineHeight);
     }
 
-    // ── Transient event bubble (purchase / service feedback) ──
-    // 瞬时满意度头顶条已移除（Block 4）；本方法只画气泡主体 + 图标。
-
-    private static void renderEventBubble(LivingEntity entity, TransientBubbleStore.Event event,
-                                          PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-        int elapsed = Math.max(0, entity.tickCount - event.startTick());
-        float alpha = TransientBubbleStore.alpha(elapsed);
-        if (alpha <= 0.005F) return;
-
-        EntityRenderDispatcher renderDispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        if (renderDispatcher.distanceToSqr(entity) > MAX_DIST_SQ) return;
-
-        String iconId = event.iconId();
-        if (iconId == null) return; // 没有可展示的物品 → 不显示气泡
-
-        Font font = Minecraft.getInstance().font;
-        String countText = "×" + event.count();
-        float countW = font.width(countText);
-
-        final float iconSize = 16F;
-        final float gap = 4F;
-
-        float contentW = iconSize + gap + countW;
-        float bubbleW = contentW + BUBBLE_PADDING * 2F;
-        float bubbleH = iconSize + BUBBLE_PADDING * 2F;
-        float totalH = bubbleH + TRIANGLE_SIZE;
-        float by = -totalH;
-        float ey = by + bubbleH / 2F;
+    public static void submitBubble(@Nullable BubbleRenderState state, PoseStack poseStack,
+                                    SubmitNodeCollector collector, CameraRenderState camera, int packedLight) {
+        if (state == null) return;
+        float iconSize = state.icon() == null ? 0F : 16F;
+        float gap = state.icon() == null ? 0F : 4F;
+        float contentWidth = state.textWidth() + iconSize + gap;
+        float contentHeight = Math.max(state.textHeight(), iconSize);
+        float bubbleWidth = contentWidth + BUBBLE_PADDING * 2;
+        float bubbleHeight = contentHeight + BUBBLE_PADDING * 2;
+        float by = -bubbleHeight - TRIANGLE_SIZE;
+        float centerY = by + bubbleHeight / 2F;
 
         poseStack.pushPose();
-        poseStack.translate(0, entity.getBbHeight() + Y_OFFSET, 0);
-        poseStack.mulPose(renderDispatcher.cameraOrientation());
+        poseStack.translate(0, state.height() + Y_OFFSET, 0);
+        poseStack.mulPose(camera.orientation);
         poseStack.scale(SCALE, -SCALE, SCALE);
-        Matrix4f matrix = poseStack.last().pose();
+        collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) ->
+                drawEllipseBody(vertices, pose.pose(), bubbleWidth, bubbleHeight, by, state.alpha()));
 
-        drawEllipseBody(buffer, matrix, bubbleW, bubbleH, by, alpha);
-
-        float cx = -contentW / 2F + iconSize / 2F;
-        drawItemIcon(entity, iconId, cx, ey, poseStack, buffer, packedLight);
-
-        float textX = cx + iconSize / 2F + gap;
-        float textY = ey - font.lineHeight / 2F;
-        poseStack.pushPose();
+        if (state.icon() != null) {
+            poseStack.pushPose();
+            poseStack.translate(-contentWidth / 2F + iconSize / 2F, centerY, 0.5F);
+            poseStack.scale(16F, -16F, 16F);
+            state.icon().submit(poseStack, collector, packedLight, OverlayTexture.NO_OVERLAY, 0);
+            poseStack.popPose();
+        }
         poseStack.translate(0, 0, TEXT_Z_OFFSET);
-        Matrix4f textMatrix = poseStack.last().pose();
-        font.drawInBatch(Component.literal(countText), textX, textY, 0xFF000000, false,
-                textMatrix, buffer, Font.DisplayMode.POLYGON_OFFSET, 0, packedLight);
-        poseStack.popPose();
-
+        collector.submitText(poseStack, -contentWidth / 2F + iconSize + gap,
+                centerY - state.textHeight() / 2F, state.text().getVisualOrderText(), false,
+                Font.DisplayMode.POLYGON_OFFSET, packedLight, 0xFF000000, 0, 0);
         poseStack.popPose();
     }
 
     /** Ellipse bubble body + downward pointer. */
-    private static void drawEllipseBody(MultiBufferSource buffer, Matrix4f matrix,
+    private static void drawEllipseBody(VertexConsumer vc, Matrix4f matrix,
                                         float bubbleW, float bubbleH, float by, float alpha) {
-        VertexConsumer vc = buffer.getBuffer(RenderType.debugQuads());
         float ex = 0F;
         float ey = by + bubbleH / 2F;
         float rx = bubbleW / 2F;
@@ -204,26 +154,6 @@ public final class SpeechBubbleRenderer {
         vc.addVertex(matrix, TRIANGLE_SIZE, triBase, 0).setColor(1F, 1F, 1F, alpha);
         vc.addVertex(matrix, 0F, triBase + TRIANGLE_SIZE, 0).setColor(1F, 1F, 1F, alpha);
         vc.addVertex(matrix, 0F, triBase + TRIANGLE_SIZE, 0).setColor(1F, 1F, 1F, alpha);
-    }
-
-    /** Renders the purchased item as a flat GUI icon, mirroring {@code GuiGraphics.renderItem} pose. */
-    private static void drawItemIcon(LivingEntity entity, @Nullable String itemId,
-                                     float cx, float cy, PoseStack poseStack,
-                                     MultiBufferSource buffer, int packedLight) {
-        if (itemId == null) return;
-        Identifier rl = Identifier.tryParse(itemId);
-        if (rl == null) return;
-        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(rl));
-        if (stack.isEmpty()) return;
-
-        poseStack.pushPose();
-        poseStack.translate(cx, cy, 0.5F);
-        poseStack.scale(16F, -16F, 16F);
-        ItemRenderer itemRenderer = Minecraft.getInstance().getItemRenderer();
-        BakedModel model = itemRenderer.getModel(stack, entity.level(), entity, 0);
-        itemRenderer.render(stack, ItemDisplayContext.GUI, false, poseStack, buffer,
-                packedLight, OverlayTexture.NO_OVERLAY, model);
-        poseStack.popPose();
     }
 
     private static float getAlpha(int timer, int fadeInStart) {

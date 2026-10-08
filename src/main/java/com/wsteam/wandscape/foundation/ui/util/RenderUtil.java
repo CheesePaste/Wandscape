@@ -1,8 +1,7 @@
 package com.wsteam.wandscape.foundation.ui.util;
-import com.wsteam.wandscape.content.task.component.Position;
 
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 /**
  * Stateless rendering helpers used by themed widgets and screens.
  */
@@ -20,7 +19,7 @@ public final class RenderUtil {
      * Draw a two-tone panel background with parchment gradient and gold border.
      * Call from {@code Screen.renderBackground} or widget {@code renderWidget}.
      */
-    public static void drawPanelBg(GuiGraphics g, int x, int y, int width, int height) {
+    public static void drawPanelBg(GuiGraphicsExtractor g, int x, int y, int width, int height) {
         // Vertical gradient: lighter center → darker edges
         int midY = y + height / 2;
         int halfH = height / 2;
@@ -51,7 +50,7 @@ public final class RenderUtil {
      * Draw a two-layer decorative gold border around the panel.
      * Outer border: dark gold, inner border: bright gold.
      */
-    public static void drawPanelBorder(GuiGraphics g, int x, int y, int width, int height) {
+    public static void drawPanelBorder(GuiGraphicsExtractor g, int x, int y, int width, int height) {
         // Outer border (dark gold)
         g.fill(x, y, x + width, y + 1, MedievalColors.BORDER_GOLD_DARK);
         g.fill(x, y + height - 1, x + width, y + height, MedievalColors.BORDER_GOLD_DARK);
@@ -69,7 +68,7 @@ public final class RenderUtil {
     /**
      * Draw small gold squares at the four corners of the panel as decorations.
      */
-    public static void drawCornerDecorations(GuiGraphics g, int x, int y, int width, int height) {
+    public static void drawCornerDecorations(GuiGraphicsExtractor g, int x, int y, int width, int height) {
         int r = CORNER_SIZE;
         int color = MedievalColors.CORNER_DECORATION;
         // Top-left
@@ -86,7 +85,7 @@ public final class RenderUtil {
      * Draw a decorative horizontal line with small end caps.
      * Useful for section dividers.
      */
-    public static void drawHLineDecorative(GuiGraphics g, int x, int y, int width) {
+    public static void drawHLineDecorative(GuiGraphicsExtractor g, int x, int y, int width) {
         // End caps
         g.fill(x, y - 1, x + 3, y + 2, MedievalColors.BORDER_GOLD);
         g.fill(x + width - 3, y - 1, x + width, y + 2, MedievalColors.BORDER_GOLD);
@@ -97,11 +96,11 @@ public final class RenderUtil {
     /**
      * Draw the title bar background at the top of a panel.
      */
-    public static void drawTitleBar(GuiGraphics g, net.minecraft.client.gui.Font font,
+    public static void drawTitleBar(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font,
                                     int x, int y, int width, int height, String title) {
         g.fill(x, y, x + width, y + height, MedievalColors.PANEL_TITLE_BG);
         g.fill(x, y + height - 1, x + width, y + height, MedievalColors.PURPLE_BORDER);
-        g.drawCenteredString(font, title,
+        g.centeredText(font, title,
                 x + width / 2, y + (height - 9) / 2, MedievalColors.ACCENT_GOLD);
     }
 
@@ -112,7 +111,7 @@ public final class RenderUtil {
      * @param viewHeight    visible area height
      * @param scrollOffset  current scroll position
      */
-    public static void drawScrollbar(GuiGraphics g, int x, int y,
+    public static void drawScrollbar(GuiGraphicsExtractor g, int x, int y,
                                       int barWidth, int viewHeight,
                                       int contentHeight, int scrollOffset) {
         if (contentHeight <= viewHeight) return;

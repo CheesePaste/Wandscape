@@ -5,7 +5,7 @@ import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
@@ -48,7 +48,7 @@ public class HotelScreen extends MedievalScreen {
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         int x = leftPos + 16;
         int y = topPos + headerHeight + 12;
@@ -56,21 +56,21 @@ public class HotelScreen extends MedievalScreen {
         // Occupancy header
         String occText = I18n.name("gui.wandscape.hotel.guests", "Guests").getString()
                 + ": " + currentOccupancy + " / " + maxOccupancy;
-        g.drawString(font, occText, x, y, MedievalColors.ACCENT_GOLD);
+        g.text(font, occText, x, y, MedievalColors.ACCENT_GOLD);
         y += 16;
 
         // Divider
-        g.drawString(font, "───────────────", x, y, MedievalColors.TEXT_DIM);
+        g.text(font, "───────────────", x, y, MedievalColors.TEXT_DIM);
         y += 12;
 
         // Guest list
         if (guestNames.isEmpty()) {
-            g.drawString(font, I18n.name("gui.wandscape.hotel.no_guests", "No guests checked in."),
+            g.text(font, I18n.name("gui.wandscape.hotel.no_guests", "No guests checked in."),
                     x, y, MedievalColors.TEXT_MUTED);
         } else {
             for (int i = 0; i < guestNames.size(); i++) {
                 String line = (i + 1) + ". " + guestNames.get(i);
-                g.drawString(font, line, x, y, MedievalColors.TEXT_WARM_WHITE);
+                g.text(font, line, x, y, MedievalColors.TEXT_WARM_WHITE);
                 y += 12;
                 if (y > topPos + PH - 42) break; // overflow guard, keep clear of the creator footer
             }

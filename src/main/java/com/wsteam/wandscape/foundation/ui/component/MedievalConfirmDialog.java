@@ -4,7 +4,7 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -85,7 +85,10 @@ public final class MedievalConfirmDialog {
     }
 
     /** 点击处理：返回 true 表示消费（确认框打开时所有点击都吞掉，阻止下层交互）。 */
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (!open) return false;
         if (button == 0) {
             if (isInRect(mouseX, mouseY, confirmX, confirmY, BTN_W, BTN_H)) {
@@ -100,7 +103,10 @@ public final class MedievalConfirmDialog {
     }
 
     /** 键盘处理：Esc 取消、Enter 确认，其余按键吞掉（避免透传到下层输入框）。 */
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         if (!open) return false;
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             close();
@@ -114,13 +120,13 @@ public final class MedievalConfirmDialog {
     }
 
     /** 渲染确认框（最顶层）。{@code screenW/screenH} 为整个屏幕尺寸。 */
-    public void render(GuiGraphics g, int screenW, int screenH, int mouseX, int mouseY) {
+    public void render(GuiGraphicsExtractor g, int screenW, int screenH, int mouseX, int mouseY) {
         if (!open) return;
         Font font = Minecraft.getInstance().font;
 
         // 置于最高渲染层（Z=500），压过 3D 实体（Z=50）、浮动物品（Z=232）及下层所有 UI 控件与文本
-        g.pose().pushPose();
-        g.pose().translate(0.0F, 0.0F, 500.0F);
+        g.pose().pushMatrix();
+        g.nextStratum();
 
         // 遮罩：走 fillGradient（与原版 renderTransparentBackground 同路径）全屏压暗
         g.fillGradient(0, 0, screenW, screenH, DIM_COLOR, DIM_COLOR);
@@ -139,13 +145,13 @@ public final class MedievalConfirmDialog {
         g.fillGradient(bx + 1, by + 1, bx + BOX_W - 1, by + HEADER_H, HEADER_TOP, HEADER_BOTTOM);
         g.fill(bx + 1, by + HEADER_H, bx + BOX_W - 1, by + HEADER_H + 1, MedievalColors.BORDER_GOLD);
         g.fillGradient(bx + 1, by + 1, bx + 4, by + HEADER_H, HEADER_ACCENT_TOP, HEADER_ACCENT_BOTTOM);
-        g.drawString(font, title, bx + 8, by + (HEADER_H - font.lineHeight) / 2 + 1,
+        g.text(font, title, bx + 8, by + (HEADER_H - font.lineHeight) / 2 + 1,
                 MedievalColors.TEXT_WARM_WHITE);
 
         // 消息左对齐（多行更易读）
         int lineY = by + HEADER_H + 12;
         for (net.minecraft.util.FormattedCharSequence line : lines) {
-            g.drawString(font, line, bx + PAD, lineY, MedievalColors.TEXT_WARM_WHITE);
+            g.text(font, line, bx + PAD, lineY, MedievalColors.TEXT_WARM_WHITE);
             lineY += font.lineHeight + 2;
         }
 
@@ -163,11 +169,11 @@ public final class MedievalConfirmDialog {
         drawButton(g, font, confirmX, btnY, I18n.name("gui.wandscape.confirm.ok", "确认"), confHov, true);
 
         // 立即收批并恢复 Pose 栈
-        g.flush();
-        g.pose().popPose();
+        g.nextStratum();
+        g.pose().popMatrix();
     }
 
-    private static void drawButton(GuiGraphics g, Font font, int x, int y,
+    private static void drawButton(GuiGraphicsExtractor g, Font font, int x, int y,
                                    Component label, boolean hovered, boolean confirm) {
         int bgTop = confirm
                 ? (hovered ? MedievalColors.BUTTON_BG_HOVER : 0xFF3A2818)
@@ -185,7 +191,7 @@ public final class MedievalConfirmDialog {
         int color = confirm
                 ? (hovered ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE)
                 : (hovered ? MedievalColors.TEXT_WARM_WHITE : MedievalColors.TEXT_MUTED);
-        g.drawCenteredString(font, label, x + BTN_W / 2, y + (BTN_H - font.lineHeight) / 2, color);
+        g.centeredText(font, label, x + BTN_W / 2, y + (BTN_H - font.lineHeight) / 2, color);
     }
 
     private static boolean isInRect(double mx, double my, int x, int y, int w, int h) {

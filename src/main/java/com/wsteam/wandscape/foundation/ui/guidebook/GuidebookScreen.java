@@ -8,7 +8,7 @@ import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.markdown.navigation.DocumentHistoryStack;
 import com.wsteam.wandscape.foundation.ui.markdown.navigation.DocumentLoader;
 import com.wsteam.wandscape.foundation.ui.markdown.widget.MarkdownRenderWidget;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -187,11 +187,14 @@ public class GuidebookScreen extends MedievalScreen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
             this.onClose();
             return true; // Intercept ESC key press event, prevent event pass-through to parent screen
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 }

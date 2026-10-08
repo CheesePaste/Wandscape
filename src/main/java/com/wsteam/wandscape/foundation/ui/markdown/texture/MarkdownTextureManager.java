@@ -119,7 +119,7 @@ public final class MarkdownTextureManager {
                             loc.getNamespace(),
                             loc.getPath().replace(".gif", "_frame_" + idx + ".png")
                     );
-                    DynamicTexture dynTex = new DynamicTexture(frame.image());
+                    DynamicTexture dynTex = new DynamicTexture(() -> "Wandscape guide image", frame.image());
                     Minecraft.getInstance().getTextureManager().register(frameLoc, dynTex);
                     frameLocs.add(frameLoc);
                     idx++;
@@ -153,7 +153,7 @@ public final class MarkdownTextureManager {
                         loc.getPath() + "_dyn.png"
                 );
 
-                DynamicTexture dynTex = new DynamicTexture(nativeImage);
+                DynamicTexture dynTex = new DynamicTexture(() -> "Wandscape guide image", nativeImage);
                 Minecraft.getInstance().getTextureManager().register(dynLoc, dynTex);
 
                 return new LoadedImage(List.of(dynLoc), null, System.currentTimeMillis());

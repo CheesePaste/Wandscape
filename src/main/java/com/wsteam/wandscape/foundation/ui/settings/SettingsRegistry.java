@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.foundation.ui.settings;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.ClientConfig;
 import com.wsteam.wandscape.Config;
 import com.wsteam.wandscape.foundation.log.Log;
@@ -353,7 +354,7 @@ public final class SettingsRegistry {
             try {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                 if (mc != null && mc.getConnection() != null) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                    net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
                             new com.wsteam.wandscape.foundation.ui.settings.network.ConfigUpdatePacket("building.disabledPackages", ""));
                 }
             } catch (Throwable ignored) {}

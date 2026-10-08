@@ -1,8 +1,7 @@
 package com.wsteam.wandscape.foundation.ui.theme;
 
 import com.wsteam.wandscape.Wandscape;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -91,35 +90,28 @@ public final class WandscapeTheme {
      * Draws a crisp RTS-style box with a translucent background and 1px border.
      * Always uses NO_DEPTH_TEST (guiOverlay) to render on top of everything.
      */
-    public static void drawRtsBox(GuiGraphics g, int x, int y, int width, int height, boolean active, boolean hovered) {
+    public static void drawRtsBox(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean active, boolean hovered) {
         int bgColor = hovered ? COLOR_BG_HOVER : COLOR_BG_MAIN;
         int borderColor = active ? COLOR_BORDER_ACTIVE : COLOR_BORDER_NORMAL;
 
         // Background
-        g.fill(RenderType.guiOverlay(), x, y, x + width, y + height, 0, bgColor);
+        g.fill(x, y, x + width, y + height, bgColor);
 
         // Top border
-        g.fill(RenderType.guiOverlay(), x, y, x + width, y + 1, 0, borderColor);
+        g.fill(x, y, x + width, y + 1, borderColor);
         // Bottom border
-        g.fill(RenderType.guiOverlay(), x, y + height - 1, x + width, y + height, 0, borderColor);
+        g.fill(x, y + height - 1, x + width, y + height, borderColor);
         // Left border
-        g.fill(RenderType.guiOverlay(), x, y + 1, x + 1, y + height - 1, 0, borderColor);
+        g.fill(x, y + 1, x + 1, y + height - 1, borderColor);
         // Right border
-        g.fill(RenderType.guiOverlay(), x + width - 1, y + 1, x + width, y + height - 1, 0, borderColor);
+        g.fill(x + width - 1, y + 1, x + width, y + height - 1, borderColor);
     }
 
     /**
      * Draws an icon tinted with the given color.
      */
-    public static void drawIcon(GuiGraphics g, Identifier icon, int x, int y, int width, int height, int color) {
-        float a = ((color >> 24) & 0xFF) / 255.0F;
-        float r = ((color >> 16) & 0xFF) / 255.0F;
-        float g_c = ((color >> 8) & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
-
-        g.setColor(r, g_c, b, a);
-        // Draw the full icon scaled down to the requested size
-        g.blit(icon, x, y, 0, 0, width, height, width, height);
-        g.setColor(1.0f, 1.0f, 1.0f, 1.0f); // Reset color
+    public static void drawIcon(GuiGraphicsExtractor g, Identifier icon, int x, int y, int width, int height, int color) {
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                icon, x, y, 0, 0, width, height, width, height, color);
     }
 }

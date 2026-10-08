@@ -1,6 +1,4 @@
 package com.wsteam.wandscape.content.road.client;
-import com.wsteam.wandscape.content.task.component.Position;
-import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
@@ -55,7 +53,7 @@ public final class RoadPlacementController {
         if (mc.level == null || mc.player == null) return;
         if (mc.screen != null) return;
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         handleEscapeInput(mc, window);
 
         updateGhostPosition(mc);
@@ -92,7 +90,7 @@ public final class RoadPlacementController {
 
     public static void onLeftPress(Minecraft mc) {
         if (mc.level == null) return;
-        Vec3 rayOrigin = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 rayOrigin = mc.gameRenderer.getMainCamera().position();
         Vec3 rayDir = getMouseWorldRay(mc);
 
         // 1. If clicking on an active Gizmo handle, start Gizmo drag
@@ -326,19 +324,19 @@ public final class RoadPlacementController {
 
         Camera cam = mc.gameRenderer.getMainCamera();
         float baseFov = (float) mc.options.fov().get();
-        float fovModifier = (mc.player != null) ? mc.player.getFieldOfViewModifier() : 1.0f;
+        float fovModifier = (mc.player != null) ? mc.player.getFieldOfViewModifier(mc.options.getCameraType().isFirstPerson(), mc.options.fovEffectScale().get().floatValue()) : 1.0f;
         float fov = baseFov * fovModifier;
         float fovRad = (float) Math.toRadians(fov);
         float aspect = (float) screenW / (float) screenH;
         float tanHalfFov = (float) Math.tan(fovRad * 0.5f);
 
-        org.joml.Vector3f jLook = cam.getLookVector();
-        org.joml.Vector3f jUp   = cam.getUpVector();
-        org.joml.Vector3f jLeft = cam.getLeftVector();
+        org.joml.Vector3fc jLook = cam.forwardVector();
+        org.joml.Vector3fc jUp   = cam.upVector();
+        org.joml.Vector3fc jLeft = cam.leftVector();
 
-        Vec3 forward = new Vec3(jLook.x, jLook.y, jLook.z);
-        Vec3 up      = new Vec3(jUp.x,   jUp.y,   jUp.z);
-        Vec3 right   = new Vec3(jLeft.x, jLeft.y, jLeft.z).scale(-1.0);
+        Vec3 forward = new Vec3(jLook.x(), jLook.y(), jLook.z());
+        Vec3 up      = new Vec3(jUp.x(),   jUp.y(),   jUp.z());
+        Vec3 right   = new Vec3(jLeft.x(), jLeft.y(), jLeft.z()).scale(-1.0);
 
         return forward
                 .add(right.scale(ndcX * tanHalfFov * aspect))
@@ -348,7 +346,7 @@ public final class RoadPlacementController {
 
     private static void updateGhostPosition(Minecraft mc) {
         Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 origin = camera.getPosition();
+        Vec3 origin = camera.position();
         Vec3 rayDir = getMouseWorldRay(mc);
 
         var clipCtx = new ClipContext(

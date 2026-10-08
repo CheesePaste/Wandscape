@@ -1,11 +1,11 @@
 package com.wsteam.wandscape.foundation.ui.settings;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.ClientConfig;
 import com.wsteam.wandscape.Config;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.settings.network.ConfigUpdatePacket;
 import net.neoforged.neoforge.common.ModConfigSpec;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -70,7 +70,7 @@ public interface SettingItem {
         // 通用配置以服务端为准：这里只把请求发出去，落盘与最终值等服务端回包。
         // 若先本地 save，服务端拒绝（无权限 / 值非法）时本地文件已经被写脏，两端就此不一致。
         try {
-            PacketDistributor.sendToServer(new ConfigUpdatePacket(key(), stringValue));
+            ClientPacketDistributor.sendToServer(new ConfigUpdatePacket(key(), stringValue));
         } catch (Throwable t) {
             // 未连接服务端（主菜单等）没有可校验的一方，退化为本地落盘，至少不丢改动。
             if (Config.SPEC.isLoaded()) {

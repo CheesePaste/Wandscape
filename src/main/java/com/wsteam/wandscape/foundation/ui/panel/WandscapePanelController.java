@@ -1,6 +1,5 @@
 package com.wsteam.wandscape.foundation.ui.panel;
-import com.wsteam.wandscape.content.task.component.Position;
-import com.wsteam.wandscape.content.task.ecs.World;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket;
 import com.wsteam.wandscape.content.building.ui.BuildingSelectionOverlay;
 import com.wsteam.wandscape.content.task.ui.TaskManagementOverlay;
@@ -28,7 +27,6 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 
@@ -86,14 +84,8 @@ public final class WandscapePanelController {
         if (!WandscapePanelState.isCursorLifted()) return;
 
         var input = event.getInput();
-        input.forwardImpulse = 0;
-        input.leftImpulse = 0;
-        input.up = false;
-        input.down = false;
-        input.left = false;
-        input.right = false;
-        input.jumping = false;
-        input.shiftKeyDown = false;
+        input.moveVector = net.minecraft.world.phys.Vec2.ZERO;
+        input.keyPresses = net.minecraft.world.entity.player.Input.EMPTY;
     }
 
     static void onClientTickPost(ClientTickEvent.Post event) {
@@ -117,7 +109,7 @@ public final class WandscapePanelController {
             mc.options.keyPlayerList.setDown(false);
         }
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         boolean screenOpen = mc.screen != null;
         boolean screenJustClosed = lastScreenOpen && !screenOpen;
         // 隐藏时视为光标落回游戏层：grab 鼠标，且不把当前（受控）位置计入「自由位置」缓存，
@@ -230,11 +222,11 @@ public final class WandscapePanelController {
             }
             if (BuildPopPanelOverlay.isOverSubmitButton(mouseX, mouseY, screenW)) {
                 if (ProjectionClientState.getGhostPos() == null) {
-                    mc.player.displayClientMessage(
+                    mc.player.sendOverlayMessage(
                             net.minecraft.network.chat.Component.literal("§c")
                                     .append(com.wsteam.wandscape.foundation.ui.I18n.name(
                                             "message.wandscape.projection.no_target",
-                                            "没有可施工的位置 — 先对准地面")), true);
+                                            "没有可施工的位置 — 先对准地面")));
                 } else {
                     ProjectionFlightController.openConstructionScreen(mc);
                 }
@@ -249,11 +241,11 @@ public final class WandscapePanelController {
             if (nudgeIdx >= 0) {
                 net.minecraft.core.BlockPos ghost = ProjectionClientState.getGhostPos();
                 if (ghost == null) {
-                    mc.player.displayClientMessage(
+                    mc.player.sendOverlayMessage(
                             net.minecraft.network.chat.Component.literal("§c")
                                     .append(com.wsteam.wandscape.foundation.ui.I18n.name(
                                             "message.wandscape.projection.no_target",
-                                            "没有可施工的位置 — 先对准地面")), true);
+                                            "没有可施工的位置 — 先对准地面")));
                 } else {
                     int[] d = BuildPopPanelOverlay.nudgeDelta(nudgeIdx);
                     net.minecraft.core.BlockPos nudgePos = ghost.offset(d[0], d[1], d[2]);
@@ -396,12 +388,12 @@ public final class WandscapePanelController {
         if (Math.min(buildingDist, roadDist) >= blockDist) return;
 
         if (roadHit != null && roadDist <= buildingDist) {
-            PacketDistributor.sendToServer(
+            ClientPacketDistributor.sendToServer(
                     new RoadInteractPacket(roadHit.pos()));
             Log.info(TAG, "[Panel] Ground right-click on under-construction road → open construction UI at {}",
                     roadHit.pos());
         } else {
-            PacketDistributor.sendToServer(
+            ClientPacketDistributor.sendToServer(
                     new OverviewInteractPacket(boxHit.pos()));
             Log.info(TAG, "[Panel] Ground right-click on empty construction site → open building UI at {}",
                     boxHit.pos());
@@ -528,14 +520,14 @@ public final class WandscapePanelController {
         }
 
         // Building areas overlay toggle (works whenever panel is open)
-        if (com.wsteam.wandscape.WandscapeClient.PANEL_AREAS_TOGGLE.matches(key, scanCode)
+        if (com.wsteam.wandscape.WandscapeClient.PANEL_AREAS_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, event.getModifiers()))
                 && WandscapePanelState.isPanelOpen()) {
             WandscapePanelState.toggleBuildingAreas();
             return;
         }
 
         // Guide key: open guide document (only when panel is open)
-        if (com.wsteam.wandscape.WandscapeClient.GUIDEBOOK_TOGGLE.matches(key, scanCode)
+        if (com.wsteam.wandscape.WandscapeClient.GUIDEBOOK_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, event.getModifiers()))
                 && WandscapePanelState.isPanelOpen()) {
             openPanelHelpDocument();
             return;
@@ -543,7 +535,7 @@ public final class WandscapePanelController {
 
         // Tab key: fold/expand the tutorial guide only (cursor raise is on C).
         // When no guide is showing, Tab does nothing to the panel.
-        if (com.wsteam.wandscape.WandscapeClient.TUTORIAL_FOLD_TOGGLE.matches(key, scanCode)
+        if (com.wsteam.wandscape.WandscapeClient.TUTORIAL_FOLD_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, event.getModifiers()))
                 && WandscapePanelState.isPanelOpen()
                 && com.wsteam.wandscape.foundation.ui.tutorial.TutorialSession.shouldShow()) {
             com.wsteam.wandscape.foundation.ui.tutorial.TutorialSession.toggleCollapsed();
@@ -553,7 +545,7 @@ public final class WandscapePanelController {
         // C key: dedicated cursor-raise key — toggles. First press frees the cursor
         // for UI; a second press returns it to the game layer (grabbed). Stays
         // independent of the tutorial guide hijacking Tab (fold/expand) during onboarding.
-        if (com.wsteam.wandscape.WandscapeClient.RAISE_CURSOR.matches(key, scanCode)
+        if (com.wsteam.wandscape.WandscapeClient.RAISE_CURSOR.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, event.getModifiers()))
                 && WandscapePanelState.isPanelOpen()) {
             if (WandscapePanelState.isCursorLifted()) {
                 WandscapePanelState.releaseCursorToGame();

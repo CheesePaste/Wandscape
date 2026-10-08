@@ -4,7 +4,7 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.util.RenderUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -57,17 +57,17 @@ public class AnomalyScreen extends MedievalScreen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // Base handles background + MINIMAL header + close button + widget loop
-        super.render(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
 
         int cx = leftPos + CONTENT_PAD;
         int cy = topPos + headerHeight + 6;
         int cw = panelWidth - CONTENT_PAD * 2;
 
         // Header row
-        g.drawString(font, I18n.name("gui.wandscape.anomaly.col_building", "建筑名称").getString(), cx, cy, MedievalColors.BORDER_GOLD, false);
-        g.drawString(font, I18n.name("gui.wandscape.anomaly.col_status", "状态").getString(), cx + cw - 125, cy, MedievalColors.BORDER_GOLD, false);
+        g.text(font, I18n.name("gui.wandscape.anomaly.col_building", "建筑名称").getString(), cx, cy, MedievalColors.BORDER_GOLD, false);
+        g.text(font, I18n.name("gui.wandscape.anomaly.col_status", "状态").getString(), cx + cw - 125, cy, MedievalColors.BORDER_GOLD, false);
 
         int sepY = cy + 12;
         g.fill(cx, sepY, cx + cw, sepY + 1, MedievalColors.BORDER_GOLD_DARK);
@@ -91,7 +91,7 @@ public class AnomalyScreen extends MedievalScreen {
             }
 
             // Building name
-            g.drawString(font, entry.buildingName(), cx + 4, rowY + (ROW_H - 9) / 2,
+            g.text(font, entry.buildingName(), cx + 4, rowY + (ROW_H - 9) / 2,
                     MedievalColors.TEXT_WARM_WHITE, false);
 
             // Status badge (建造中 / 等待材料)
@@ -108,7 +108,7 @@ public class AnomalyScreen extends MedievalScreen {
             int badgeX = cx + cw - 125;
             int badgeY = rowY + (ROW_H - 14) / 2;
             g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 14, badgeColor | 0xCC000000);
-            g.drawString(font, badgeText, badgeX + 4, badgeY + 3, MedievalColors.TEXT_WARM_WHITE, false);
+            g.text(font, badgeText, badgeX + 4, badgeY + 3, MedievalColors.TEXT_WARM_WHITE, false);
         }
 
         g.disableScissor();
@@ -123,7 +123,7 @@ public class AnomalyScreen extends MedievalScreen {
         // Summary footer
         String summary = I18n.name("gui.wandscape.anomaly.summary", "建造中: %s 项",
                 WandscapePanelState.getUnderConstructionCount()).getString();
-        g.drawString(font, summary, cx, listY + listH + 4, MedievalColors.TEXT_MUTED, false);
+        g.text(font, summary, cx, listY + listH + 4, MedievalColors.TEXT_MUTED, false);
     }
 
     @Override

@@ -1,5 +1,5 @@
 package com.wsteam.wandscape.content.production.client;
-import com.wsteam.wandscape.content.task.ecs.World;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import com.wsteam.wandscape.content.building.network.OpenWarehousePacket;
 import com.wsteam.wandscape.content.building.network.TaskQueueDataPacket;
@@ -14,14 +14,13 @@ import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import com.wsteam.wandscape.foundation.ui.util.ItemStackUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -106,7 +105,7 @@ public class CraftingStationScreen extends MedievalScreen {
     /** Send a REFRESH request to the server to get the current task queue. */
     private void requestQueueRefresh() {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "refresh", 0));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "refresh", 0));
     }
 
     private int queueRefreshCounter;
@@ -144,14 +143,14 @@ public class CraftingStationScreen extends MedievalScreen {
         int listH = PH - headerHeight - 4 - searchH - 4 - 44 - CREATOR_FOOTER_H - 4;
         recipeList = new ScrollableList<>(contentX, listY, contentW, listH, 22) {
             @Override
-            protected void renderRow(GuiGraphics g, RecipeEntry item, int x, int y, int index,
+            protected void renderRow(GuiGraphicsExtractor g, RecipeEntry item, int x, int y, int index,
                                      boolean selected, boolean hovered) {
                 boolean isLocked = "colony".equals(item.lockedReason());
                 boolean canAfford = !isLocked && item.maxAffordable() > 0;
 
-                var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(item.outputItem()));
+                var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(item.outputItem()));
                 if (registryItem != null && registryItem != Items.AIR) {
-                    g.renderItem(new ItemStack(registryItem), x, y + 2);
+                    g.item(new ItemStack(registryItem), x, y + 2);
                 }
 
                 // Name row
@@ -176,7 +175,7 @@ public class CraftingStationScreen extends MedievalScreen {
                         : item.outputItem();
                 Component recipeName = com.wsteam.wandscape.foundation.ui.I18n.name(
                         "craft_recipe.wandscape." + item.recipeId(), itemFallback);
-                g.drawString(Minecraft.getInstance().font, recipeName, textX, y + 1, nameColor);
+                g.text(Minecraft.getInstance().font, recipeName, textX, y + 1, nameColor);
 
                 // Requirement / cost row
                 String reason = item.lockedReason();
@@ -185,7 +184,7 @@ public class CraftingStationScreen extends MedievalScreen {
                     var req = item.unlockRequirement();
                     costStr.append(I18n.name("gui.wandscape.recipe.colony_level",
                             "Colony Lv>=%s", req.minColonyLevel()).getString());
-                    g.drawString(Minecraft.getInstance().font, costStr.toString(),
+                    g.text(Minecraft.getInstance().font, costStr.toString(),
                             x + 20, y + 12, MedievalColors.TEXT_DIM);
                 } else {
                     int endX = drawElementCost(g, item.cost(), x + 20, y + 12);
@@ -229,11 +228,11 @@ public class CraftingStationScreen extends MedievalScreen {
     }
 
     @Override
-    protected void renderForeground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderForeground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // 悬停列表行时在光标处显示标准物品 tooltip（与物品栏一致，置于所有控件之上）
         ItemStack tooltip = recipeList != null ? recipeList.hoveredTooltipStack() : null;
         if (tooltip != null) {
-            g.renderTooltip(font, tooltip, mouseX, mouseY);
+            g.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
         } else if (taskQueuePanel != null) {
             taskQueuePanel.renderTooltip(g, mouseX, mouseY);
         }
@@ -247,7 +246,7 @@ public class CraftingStationScreen extends MedievalScreen {
 
     /** Searchable text for a recipe: localized name + output/recipe ids. */
     private static String recipeSearchText(RecipeEntry r) {
-        var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(r.outputItem()));
+        var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(r.outputItem()));
         String fallback = (registryItem != null && registryItem != Items.AIR)
                 ? new ItemStack(registryItem).getHoverName().getString()
                 : r.outputItem();
@@ -274,7 +273,7 @@ public class CraftingStationScreen extends MedievalScreen {
         int qty = stepper.getValue();
         // 制作站统一 craft 动作：法杖/权杖/药水配方都走 production:craft（服务端按 recipe_id 解析）。
         String action = "craft";
-        PacketDistributor.sendToServer(new RequestProductionTaskPacket(
+        ClientPacketDistributor.sendToServer(new RequestProductionTaskPacket(
                 stationPos, action, sel.recipeId(), qty));
         // Refresh queue after submitting a new task
         requestQueueRefresh();
@@ -283,28 +282,28 @@ public class CraftingStationScreen extends MedievalScreen {
     /** Open the colony warehouse to check remaining element counts. */
     private void onOpenWarehouse() {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new OpenWarehousePacket(stationPos));
+        ClientPacketDistributor.sendToServer(new OpenWarehousePacket(stationPos));
     }
 
     // ── Task queue callbacks ──
 
     private void onQueueDelete(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "delete", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "delete", index));
     }
 
     private void onQueueMoveUp(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_up", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_up", index));
     }
 
     private void onQueueMoveDown(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_down", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_down", index));
     }
 
     /** Draw an element cost as [icon]xN (icon tinted per element, like the V-key panel). Returns end x. */
-    private static int drawElementCost(GuiGraphics g, Map<ElementType, Long> cost, int x, int y) {
+    private static int drawElementCost(GuiGraphicsExtractor g, Map<ElementType, Long> cost, int x, int y) {
         var font = Minecraft.getInstance().font;
         int cx = x;
         for (var e : cost.entrySet()) {
@@ -313,21 +312,21 @@ public class CraftingStationScreen extends MedievalScreen {
             WandscapeTheme.drawIcon(g, WandscapeTheme.elementIcon(id), cx, y - 2, 9, 9, tint);
             cx += 11;
             String text = "x" + e.getValue();
-            g.drawString(font, text, cx, y, tint);
+            g.text(font, text, cx, y, tint);
             cx += font.width(text) + 6;
         }
         return cx;
     }
 
     /** Draw extra non-element inputs (e.g. potion glass bottles) in muted text after the element cost. */
-    private static void drawExtraInputs(GuiGraphics g, List<String> extraInputs, int x, int y) {
+    private static void drawExtraInputs(GuiGraphicsExtractor g, List<String> extraInputs, int x, int y) {
         var font = Minecraft.getInstance().font;
         int cx = x;
         for (String itemId : extraInputs) {
-            var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(itemId));
+            var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(itemId));
             String label = (registryItem != null && registryItem != net.minecraft.world.item.Items.AIR)
                     ? new ItemStack(registryItem).getHoverName().getString() : itemId;
-            g.drawString(font, "+" + label, cx, y, MedievalColors.TEXT_DIM);
+            g.text(font, "+" + label, cx, y, MedievalColors.TEXT_DIM);
             cx += font.width("+" + label) + 8;
         }
     }

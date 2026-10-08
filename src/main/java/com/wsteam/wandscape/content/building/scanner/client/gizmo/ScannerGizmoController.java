@@ -67,7 +67,7 @@ public final class ScannerGizmoController {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.mouseHandler == null || mc.getWindow() == null) return;
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         int button = event.getButton();
         int action = event.getAction();
 
@@ -112,7 +112,7 @@ public final class ScannerGizmoController {
                     event.setCanceled(true);
                     return;
                 }
-                Vec3 rayOrigin = mc.gameRenderer.getMainCamera().getPosition();
+                Vec3 rayOrigin = mc.gameRenderer.getMainCamera().position();
                 Vec3 rayDir = getMouseWorldRay(mc);
 
                 // A. Check Gizmo axis hit test on active anchor
@@ -153,7 +153,7 @@ public final class ScannerGizmoController {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getWindow() == null) return;
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
 
         // ── Hotkeys ──
         boolean isTabDown = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_TAB) == GLFW.GLFW_PRESS;
@@ -179,7 +179,7 @@ public final class ScannerGizmoController {
 
         // ── Drag & Hover Updates ──
         if (mc.gameRenderer == null || mc.gameRenderer.getMainCamera() == null) return;
-        Vec3 rayOrigin = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 rayOrigin = mc.gameRenderer.getMainCamera().position();
         Vec3 rayDir = getMouseWorldRay(mc);
 
         if (ScannerGizmoState.isDragging()) {
@@ -295,19 +295,19 @@ public final class ScannerGizmoController {
 
         Camera cam = mc.gameRenderer.getMainCamera();
         float baseFov = (float) mc.options.fov().get();
-        float fovModifier = (mc.player != null) ? mc.player.getFieldOfViewModifier() : 1.0f;
+        float fovModifier = (mc.player != null) ? mc.player.getFieldOfViewModifier(mc.options.getCameraType().isFirstPerson(), mc.options.fovEffectScale().get().floatValue()) : 1.0f;
         float fov = baseFov * fovModifier;
         float fovRad = (float) Math.toRadians(fov);
         float aspect = (float) screenW / (float) screenH;
         float tanHalfFov = (float) Math.tan(fovRad * 0.5f);
 
-        org.joml.Vector3f jLook = cam.getLookVector();
-        org.joml.Vector3f jUp   = cam.getUpVector();
-        org.joml.Vector3f jLeft = cam.getLeftVector();
+        org.joml.Vector3fc jLook = cam.forwardVector();
+        org.joml.Vector3fc jUp   = cam.upVector();
+        org.joml.Vector3fc jLeft = cam.leftVector();
 
-        Vec3 forward = new Vec3(jLook.x, jLook.y, jLook.z);
-        Vec3 up      = new Vec3(jUp.x,   jUp.y,   jUp.z);
-        Vec3 right   = new Vec3(jLeft.x, jLeft.y, jLeft.z).scale(-1.0);
+        Vec3 forward = new Vec3(jLook.x(), jLook.y(), jLook.z());
+        Vec3 up      = new Vec3(jUp.x(),   jUp.y(),   jUp.z());
+        Vec3 right   = new Vec3(jLeft.x(), jLeft.y(), jLeft.z()).scale(-1.0);
 
         return forward
                 .add(right.scale(ndcX * tanHalfFov * aspect))

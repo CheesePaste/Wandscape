@@ -3,7 +3,7 @@ package com.wsteam.wandscape.foundation.ui.component;
 import com.wsteam.wandscape.foundation.ui.skin.SkinRender;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -42,16 +42,14 @@ public class ProgressIndicator extends AbstractWidget {
     private static final int FILL_INSET_Y = 4;
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
 
         // Fill drawn FIRST — behind the bar sprite's transparent interior
         int innerW = width - 2 * FILL_INSET_X;
         int fillWidth = (int) (innerW * progress);
         if (fillWidth > 0) {
-            g.fill(getX() + FILL_INSET_X, getY() + FILL_INSET_Y,
-                    getX() + FILL_INSET_X + fillWidth, getY() + height - FILL_INSET_Y,
-                    MedievalColors.PROGRESS_FILL);
+            g.fill(getX() + FILL_INSET_X, getY() + FILL_INSET_Y, getX() + FILL_INSET_X + fillWidth, getY() + height - FILL_INSET_Y, MedievalColors.PROGRESS_FILL);
         }
 
         // Bar sprite on TOP — its frame overlays the fill edges
@@ -61,7 +59,7 @@ public class ProgressIndicator extends AbstractWidget {
         if (showLabel && label != null) {
             var font = Minecraft.getInstance().font;
             int labelY = getY() + (height - 9) / 2;
-            g.drawCenteredString(font, label, getX() + width / 2, labelY, MedievalColors.TEXT_WARM_WHITE);
+            g.centeredText(font, label, getX() + width / 2, labelY, MedievalColors.TEXT_WARM_WHITE);
         }
     }
 

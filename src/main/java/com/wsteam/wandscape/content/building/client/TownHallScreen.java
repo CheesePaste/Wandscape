@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.building.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.network.TownHallNameStylePacket;
 import com.wsteam.wandscape.content.building.network.TownHallReviveRequestPacket;
 import com.wsteam.wandscape.content.building.network.TownHallTouristSpawnPacket;
@@ -10,11 +11,10 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.UUID;
 
@@ -186,11 +186,11 @@ public class TownHallScreen extends MedievalScreen {
     private void switchNamingStyle(NameStyle style) {
         if (style == namingStyle) return;
         namingStyle = style;
-        PacketDistributor.sendToServer(new TownHallNameStylePacket(colonyId, style.ordinal()));
+        ClientPacketDistributor.sendToServer(new TownHallNameStylePacket(colonyId, style.ordinal()));
     }
 
     private void onWarehouseAccess() {
-        PacketDistributor.sendToServer(new TownHallWarehouseRequestPacket(buildingPos, colonyId));
+        ClientPacketDistributor.sendToServer(new TownHallWarehouseRequestPacket(buildingPos, colonyId));
     }
 
     /** 开关态由金色描边表达（窄按钮放不下「：已开启」后缀），故文案固定。 */
@@ -201,7 +201,7 @@ public class TownHallScreen extends MedievalScreen {
     private void toggleTouristSpawning() {
         touristSpawning = !touristSpawning;
         touristButton.setMessage(spawnTouristsLabel());
-        PacketDistributor.sendToServer(new TownHallTouristSpawnPacket(colonyId, touristSpawning));
+        ClientPacketDistributor.sendToServer(new TownHallTouristSpawnPacket(colonyId, touristSpawning));
     }
 
     /** 「复活法师」按钮文案：冷却中显示倒计时，其余情况用固定短文案（窄按钮放不下长句）。 */
@@ -222,19 +222,19 @@ public class TownHallScreen extends MedievalScreen {
     }
 
     private void onReviveRequested() {
-        PacketDistributor.sendToServer(new TownHallReviveRequestPacket(buildingPos, colonyId));
+        ClientPacketDistributor.sendToServer(new TownHallReviveRequestPacket(buildingPos, colonyId));
     }
 
     private void onNameChanged(String newName) {
         String trimmed = newName.trim();
         if (!trimmed.isEmpty() && !trimmed.equals(colonyName)) {
             colonyName = trimmed;
-            PacketDistributor.sendToServer(new ColonyNameUpdatePacket(colonyId, trimmed));
+            ClientPacketDistributor.sendToServer(new ColonyNameUpdatePacket(colonyId, trimmed));
         }
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         renderContent(g);
         renderSelectedStyleHighlight(g);
         renderTouristToggleHighlight(g);
@@ -242,18 +242,18 @@ public class TownHallScreen extends MedievalScreen {
     }
 
     /** Gold border while the bootstrap revive is actually available — draws the eye to the escape hatch. */
-    private void renderReviveReadyHighlight(GuiGraphics g) {
+    private void renderReviveReadyHighlight(GuiGraphicsExtractor g) {
         if (reviveButton == null || !reviveButton.active) return;
         renderButtonGoldBorder(g, reviveButton);
     }
 
     /** Gold border around the 「生成游客」 button while it is enabled — mirror of the style selector. */
-    private void renderTouristToggleHighlight(GuiGraphics g) {
+    private void renderTouristToggleHighlight(GuiGraphicsExtractor g) {
         if (!touristSpawning || touristButton == null || !touristButton.visible) return;
         renderButtonGoldBorder(g, touristButton);
     }
 
-    private void renderButtonGoldBorder(GuiGraphics g, MedievalButton btn) {
+    private void renderButtonGoldBorder(GuiGraphicsExtractor g, MedievalButton btn) {
         int bx = btn.getX();
         int by = btn.getY();
         int bw = btn.getWidth();
@@ -265,7 +265,7 @@ public class TownHallScreen extends MedievalScreen {
     }
 
     /** Gold border around the currently active naming-rule button. */
-    private void renderSelectedStyleHighlight(GuiGraphics g) {
+    private void renderSelectedStyleHighlight(GuiGraphicsExtractor g) {
         MedievalButton sel = styleButtons[namingStyle.ordinal()];
         if (sel == null || !sel.visible) return;
         int bx = sel.getX();
@@ -278,7 +278,7 @@ public class TownHallScreen extends MedievalScreen {
         g.fill(bx + bw - 1, by, bx + bw, by + bh, MedievalColors.BORDER_GOLD);
     }
 
-    private void renderContent(GuiGraphics g) {
+    private void renderContent(GuiGraphicsExtractor g) {
         int cx = leftPos + PW / 2;
         int leftX = leftPos + 16;
 
@@ -292,20 +292,20 @@ public class TownHallScreen extends MedievalScreen {
         // Naming rule label (buttons are renderables drawn after this)
         int styleLabelY = ebY + ebH + 6;
         Component styleLabel = I18n.name("gui.wandscape.townhall.naming_style", "命名风格");
-        g.drawString(font, styleLabel, cx - font.width(styleLabel) / 2, styleLabelY,
+        g.text(font, styleLabel, cx - font.width(styleLabel) / 2, styleLabelY,
                 MedievalColors.TEXT_MUTED);
 
         // Colony founder
         int y = styleLabelY + font.lineHeight + 4 + 14 + 8;
         Component founderText = I18n.name("gui.wandscape.townhall.founder", "创建者：%s",
                 founderName != null && !founderName.isEmpty() ? founderName : "—");
-        g.drawString(font, founderText, cx - font.width(founderText) / 2, y,
+        g.text(font, founderText, cx - font.width(founderText) / 2, y,
                 MedievalColors.TEXT_WARM_WHITE);
         y += font.lineHeight + 6;
 
         // Colony level
         Component levelText = I18n.name("gui.wandscape.townhall.level", "魔法小镇等级 %s", level);
-        g.drawString(font, levelText, cx - font.width(levelText) / 2, y,
+        g.text(font, levelText, cx - font.width(levelText) / 2, y,
                 MedievalColors.BORDER_GOLD);
         y += font.lineHeight + 8;
 
@@ -314,7 +314,7 @@ public class TownHallScreen extends MedievalScreen {
         y += EXP_BAR_H + 10;
 
         // Experience source info
-        g.drawString(font, I18n.name("gui.wandscape.townhall.exp_source", "经验来源（游客满意度100%时）："),
+        g.text(font, I18n.name("gui.wandscape.townhall.exp_source", "经验来源（游客满意度100%时）："),
                 leftX, y, MedievalColors.TEXT_MUTED);
         y += font.lineHeight + 2;
 
@@ -324,17 +324,17 @@ public class TownHallScreen extends MedievalScreen {
             I18n.name("gui.wandscape.townhall.exp_gt", "游客等级 > 魔法小镇等级 → 500 经验")
         };
         for (Component line : expLines) {
-            g.drawString(font, Component.literal("  ").copy().append(line), leftX + 4, y,
+            g.text(font, Component.literal("  ").copy().append(line), leftX + 4, y,
                     MedievalColors.TEXT_MUTED);
             y += font.lineHeight + 1;
         }
 
         Component hint = I18n.name("gui.wandscape.townhall.hint",
                 "点击名称框修改魔法小镇名称，输入完成自动保存");
-        g.drawString(font, hint, cx - font.width(hint) / 2, y, MedievalColors.TEXT_MUTED);
+        g.text(font, hint, cx - font.width(hint) / 2, y, MedievalColors.TEXT_MUTED);
     }
 
-    private void renderExpBar(GuiGraphics g, int barY) {
+    private void renderExpBar(GuiGraphicsExtractor g, int barY) {
         int barX = leftPos + (PW - EXP_BAR_W) / 2;
         int cx = leftPos + PW / 2;
         float ratio = expToNext > 0 ? (float) experience / expToNext : 0;
@@ -351,7 +351,7 @@ public class TownHallScreen extends MedievalScreen {
         g.fill(barX + EXP_BAR_W - 1, barY, barX + EXP_BAR_W, barY + EXP_BAR_H, border);
 
         String expText = experience + " / " + expToNext;
-        g.drawString(font, expText,
+        g.text(font, expText,
                 cx - font.width(expText) / 2,
                 barY + (EXP_BAR_H - font.lineHeight) / 2,
                 MedievalColors.TEXT_WARM_WHITE);

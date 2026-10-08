@@ -1,8 +1,5 @@
 package com.wsteam.wandscape.foundation.ui.component;
-import com.wsteam.wandscape.content.task.component.Position;
-import com.wsteam.wandscape.content.task.ecs.World;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.skin.SkinRender;
 import com.wsteam.wandscape.foundation.ui.skin.SkinSprite;
@@ -10,7 +7,7 @@ import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import com.wsteam.wandscape.foundation.ui.util.RenderUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -272,7 +269,7 @@ public class TaskQueuePanel extends AbstractWidget {
     }
 
     /** Simple track + gold fill progress bar. */
-    private static void drawProgressBar(GuiGraphics g, int x, int y, int w, int h, float frac) {
+    private static void drawProgressBar(GuiGraphicsExtractor g, int x, int y, int w, int h, float frac) {
         g.fill(x, y, x + w, y + h, 0x66000000);
         int fw = Math.round(w * frac);
         if (fw > 0) {
@@ -301,14 +298,14 @@ public class TaskQueuePanel extends AbstractWidget {
     }
 
     /** Render an icon stack at (x, y), centred vertically within a rowHeight tall cell. */
-    private void renderIcon(GuiGraphics g, ItemStack stack, int x, int y, int rowHeight) {
+    private void renderIcon(GuiGraphicsExtractor g, ItemStack stack, int x, int y, int rowHeight) {
         if (stack.isEmpty()) return;
         int iconY = y + (rowHeight - ICON_SIZE) / 2;
-        g.renderItem(stack, x, iconY);
+        g.item(stack, x, iconY);
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
 
         hoveredTooltipStack = null;
@@ -369,13 +366,13 @@ public class TaskQueuePanel extends AbstractWidget {
             // ── Category label + item quantity ──
             int labelX = contentX + ICON_SIZE + ICON_GAP;
             Component label = categoryLabel(e.category);
-            g.drawString(Minecraft.getInstance().font, label,
+            g.text(Minecraft.getInstance().font, label,
                     labelX, centerY - 4, MedievalColors.TEXT_DIM);
 
             int curX = labelX + Minecraft.getInstance().font.width(label);
             if (e.quantity > 0) {
                 String qtyStr = " x" + e.quantity;
-                g.drawString(Minecraft.getInstance().font, qtyStr,
+                g.text(Minecraft.getInstance().font, qtyStr,
                         curX, centerY - 4, MedievalColors.TEXT_MUTED);
                 curX += Minecraft.getInstance().font.width(qtyStr);
             }
@@ -389,7 +386,7 @@ public class TaskQueuePanel extends AbstractWidget {
                 int tagW = Minecraft.getInstance().font.width(shortTag);
                 statusBlockX = textColEnd - tagW;
                 if (statusBlockX >= curX + 2) {
-                    g.drawString(Minecraft.getInstance().font, shortTag,
+                    g.text(Minecraft.getInstance().font, shortTag,
                             statusBlockX, centerY - 4, 0xFFE05040);
                 }
             } else if (e.insufficient) {
@@ -401,7 +398,7 @@ public class TaskQueuePanel extends AbstractWidget {
                     statusBlockX = textColEnd - totalBlockW;
                     if (statusBlockX < curX + 2) statusBlockX = curX + 2;
 
-                    g.drawString(Minecraft.getInstance().font, shortTag,
+                    g.text(Minecraft.getInstance().font, shortTag,
                             statusBlockX, centerY - 4, 0xFFE05040);
 
                     int iconX = statusBlockX + tagW + 2;
@@ -418,7 +415,7 @@ public class TaskQueuePanel extends AbstractWidget {
                     int tagW = Minecraft.getInstance().font.width(shortTag);
                     statusBlockX = textColEnd - tagW;
                     if (statusBlockX >= curX + 2) {
-                        g.drawString(Minecraft.getInstance().font, shortTag,
+                        g.text(Minecraft.getInstance().font, shortTag,
                                 statusBlockX, centerY - 4, 0xFFE05040);
                     }
                 }
@@ -464,7 +461,7 @@ public class TaskQueuePanel extends AbstractWidget {
     }
 
     /** Draw a locked current-task row: icon + label + remaining time + progress bar. */
-    private void renderCurrentRow(GuiGraphics g, int rowY, Current c, int mouseX, int mouseY) {
+    private void renderCurrentRow(GuiGraphicsExtractor g, int rowY, Current c, int mouseX, int mouseY) {
         // Gold-tinted highlight so the running task stands out from pending rows
         g.fill(getX() + 1, rowY, getX() + width - 1, rowY + CURRENT_ROW_H - 1, 0x44D4A840);
 
@@ -480,17 +477,17 @@ public class TaskQueuePanel extends AbstractWidget {
 
         int labelX = contentX + ICON_SIZE + ICON_GAP;
         Component catLabel = categoryLabel(c.entry.category());
-        g.drawString(Minecraft.getInstance().font, catLabel, labelX, rowY + 2, MedievalColors.ACCENT_GOLD);
+        g.text(Minecraft.getInstance().font, catLabel, labelX, rowY + 2, MedievalColors.ACCENT_GOLD);
 
         int curX = labelX + Minecraft.getInstance().font.width(catLabel);
         if (c.entry.quantity() > 0) {
-            g.drawString(Minecraft.getInstance().font, " x" + c.entry.quantity(), curX, rowY + 2, MedievalColors.TEXT_MUTED);
+            g.text(Minecraft.getInstance().font, " x" + c.entry.quantity(), curX, rowY + 2, MedievalColors.TEXT_MUTED);
         }
 
         String time = timeLabel(c);
         if (!time.isEmpty()) {
             int timeW = Minecraft.getInstance().font.width(time);
-            g.drawString(Minecraft.getInstance().font, time, textRight - timeW, rowY + 2, MedievalColors.TEXT_MUTED);
+            g.text(Minecraft.getInstance().font, time, textRight - timeW, rowY + 2, MedievalColors.TEXT_MUTED);
         }
 
         // Progress bar spans from the label start to the right text edge.
@@ -511,11 +508,11 @@ public class TaskQueuePanel extends AbstractWidget {
      * Render tooltip if hovering over a queue row item or shortage tag.
      * Call from Screen's {@code renderForeground}.
      */
-    public void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
+    public void renderTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (hoveredTooltipStack != null && !hoveredTooltipStack.isEmpty()) {
-            g.renderTooltip(Minecraft.getInstance().font, hoveredTooltipStack, mouseX, mouseY);
+            g.setTooltipForNextFrame(Minecraft.getInstance().font, hoveredTooltipStack, mouseX, mouseY);
         } else if (hoveredTooltipLines != null && !hoveredTooltipLines.isEmpty()) {
-            g.renderComponentTooltip(Minecraft.getInstance().font, hoveredTooltipLines, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(Minecraft.getInstance().font, hoveredTooltipLines, mouseX, mouseY);
         }
     }
 
@@ -550,7 +547,7 @@ public class TaskQueuePanel extends AbstractWidget {
 
     // ── Sprite button helpers ──────────────────────────────────────────────
 
-    private void drawUpBtn(GuiGraphics g, int btnX, int btnY,
+    private void drawUpBtn(GuiGraphicsExtractor g, int btnX, int btnY,
                            boolean active, int mouseX, int mouseY, Runnable onPress) {
         int state = active
                 ? (mouseX >= btnX && mouseX < btnX + BTN_W && mouseY >= btnY && mouseY < btnY + BTN_H
@@ -560,7 +557,7 @@ public class TaskQueuePanel extends AbstractWidget {
         renderArrow(g, btnX, btnY, state, true);
     }
 
-    private void drawDownBtn(GuiGraphics g, int btnX, int btnY,
+    private void drawDownBtn(GuiGraphicsExtractor g, int btnX, int btnY,
                              boolean active, int mouseX, int mouseY, Runnable onPress) {
         int state = active
                 ? (mouseX >= btnX && mouseX < btnX + BTN_W && mouseY >= btnY && mouseY < btnY + BTN_H
@@ -572,21 +569,20 @@ public class TaskQueuePanel extends AbstractWidget {
 
     /**
      * Draws an up/down arrow sprite, brightening it on hover so the shared
-     * normal sprite stays visually distinguishable. Shader color is always reset.
+     * normal sprite stays visually distinguishable through a separate blend pipeline.
      */
-    private void renderArrow(GuiGraphics g, int btnX, int btnY, int state, boolean up) {
-        if (state == ARROW_STATE_HOVER) {
-            RenderSystem.setShaderColor(HOVER_BRIGHTEN, HOVER_BRIGHTEN, HOVER_BRIGHTEN, 1.0F);
-        }
+    private void renderArrow(GuiGraphicsExtractor g, int btnX, int btnY, int state, boolean up) {
         if (up) {
             SkinRender.drawUpArrow(g, btnX, btnY, BTN_W, BTN_H, state);
         } else {
             SkinRender.drawDownArrow(g, btnX, btnY, BTN_W, BTN_H, state);
         }
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        if (state == ARROW_STATE_HOVER) {
+            SkinRender.drawArrowHighlight(g, btnX, btnY, BTN_W, BTN_H, state, up, HOVER_BRIGHTEN);
+        }
     }
 
-    private void drawCloseBtn(GuiGraphics g, int btnX, int btnY,
+    private void drawCloseBtn(GuiGraphicsExtractor g, int btnX, int btnY,
                               boolean active, int mouseX, int mouseY, Runnable onPress) {
         int state = active
                 ? (mouseX >= btnX && mouseX < btnX + BTN_W && mouseY >= btnY && mouseY < btnY + BTN_H
@@ -603,7 +599,10 @@ public class TaskQueuePanel extends AbstractWidget {
      * Scans rows bottom-up so the last rendered visible row takes priority when overlapping.
      */
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (!visible || button != 0) return false;
 
         int mx = (int) mouseX;

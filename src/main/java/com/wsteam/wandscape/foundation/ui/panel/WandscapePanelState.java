@@ -1,6 +1,5 @@
 package com.wsteam.wandscape.foundation.ui.panel;
-import com.wsteam.wandscape.content.task.component.Position;
-import com.wsteam.wandscape.content.task.ecs.World;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.task.ui.TaskManagementClientState;
 import com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket;
 import com.wsteam.wandscape.content.colony.network.ColonyStatsSyncPacket;
@@ -17,7 +16,6 @@ import com.wsteam.wandscape.content.road.client.RoadPlacementState;
 import com.wsteam.wandscape.foundation.ui.panel.PanelStateTogglePacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 import java.util.UUID;
@@ -222,7 +220,7 @@ public final class WandscapePanelState {
         }
         showBuildingAreas = false;
         BuildingDebugClientState.setActive(true);
-        PacketDistributor.sendToServer(new PanelStateTogglePacket(true));
+        ClientPacketDistributor.sendToServer(new PanelStateTogglePacket(true));
         // Default to overview mode
         enterSubMode(SubMode.OVERVIEW);
 
@@ -248,7 +246,7 @@ public final class WandscapePanelState {
         cursorLifted = false;
         activeSubMode = SubMode.NONE;
         buildPhase = BuildPhase.BAR;
-        PacketDistributor.sendToServer(new PanelStateTogglePacket(false));
+        ClientPacketDistributor.sendToServer(new PanelStateTogglePacket(false));
         // Panel closed → the per-tick reconciler no longer runs, so return the
         // cursor to gameplay (grabbed) directly here.
         grabMouseForGame();
@@ -457,7 +455,7 @@ public final class WandscapePanelState {
             switch (mode) {
                 case BUILD_PROJECTION -> {
                     buildPhase = BuildPhase.BAR;
-                    PacketDistributor.sendToServer(new ProjectionEnterPacket());
+                    ClientPacketDistributor.sendToServer(new ProjectionEnterPacket());
                     if (!buildingBarOpen) {
                         openBuildingBar();
                     }
@@ -469,7 +467,7 @@ public final class WandscapePanelState {
                     liftCursorForUI();
                 }
                 case TASKS -> {
-                    PacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(true));
+                    ClientPacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(true));
                     liftCursorForUI();
                 }
                 case SETTINGS -> {
@@ -486,7 +484,7 @@ public final class WandscapePanelState {
         switch (mode) {
             case BUILD_PROJECTION -> {
                 buildPhase = BuildPhase.BAR;
-                PacketDistributor.sendToServer(new ProjectionEnterPacket());
+                ClientPacketDistributor.sendToServer(new ProjectionEnterPacket());
                 if (!buildingBarOpen) openBuildingBar();
             }
             case ROAD_PROJECTION -> {
@@ -496,7 +494,7 @@ public final class WandscapePanelState {
                 liftCursorForUI();
             }
             case TASKS -> {
-                PacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(true));
+                ClientPacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(true));
                 liftCursorForUI();
             }
             case SETTINGS -> {
@@ -515,7 +513,7 @@ public final class WandscapePanelState {
                 }
                 buildPhase = BuildPhase.BAR;
                 if (ProjectionClientState.isProjecting()) {
-                    PacketDistributor.sendToServer(new ProjectionExitPacket());
+                    ClientPacketDistributor.sendToServer(new ProjectionExitPacket());
                     ProjectionClientState.suspendProjection();
                 }
                 // If entered from overview, go back to pure overview
@@ -552,7 +550,7 @@ public final class WandscapePanelState {
                 }
             }
             case TASKS -> {
-                PacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(false));
+                ClientPacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(false));
                 TaskManagementClientState.reset();
                 if (OverviewClientState.isActive()) {
                     activeSubMode = SubMode.OVERVIEW;

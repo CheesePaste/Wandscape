@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.foundation.ui.component;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.projection.client.BuildingDebugClientState;
 import com.wsteam.wandscape.content.building.projection.network.BuildingActionPacket;
 import com.wsteam.wandscape.content.building.projection.network.BuildingDebugResponsePacket;
@@ -9,13 +10,12 @@ import com.wsteam.wandscape.foundation.ui.animation.MedievalAnimation;
 import com.wsteam.wandscape.foundation.ui.skin.SkinRender;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -129,11 +129,11 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     }
 
     /** Draw the creator label at the bottom-left at the default font size. */
-    protected void renderCreatorFooter(GuiGraphics g) {
+    protected void renderCreatorFooter(GuiGraphicsExtractor g) {
         if (buildingCreator.isBlank()) return;
         String text = I18n.name("gui.wandscape.common.creator_label", "Creator").getString()
                 + ": " + buildingCreator;
-        g.drawString(font, text, leftPos + 16, topPos + panelHeight - CREATOR_FOOTER_H,
+        g.text(font, text, leftPos + 16, topPos + panelHeight - CREATOR_FOOTER_H,
                 MedievalColors.TEXT_DIM);
     }
 
@@ -203,7 +203,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
                 }
             }
             if (this.buildingData == null && this.buildingPos != null) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
                         new com.wsteam.wandscape.content.building.projection.network.BuildingDebugRequestPacket(this.buildingPos));
             }
             initBuildingActionButtons();
@@ -217,19 +217,22 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         // Confirm dialog open: swallow everything (Esc cancel / Enter confirm handled inside).
         if (confirmDialog.isOpen()) {
-            return confirmDialog.keyPressed(keyCode, scanCode, modifiers);
+            return confirmDialog.keyPressed(event);
         }
         // Let a focused text box consume the key first (typing letters incl. H);
         // only open the help document when H is pressed outside any edit box.
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+        if (super.keyPressed(event)) {
             return true;
         }
         if (showHelpButton && helpDocumentPath != null
                 && !(getFocused() instanceof EditBox box && box.canConsumeInput())
-                && com.wsteam.wandscape.WandscapeClient.GUIDEBOOK_TOGGLE.matches(keyCode, scanCode)) {
+                && com.wsteam.wandscape.WandscapeClient.GUIDEBOOK_TOGGLE.matches(event)) {
             openHelpDocument();
             return true;
         }
@@ -237,8 +240,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 
         if (titleBarText != null) {
             renderMinimalHeader(g);
@@ -253,7 +255,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         renderContent(g, mouseX, mouseY, partialTick);
 
         for (Renderable renderable : this.renderables) {
-            renderable.render(g, mouseX, mouseY, partialTick);
+            renderable.extractRenderState(g, mouseX, mouseY, partialTick);
         }
 
         animations.removeIf(MedievalAnimation::isComplete);
@@ -276,13 +278,13 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     }
 
     /** Hook for drawing screen content (cards, background frames, labels) behind widgets. */
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
+    protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {}
 
     /** Hook for drawing foreground elements (tooltips, overlays) in front of widgets. */
-    protected void renderForeground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
+    protected void renderForeground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {}
 
     /** Draw the transient feedback toast, if any, at the top-center of the screen. */
-    protected void renderFeedback(GuiGraphics g) {
+    protected void renderFeedback(GuiGraphicsExtractor g) {
         if (feedback == null) return;
         if (System.currentTimeMillis() > feedbackExpireTick) {
             feedback = null;
@@ -303,12 +305,12 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         g.fill(x, y, x + 1, y + h, borderCol);
         g.fill(x + w - 1, y, x + w, y + h, borderCol);
 
-        g.drawString(font, feedback, x + pad, y + (h - font.lineHeight) / 2, feedbackColor);
+        g.text(font, feedback, x + pad, y + (h - font.lineHeight) / 2, feedbackColor);
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderTransparentBackground(g);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        extractTransparentBackground(g);
 
         // Gradient glass panel
         g.fillGradient(leftPos, topPos, leftPos + panelWidth, topPos + panelHeight,
@@ -320,7 +322,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
     // ── MINIMAL header ──
 
-    protected void renderMinimalHeader(GuiGraphics g) {
+    protected void renderMinimalHeader(GuiGraphicsExtractor g) {
         int hx = leftPos + 1;
         int hy = topPos + 1;
         int hw = panelWidth - 2;
@@ -340,7 +342,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
         int currentX = hx + titleXOffset;
         if (titleBarText != null) {
-            g.drawString(font, titleBarText, currentX,
+            g.text(font, titleBarText, currentX,
                     hy + (headerHeight - font.lineHeight) / 2,
                     MedievalColors.TEXT_WARM_WHITE);
             currentX += font.width(titleBarText) + 8;
@@ -382,8 +384,8 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
                 I18n.name("gui.wandscape.building_action.repair", "修复"),
                 this::onBuildingRepairClicked) {
             @Override
-            protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-                super.renderWidget(g, mouseX, mouseY, partialTick);
+            protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+                super.extractContents(g, mouseX, mouseY, partialTick);
                 if (visible && active && buildingData != null && buildingData.needsRepair()) {
                     g.fill(getX() + 2, getY() + height - 3, getX() + width - 2, getY() + height - 2, 0xAA2E7D32);
                 }
@@ -450,7 +452,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
                     I18n.name("gui.wandscape.confirm.cancel.title", "确认撤销"),
                     I18n.name("gui.wandscape.confirm.cancel.msg", "确定要撤销「%s」的建造吗？将清除施工地并返还已分配建材。", name),
                     () -> {
-                        PacketDistributor.sendToServer(new BuildingActionPacket(cancelId, "cancel"));
+                        ClientPacketDistributor.sendToServer(new BuildingActionPacket(cancelId, "cancel"));
                         this.onClose();
                     }
             );
@@ -458,7 +460,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         }
 
         if (buildingData.needsRepair() && !buildingData.demolishing()) {
-            PacketDistributor.sendToServer(new BuildingActionPacket(targetId, "repair"));
+            ClientPacketDistributor.sendToServer(new BuildingActionPacket(targetId, "repair"));
             showFeedback(I18n.name("gui.wandscape.building_action.repair_sent", "已下发修复任务"), MedievalColors.SUCCESS_GREEN);
         }
     }
@@ -475,7 +477,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
                 I18n.name("gui.wandscape.confirm.demolish.title", "确认拆除"),
                 I18n.name("gui.wandscape.confirm.demolish.msg", "确定要拆除「%s」吗？已下发的工作将中断，部分建材将返还。", name),
                 () -> {
-                    PacketDistributor.sendToServer(new BuildingActionPacket(destroyId, "destroy"));
+                    ClientPacketDistributor.sendToServer(new BuildingActionPacket(destroyId, "destroy"));
                     this.onClose();
                 }
         );
@@ -491,7 +493,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         return "建筑";
     }
 
-    protected void renderBuildingHeaderInfo(GuiGraphics g, int hx, int hy, int hw, int statusBadgeStartX) {
+    protected void renderBuildingHeaderInfo(GuiGraphicsExtractor g, int hx, int hy, int hw, int statusBadgeStartX) {
         // 1. Status Badge
         Component statusText = getStatusBadgeText(buildingData);
         int statusColor = getStatusBadgeColor(buildingData);
@@ -508,7 +510,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         g.fill(badgeX, badgeY, badgeX + 1, badgeY + badgeH, borderCol);
         g.fill(badgeX + badgeW - 1, badgeY, badgeX + badgeW, badgeY + badgeH, borderCol);
 
-        g.drawString(font, statusText, badgeX + 4, badgeY + 2, statusColor);
+        g.text(font, statusText, badgeX + 4, badgeY + 2, statusColor);
 
         statusBadgeX = badgeX;
         statusBadgeY = badgeY;
@@ -544,68 +546,68 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
             WandscapeTheme.drawIcon(g, WandscapeTheme.ICON_COMFORT, curX, statY, iconS, iconS, WandscapeTheme.COLOR_COMFORT);
             comfortIconX = curX; comfortIconY = statY; comfortIconW = cW; comfortIconH = iconS;
             curX += iconS + 2;
-            g.drawString(font, comfortStr, curX, textY, WandscapeTheme.COLOR_COMFORT);
+            g.text(font, comfortStr, curX, textY, WandscapeTheme.COLOR_COMFORT);
             curX += font.width(comfortStr) + statGap;
 
             // Magic
             WandscapeTheme.drawIcon(g, WandscapeTheme.ICON_MAGIC, curX, statY, iconS, iconS, WandscapeTheme.COLOR_MAGIC);
             magicIconX = curX; magicIconY = statY; magicIconW = mW; magicIconH = iconS;
             curX += iconS + 2;
-            g.drawString(font, magicStr, curX, textY, WandscapeTheme.COLOR_MAGIC);
+            g.text(font, magicStr, curX, textY, WandscapeTheme.COLOR_MAGIC);
             curX += font.width(magicStr) + statGap;
 
             // Wonder
             WandscapeTheme.drawIcon(g, WandscapeTheme.ICON_WONDER, curX, statY, iconS, iconS, WandscapeTheme.COLOR_WONDER);
             wonderIconX = curX; wonderIconY = statY; wonderIconW = wW; wonderIconH = iconS;
             curX += iconS + 2;
-            g.drawString(font, wonderStr, curX, textY, WandscapeTheme.COLOR_WONDER);
+            g.text(font, wonderStr, curX, textY, WandscapeTheme.COLOR_WONDER);
         } else {
             comfortIconW = magicIconW = wonderIconW = 0;
         }
     }
 
-    protected void renderBuildingHeaderTooltips(GuiGraphics g, int mouseX, int mouseY) {
+    protected void renderBuildingHeaderTooltips(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (!isBuildingScreen || buildingData == null) return;
 
         if (isInRect(mouseX, mouseY, statusBadgeX, statusBadgeY, statusBadgeW, statusBadgeH)) {
             List<Component> tooltip = new ArrayList<>();
             tooltip.add(Component.literal("§6" + getBuildingDisplayName() + " §7(" + buildingData.category() + ")"));
             tooltip.add(getStatusTooltip(buildingData));
-            g.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+            g.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
             return;
         }
 
         if (comfortIconW > 0 && isInRect(mouseX, mouseY, comfortIconX, comfortIconY, comfortIconW, comfortIconH)) {
-            g.renderTooltip(font, Component.literal("§d舒适度: " + buildingData.comfort()), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, Component.literal("§d舒适度: " + buildingData.comfort()), mouseX, mouseY);
             return;
         }
         if (magicIconW > 0 && isInRect(mouseX, mouseY, magicIconX, magicIconY, magicIconW, magicIconH)) {
-            g.renderTooltip(font, Component.literal("§9魔力: " + buildingData.magic()), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, Component.literal("§9魔力: " + buildingData.magic()), mouseX, mouseY);
             return;
         }
         if (wonderIconW > 0 && isInRect(mouseX, mouseY, wonderIconX, wonderIconY, wonderIconW, wonderIconH)) {
-            g.renderTooltip(font, Component.literal("§e奇迹度: " + buildingData.wonder()), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, Component.literal("§e奇迹度: " + buildingData.wonder()), mouseX, mouseY);
             return;
         }
 
         if (btnRepair != null && btnRepair.visible && btnRepair.isHoveredOrFocused()) {
             if (buildingData.demolishing()) {
-                g.renderTooltip(font, Component.literal("建筑正在拆除中"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, Component.literal("建筑正在拆除中"), mouseX, mouseY);
             } else if (buildingData.underConstruction()) {
-                g.renderTooltip(font, Component.literal("撤销建造施工并返还建材"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, Component.literal("撤销建造施工并返还建材"), mouseX, mouseY);
             } else if (!btnRepair.active) {
-                g.renderTooltip(font, Component.literal("建筑结构完好，无需维修"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, Component.literal("建筑结构完好，无需维修"), mouseX, mouseY);
             } else {
-                g.renderTooltip(font, Component.literal("下发修复任务以恢复受损方块"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, Component.literal("下发修复任务以恢复受损方块"), mouseX, mouseY);
             }
             return;
         }
 
         if (btnDemolish != null && btnDemolish.visible && btnDemolish.isHoveredOrFocused()) {
             if (buildingData.demolishing()) {
-                g.renderTooltip(font, Component.literal("拆除任务执行中..."), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, Component.literal("拆除任务执行中..."), mouseX, mouseY);
             } else {
-                g.renderTooltip(font, Component.literal("拆除该建筑并返还建材（需确认）"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, Component.literal("拆除该建筑并返还建材（需确认）"), mouseX, mouseY);
             }
             return;
         }
@@ -650,7 +652,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
     // ── Close button ──
 
-    protected void renderCloseButton(GuiGraphics g, int mouseX, int mouseY) {
+    protected void renderCloseButton(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         closeBtnState = isInRect(mouseX, mouseY, closeBtnX, closeBtnY, closeBtnW, closeBtnH) ? 1 : 0;
         SkinRender.drawCloseButton(g, closeBtnX, closeBtnY, closeBtnW, closeBtnH, closeBtnState);
     }
@@ -661,16 +663,19 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         // Confirm dialog open: it consumes all clicks, blocking the screen behind.
         if (confirmDialog.isOpen()) {
-            return confirmDialog.mouseClicked(mouseX, mouseY, button);
+            return confirmDialog.mouseClicked(event, doubleClick);
         }
         if (button == 0 && isCloseHit(mouseX, mouseY)) {
             this.onClose();
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     // ── Drawing helpers ──
@@ -679,7 +684,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
      * Glow border — 2 rings fading from {@code color} at the edge
      * into transparency. Each ring uniform on all 4 sides — no corner seams.
      */
-    protected static void drawGlowBorder(GuiGraphics g, int x, int y, int w, int h, int color) {
+    protected static void drawGlowBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         int c0 = color;
         int c1 = (color & 0x00FFFFFF) | 0x66000000;
 
@@ -697,7 +702,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     }
 
     /** Gradient box with glow border for tabs, cards, etc. */
-    protected static void drawMinimalBox(GuiGraphics g, int x, int y, int w, int h,
+    protected static void drawMinimalBox(GuiGraphicsExtractor g, int x, int y, int w, int h,
                                          boolean active, boolean hovered) {
         if (active) {
             g.fillGradient(x, y, x + w, y + h, GLASS_BOX_TOP, GLASS_BOX_BOTTOM);
@@ -716,7 +721,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     }
 
     /** Inset dark field with subtle inner shadow. */
-    protected static void drawInsetField(GuiGraphics g, int x, int y, int w, int h) {
+    protected static void drawInsetField(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fillGradient(x, y, x + w, y + h, 0x44000000, 0x33000000);
         g.fill(x, y, x + w, y + 1, 0x55000000);
         g.fill(x, y, x + 1, y + h, 0x55000000);

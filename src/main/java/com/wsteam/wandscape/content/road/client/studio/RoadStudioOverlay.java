@@ -1,6 +1,5 @@
 package com.wsteam.wandscape.content.road.client.studio;
-import com.wsteam.wandscape.content.task.component.Position;
-import com.wsteam.wandscape.content.task.ecs.World;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import com.wsteam.wandscape.content.road.network.DestroyFillPacket;
 import com.wsteam.wandscape.content.road.network.FillBoxPacket;
@@ -16,7 +15,7 @@ import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -24,14 +23,13 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
 /**
  * Self-drawn overlay panel for the Road Studio — MC-native UI (no ImGui dependency).
- * Renders a right-side panel using MC-native {@link GuiGraphics} with the
+ * Renders a right-side panel using MC-native {@link GuiGraphicsExtractor} with the
  * immediate-mode widget system in {@link StudioWidgets}.
  */
 public final class RoadStudioOverlay {
@@ -170,14 +168,14 @@ public final class RoadStudioOverlay {
         if (mc.screen != null) return;
 
         updateMousePos();
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         boolean leftDown = (window != 0L && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS)
                 || mc.mouseHandler.isLeftPressed();
         boolean clicked = leftDown && !wasMouseDown;
         boolean released = !leftDown && wasMouseDown;
         wasMouseDown = leftDown;
 
-        GuiGraphics g = event.getGuiGraphics();
+        GuiGraphicsExtractor g = event.getGuiGraphics();
         Font font = mc.font;
         int screenW = g.guiWidth();
         int screenH = g.guiHeight();
@@ -288,13 +286,13 @@ public final class RoadStudioOverlay {
     //  HEADER BANNER
     // ════════════════════════════════════════════════════════════════
 
-    private static void drawHeaderBanner(GuiGraphics g, Font font, int x, int w) {
+    private static void drawHeaderBanner(GuiGraphicsExtractor g, Font font, int x, int w) {
         int bannerH = 34;
         int by = StudioWidgets.getY();
         StudioWidgets.gradientBox(x - 2, by, w + 4, bannerH,
                 StudioColors.HEADER_BG_TOP, StudioColors.HEADER_BG_BOTTOM);
 
-        g.drawString(font, I18n.name("gui.wandscape.roadstudio.banner",
+        g.text(font, I18n.name("gui.wandscape.roadstudio.banner",
                 "WANDSCAPE 道路制作工坊").getString(),
                 x + 6, by + 4, StudioColors.TEXT_GOLD);
 
@@ -307,7 +305,7 @@ public final class RoadStudioOverlay {
         String viewStr = SplineEditorClientState.isTopDown()
                 ? I18n.name("gui.wandscape.roadstudio.view_topdown", "2D 俯瞰").getString()
                 : I18n.name("gui.wandscape.roadstudio.view_free", "3D 自由").getString();
-        g.drawString(font, I18n.name("gui.wandscape.roadstudio.mode_format",
+        g.text(font, I18n.name("gui.wandscape.roadstudio.mode_format",
                 "模式: %s  |  视角: %s", toolName, viewStr).getString(),
                 x + 6, by + 18, StudioColors.TEXT_CYAN);
 
@@ -404,7 +402,7 @@ public final class RoadStudioOverlay {
     private static String formatBlockName(String blockId) {
         try {
             var rl = net.minecraft.resources.Identifier.parse(blockId);
-            var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(rl);
+            var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(rl);
             if (block != null && block != net.minecraft.world.level.block.Blocks.AIR) {
                 return block.getName().getString();
             }
@@ -418,11 +416,11 @@ public final class RoadStudioOverlay {
             if (!itemStack.isEmpty() && itemStack.getItem() instanceof net.minecraft.world.item.BlockItem bi) {
                 String blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bi.getBlock()).toString();
                 RoadPlacementState.addProceduralEntry(blockId, 3);
-                mc.player.displayClientMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.add_held",
-                        "§a[混合调色板] 已添加手中方块: %s", formatBlockName(blockId)).getString()), true);
+                mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.add_held",
+                        "§a[混合调色板] 已添加手中方块: %s", formatBlockName(blockId)).getString()));
             } else {
-                mc.player.displayClientMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.no_block",
-                        "§c[混合调色板] 主手未持有可放置的方块物品").getString()), true);
+                mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.no_block",
+                        "§c[混合调色板] 主手未持有可放置的方块物品").getString()));
             }
         }
     }
@@ -435,8 +433,8 @@ public final class RoadStudioOverlay {
                 String blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString();
                 RoadPlacementState.addProceduralEntry(blockId, 3);
                 if (mc.player != null) {
-                    mc.player.displayClientMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.add_feet",
-                            "§a[混合调色板] 已添加脚下方块: %s", formatBlockName(blockId)).getString()), true);
+                    mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.add_feet",
+                            "§a[混合调色板] 已添加脚下方块: %s", formatBlockName(blockId)).getString()));
                 }
             }
         }
@@ -1137,8 +1135,8 @@ public final class RoadStudioOverlay {
                 StudioColors.BUTTON_BLUE, StudioColors.BUTTON_HOVER, StudioColors.BUTTON_ACTIVE)) {
             SplineEditorClientState.saveTemplate("native_export");
             if (mc.player != null) {
-                mc.player.displayClientMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.tpl_saved",
-                        "§a已保存到 config/wandscape/splines/native_export.json").getString()), true);
+                mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.tpl_saved",
+                        "§a已保存到 config/wandscape/splines/native_export.json").getString()));
             }
         }
         if (StudioWidgets.buttonAt(I18n.name("gui.wandscape.roadstudio.tpl_load",
@@ -1205,10 +1203,10 @@ public final class RoadStudioOverlay {
     //  FOOTER
     // ════════════════════════════════════════════════════════════════
 
-    private static void drawBottomFooter(GuiGraphics g, Font font, int panelX, int panelW, int screenH) {
+    private static void drawBottomFooter(GuiGraphicsExtractor g, Font font, int panelX, int panelW, int screenH) {
         int footerY = screenH - 16;
         g.fill(panelX + 1, footerY, panelX + panelW, footerY + 1, StudioColors.SEPARATOR);
-        g.drawString(font, I18n.name("gui.wandscape.roadstudio.footer",
+        g.text(font, I18n.name("gui.wandscape.roadstudio.footer",
                 " [右键按住] 旋转视角 | [G] 俯瞰 | [H] 指南 | [ESC] 退出").getString(),
                 panelX + PAD, footerY + 3, StudioColors.TEXT_MUTED);
     }
@@ -1248,12 +1246,12 @@ public final class RoadStudioOverlay {
         BlockPos start = RoadPlacementState.getStartPos();
         BlockPos end = RoadPlacementState.getEndPos();
         String presetId = RoadPlacementState.getActivePresetId();
-        PacketDistributor.sendToServer(
+        ClientPacketDistributor.sendToServer(
                 new RoadPlacePacket(presetId, start, end));
         Log.info(TAG, "[RoadReplace] Published: preset={} start={} end={}", presetId, start, end);
         if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_road",
-                    "[道路] §a铺设任务已下发").getString()), true);
+            mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_road",
+                    "[道路] §a铺设任务已下发").getString()));
         }
         RoadPlacementState.clearAll();
     }
@@ -1263,12 +1261,12 @@ public final class RoadStudioOverlay {
         BlockPos start = RoadPlacementState.getStartPos();
         BlockPos end = RoadPlacementState.getEndPos();
         String presetId = RoadPlacementState.getActivePresetId();
-        PacketDistributor.sendToServer(
+        ClientPacketDistributor.sendToServer(
                 new FillBoxPacket(presetId, start, end));
         Log.info(TAG, "[FillBox] Published: preset={} start={} end={}", presetId, start, end);
         if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_fill",
-                    "[填充] §a填充任务已下发").getString()), true);
+            mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_fill",
+                    "[填充] §a填充任务已下发").getString()));
         }
         RoadPlacementState.clearAll();
     }
@@ -1278,12 +1276,12 @@ public final class RoadStudioOverlay {
         BlockPos start = RoadPlacementState.getStartPos();
         BlockPos end = RoadPlacementState.getEndPos();
         boolean fillDep = RoadPlacementState.isFillDepressions();
-        PacketDistributor.sendToServer(
+        ClientPacketDistributor.sendToServer(
                 new DestroyFillPacket(start, end, fillDep));
         Log.info(TAG, "[DestroyFill] Published: start={} end={} fillDep={}", start, end, fillDep);
         if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_flatten",
-                    "[平整] §a地形平整任务已下发").getString()), true);
+            mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_flatten",
+                    "[平整] §a地形平整任务已下发").getString()));
         }
         RoadPlacementState.clearAll();
     }

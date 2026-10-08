@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.building.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.network.AltarCastRequestPacket;
 import com.wsteam.wandscape.content.magic.data.AltarSpellInfo;
 import com.wsteam.wandscape.foundation.ui.I18n;
@@ -8,10 +9,9 @@ import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.component.ScrollableList;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashSet;
 import java.util.List;
@@ -70,8 +70,8 @@ public class AltarScreen extends MedievalScreen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
     /** 该魔法当前是否不可提交：服务端锁定（施法中）/ 冷却中 / 本会话已提交。 */
@@ -83,7 +83,7 @@ public class AltarScreen extends MedievalScreen {
     private void onSubmit() {
         AltarSpellInfo selected = list.getSelected();
         if (selected == null || isBusy(selected)) return;
-        PacketDistributor.sendToServer(new AltarCastRequestPacket(buildingId, selected.magicId()));
+        ClientPacketDistributor.sendToServer(new AltarCastRequestPacket(buildingId, selected.magicId()));
         submitted.add(selected.magicId());
         updateSubmit();
     }
@@ -102,17 +102,17 @@ public class AltarScreen extends MedievalScreen {
         }
 
         @Override
-        protected void renderRow(GuiGraphics g, AltarSpellInfo spell, int x, int y,
+        protected void renderRow(GuiGraphicsExtractor g, AltarSpellInfo spell, int x, int y,
                                  int index, boolean selected, boolean hovered) {
             var font = Minecraft.getInstance().font;
             String name = I18n.name("magic.wandscape." + spell.magicId(), spell.magicId()).getString();
-            g.drawString(font, name, x + 2, y + 2, MedievalColors.TEXT_WARM_WHITE);
+            g.text(font, name, x + 2, y + 2, MedievalColors.TEXT_WARM_WHITE);
 
             String info = I18n.name("gui.wandscape.altar.cost_duration",
                     "蓝 %d · CD %s · 时长 %s",
                     spell.manaCost(), formatSeconds(spell.cooldownTicks()),
                     formatSeconds(spell.durationTicks())).getString();
-            g.drawString(font, info, x + 110, y + 2, MedievalColors.TEXT_DIM);
+            g.text(font, info, x + 110, y + 2, MedievalColors.TEXT_DIM);
 
             String status;
             int statusColor;
@@ -130,7 +130,7 @@ public class AltarScreen extends MedievalScreen {
                 status = I18n.name("gui.wandscape.altar.ready", "可施放").getString();
                 statusColor = MedievalColors.MANA_BLUE;
             }
-            g.drawString(font, status, x + 2, y + 11, statusColor);
+            g.text(font, status, x + 2, y + 11, statusColor);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.production.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.network.OpenWarehousePacket;
 import com.wsteam.wandscape.content.building.network.TaskQueueDataPacket;
 import com.wsteam.wandscape.content.building.network.TaskQueueModifyPacket;
@@ -14,13 +15,12 @@ import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme;
 import com.wsteam.wandscape.foundation.ui.util.ItemStackUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -97,7 +97,7 @@ public class MagicStationScreen extends MedievalScreen {
 
     private void requestQueueRefresh() {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "refresh", 0));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "refresh", 0));
     }
 
     private int queueRefreshCounter;
@@ -132,15 +132,15 @@ public class MagicStationScreen extends MedievalScreen {
         int listH = PH - headerHeight - 4 - searchH - 4 - 44 - CREATOR_FOOTER_H - 4;
         recipeList = new ScrollableList<>(contentX, listY, contentW, listH, 22) {
             @Override
-            protected void renderRow(GuiGraphics g, SpellEntry item, int x, int y, int index,
+            protected void renderRow(GuiGraphicsExtractor g, SpellEntry item, int x, int y, int index,
                                      boolean selected, boolean hovered) {
                 boolean isLocked = "colony".equals(item.lockedReason());
                 boolean canAfford = !isLocked && item.maxAffordable() > 0;
 
-                ItemStack scroll = new ItemStack(BuiltInRegistries.ITEM.get(
+                ItemStack scroll = new ItemStack(BuiltInRegistries.ITEM.getValue(
                         Identifier.tryParse(item.outputItem())), 1);
                 if (!scroll.isEmpty()) {
-                    g.renderItem(scroll, x, y + 2);
+                    g.item(scroll, x, y + 2);
                 }
 
                 int nameColor;
@@ -160,7 +160,7 @@ public class MagicStationScreen extends MedievalScreen {
                 
                 Component spellName = I18n.name(
                         "magic.wandscape." + item.magicId(), item.magicId());
-                g.drawString(Minecraft.getInstance().font, spellName, textX, y + 1, nameColor);
+                g.text(Minecraft.getInstance().font, spellName, textX, y + 1, nameColor);
 
                 String reason = item.lockedReason();
                 if ("colony".equals(reason)) {
@@ -168,7 +168,7 @@ public class MagicStationScreen extends MedievalScreen {
                     var req = item.unlockRequirement();
                     costStr.append(I18n.name("gui.wandscape.recipe.colony_level",
                             "Colony Lv>=%s", req.minColonyLevel()).getString());
-                    g.drawString(Minecraft.getInstance().font, costStr.toString(),
+                    g.text(Minecraft.getInstance().font, costStr.toString(),
                             x + 20, y + 12, MedievalColors.TEXT_DIM);
                 } else {
                     drawElementCost(g, item.cost(), x + 20, y + 12);
@@ -215,11 +215,11 @@ public class MagicStationScreen extends MedievalScreen {
     }
 
     @Override
-    protected void renderForeground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void renderForeground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // 悬停列表行时在光标处显示标准物品 tooltip（与物品栏一致，置于所有控件之上）
         ItemStack tooltip = recipeList != null ? recipeList.hoveredTooltipStack() : null;
         if (tooltip != null) {
-            g.renderTooltip(font, tooltip, mouseX, mouseY);
+            g.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
         } else if (taskQueuePanel != null) {
             taskQueuePanel.renderTooltip(g, mouseX, mouseY);
         }
@@ -254,7 +254,7 @@ public class MagicStationScreen extends MedievalScreen {
         // Block submission only when recipe is locked by colony level
         if (sel == null || "colony".equals(sel.lockedReason())) return;
         int qty = stepper.getValue();
-        PacketDistributor.sendToServer(new RequestProductionTaskPacket(
+        ClientPacketDistributor.sendToServer(new RequestProductionTaskPacket(
                 stationPos, "craft_spell", sel.recipeId(), qty));
         requestQueueRefresh();
     }
@@ -262,28 +262,28 @@ public class MagicStationScreen extends MedievalScreen {
     /** Open the colony warehouse to check remaining element counts. */
     private void onOpenWarehouse() {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new OpenWarehousePacket(stationPos));
+        ClientPacketDistributor.sendToServer(new OpenWarehousePacket(stationPos));
     }
 
     // ── Task queue callbacks ──
 
     private void onQueueDelete(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "delete", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "delete", index));
     }
 
     private void onQueueMoveUp(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_up", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_up", index));
     }
 
     private void onQueueMoveDown(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        PacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_down", index));
+        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_down", index));
     }
 
     /** Draw an element cost as [icon]xN (icon tinted per element, like the V-key panel). */
-    private static void drawElementCost(GuiGraphics g, Map<ElementType, Long> cost, int x, int y) {
+    private static void drawElementCost(GuiGraphicsExtractor g, Map<ElementType, Long> cost, int x, int y) {
         var font = Minecraft.getInstance().font;
         int cx = x;
         for (var e : cost.entrySet()) {
@@ -292,7 +292,7 @@ public class MagicStationScreen extends MedievalScreen {
             WandscapeTheme.drawIcon(g, WandscapeTheme.elementIcon(id), cx, y - 2, 9, 9, tint);
             cx += 11;
             String text = "x" + e.getValue();
-            g.drawString(font, text, cx, y, tint);
+            g.text(font, text, cx, y, tint);
             cx += font.width(text) + 6;
         }
     }

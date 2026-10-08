@@ -13,7 +13,7 @@ import com.wsteam.wandscape.content.building.preview.BuildingPreviewGifCache;
 import com.wsteam.wandscape.content.building.data.BuildingPackage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 import java.util.*;
@@ -75,7 +75,7 @@ public final class BuildingSelectionOverlay {
 
     public static boolean isActive() {
         Minecraft mc = Minecraft.getInstance();
-        long window = (mc != null && mc.getWindow() != null) ? mc.getWindow().getWindow() : 0L;
+        long window = (mc != null && mc.getWindow() != null) ? mc.getWindow().handle() : 0L;
         boolean rightDown = (window != 0L && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS)
                 || (mc != null && mc.mouseHandler != null && mc.mouseHandler.isRightPressed());
         return WandscapePanelState.isPanelOpen()
@@ -90,7 +90,7 @@ public final class BuildingSelectionOverlay {
         return ProjectionClientState.getBuildingSlots().size();
     }
 
-    public static void render(GuiGraphics g, Font font, int screenW, int screenH,
+    public static void render(GuiGraphicsExtractor g, Font font, int screenW, int screenH,
                                double mouseX, double mouseY) {
         if (!isActive()) {
             return;
@@ -287,7 +287,7 @@ public final class BuildingSelectionOverlay {
                 "building.wandscape." + slot.id(), slot.displayName()).getString();
     }
 
-    private static int renderCategoryTabs(GuiGraphics g, Font font, List<String> cats,
+    private static int renderCategoryTabs(GuiGraphicsExtractor g, Font font, List<String> cats,
                                            int barY, int screenW, int startX, double mouseX, double mouseY) {
         int x = startX;
         int y = barY + 1;
@@ -304,14 +304,14 @@ public final class BuildingSelectionOverlay {
 
             com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.drawRtsBox(g, x, y, w, CATEGORY_ROW_H - 2, active, hovered);
             int textColor = active ? com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_TEXT_NORMAL : com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_TEXT_DIM;
-            g.drawString(font, label, x + 4, y + 2, textColor);
+            g.text(font, label, x + 4, y + 2, textColor);
             x += w + 2;
         }
 
         return searchX;
     }
 
-    private static void renderSearchBar(GuiGraphics g, Font font, int x, int y,
+    private static void renderSearchBar(GuiGraphicsExtractor g, Font font, int x, int y,
                                          double mouseX, double mouseY) {
         boolean focused = WandscapePanelState.isBuildingBarSearchFocused();
         com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.drawRtsBox(g, x, y, SEARCH_W, SEARCH_H, focused, false);
@@ -327,15 +327,13 @@ public final class BuildingSelectionOverlay {
         if (display.length() > maxChars) {
             display = display.substring(0, maxChars);
         }
-        g.drawString(font, display, x + 3, y + 2, textColor);
+        g.text(font, display, x + 3, y + 2, textColor);
         if (focused) {
-            g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(),
-                    x + 3 + font.width(display), y + 2, x + 4 + font.width(display), y + SEARCH_H - 2,
-                    0, 0xFFFFFFFF);
+            g.fill(x + 3 + font.width(display), y + 2, x + 4 + font.width(display), y + SEARCH_H - 2, 0xFFFFFFFF);
         }
     }
 
-    private static void renderBuildingGrid(GuiGraphics g, Font font, List<BuildingSlot> slots,
+    private static void renderBuildingGrid(GuiGraphicsExtractor g, Font font, List<BuildingSlot> slots,
                                             int gridX, int gridY, int cols, int screenW,
                                             double mouseX, double mouseY) {
         int selectedIdx = WandscapePanelState.getBuildingBarSelectedIndex();
@@ -367,19 +365,18 @@ public final class BuildingSelectionOverlay {
 
                 com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.drawRtsBox(g, cellX, cellY, CELL_W - 2, CELL_H - 2, selected, hovered);
                 if (selected) {
-                    g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), cellX, cellY + CELL_H - 4,
-                            cellX + CELL_W - 2, cellY + CELL_H - 2, 0, com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_WONDER);
+                    g.fill(cellX, cellY + CELL_H - 4, cellX + CELL_W - 2, cellY + CELL_H - 2, com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_WONDER);
                 }
             }
         }
 
         // Flush cell backgrounds before thumbnails so they render on top
-        g.bufferSource().endBatch(net.minecraft.client.renderer.RenderType.gui());
+        g.nextStratum();
 
         // Pass 2: Blit cached building thumbnail frames (pure 2D; baking runs on the central per-frame pump)
-        g.flush();
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        g.nextStratum();
+
+
 
         for (int row = startRow; row < endRow; row++) {
             for (int col = 0; col < cols; col++) {
@@ -409,19 +406,16 @@ public final class BuildingSelectionOverlay {
                         int size = Math.min(pw, ph);
                         int bx = px + (pw - size) / 2;
                         int by = py + (ph - size) / 2;
-                        g.blit(frameLoc, bx, by, size, size, 0.0F, 0.0F,
-                                BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES,
-                                BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES);
+                        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, frameLoc, bx, by, 0.0F, 0.0F, size, size, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES, BuildingPreviewGifCache.RES);
                     }
                 }
             }
         }
 
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
 
-        g.bufferSource().endBatch();
-        com.mojang.blaze3d.platform.Lighting.setupForFlatItems();
-        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        g.nextStratum();
+
+
 
         // Pass 3: Labels, lock overlays and badges (2D GUI pass)
         for (int row = startRow; row < endRow; row++) {
@@ -439,14 +433,12 @@ public final class BuildingSelectionOverlay {
 
                 if (config == null) {
                     Log.warn(TAG, "[Bar] Config not found for slot '{}'", slot.id());
-                    g.drawCenteredString(font, "?", cellX + CELL_W / 2, cellY + (CELL_H - NAME_H) / 2 - 4, 0xFF666666);
+                    g.centeredText(font, "?", cellX + CELL_W / 2, cellY + (CELL_H - NAME_H) / 2 - 4, 0xFF666666);
                 }
 
                 // Locked overlay: darken cell + show lock icon + level requirement
                 if (locked) {
-                    g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(),
-                            cellX, cellY, cellX + CELL_W - 2, cellY + CELL_H - 2,
-                            0, 0x88000000);
+                    g.fill(cellX, cellY, cellX + CELL_W - 2, cellY + CELL_H - 2, 0x88000000);
                     int lockS = 10;
                     int lockX = cellX + CELL_W - lockS - 5;
                     int lockY = cellY + 4;
@@ -458,7 +450,7 @@ public final class BuildingSelectionOverlay {
                     // Required level text centered below the lock icon
                     if (config != null && config.unlockRequirement() != BuildingConfig.UnlockRequirement.NONE) {
                         String lvlText = "Lv." + config.unlockRequirement().minColonyLevel();
-                        g.drawCenteredString(font, lvlText,
+                        g.centeredText(font, lvlText,
                                 cellX + CELL_W / 2,
                                 cellY + (CELL_H - NAME_H) / 2 + 2,
                                 0xFFAAAAAA);
@@ -473,11 +465,9 @@ public final class BuildingSelectionOverlay {
                     int tagH = 9;
                     int tagX = cellX + 1;
                     int tagY = cellY + 1;
-                    g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(),
-                            tagX, tagY, tagX + tagW, tagY + tagH, 0, 0xEE1B5E20);
-                    g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(),
-                            tagX, tagY, tagX + tagW, tagY + 1, 0, 0xFF66BB6A);
-                    g.drawString(font, tag, tagX + 2, tagY + 1, 0xFFFFFFFF);
+                    g.fill(tagX, tagY, tagX + tagW, tagY + tagH, 0xEE1B5E20);
+                    g.fill(tagX, tagY, tagX + tagW, tagY + 1, 0xFF66BB6A);
+                    g.text(font, tag, tagX + 2, tagY + 1, 0xFFFFFFFF);
                 }
 
                 // Localized name (lang key, fallback to display_name); truncate by component width
@@ -504,12 +494,12 @@ public final class BuildingSelectionOverlay {
                 } else {
                     nameColor = selected ? com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_WONDER : (hovered ? com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_TEXT_NORMAL : com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_TEXT_DIM);
                 }
-                g.drawString(font, nameComp, nameX, nameY, nameColor);
+                g.text(font, nameComp, nameX, nameY, nameColor);
             }
         }
     }
 
-    private static void renderScrollbar(GuiGraphics g, List<BuildingSlot> slots, int cols,
+    private static void renderScrollbar(GuiGraphicsExtractor g, List<BuildingSlot> slots, int cols,
                                          int screenW, int barY, int gridY) {
         int totalRows = (slots.size() + cols - 1) / cols;
         if (totalRows <= VISIBLE_ROWS) return; // No scrollbar needed
@@ -522,12 +512,12 @@ public final class BuildingSelectionOverlay {
         int scrollbarX = screenW - GRID_PAD_X - SCROLLBAR_W;
 
         // Track
-        g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), scrollbarX, gridY, scrollbarX + SCROLLBAR_W, gridY + gridH, 0, com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_BG_MAIN);
+        g.fill(scrollbarX, gridY, scrollbarX + SCROLLBAR_W, gridY + gridH, com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_BG_MAIN);
 
         // Thumb
         int thumbH = Math.max(12, gridH * VISIBLE_ROWS / totalRows);
         int thumbY = gridY + (int) ((gridH - thumbH) * ratio);
-        g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), scrollbarX + 1, thumbY, scrollbarX + SCROLLBAR_W - 1, thumbY + thumbH, 0, com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_BORDER_NORMAL);
+        g.fill(scrollbarX + 1, thumbY, scrollbarX + SCROLLBAR_W - 1, thumbY + thumbH, com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_BORDER_NORMAL);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -551,7 +541,7 @@ public final class BuildingSelectionOverlay {
         return Math.max(68, font.width(title) + 16);
     }
 
-    private static void renderPackageButton(GuiGraphics g, Font font, int x, int barY, int w,
+    private static void renderPackageButton(GuiGraphicsExtractor g, Font font, int x, int barY, int w,
                                              double mouseX, double mouseY) {
         int y = barY + 1;
         int h = CATEGORY_ROW_H - 2;
@@ -562,7 +552,7 @@ public final class BuildingSelectionOverlay {
         String title = getPackageTitle(WandscapePanelState.getBuildingBarPackage()) + (open ? " ^" : " v");
         int textColor = open ? com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_TEXT_NORMAL
                 : com.wsteam.wandscape.foundation.ui.theme.WandscapeTheme.COLOR_TEXT_DIM;
-        g.drawString(font, title, x + 4, y + 2, textColor);
+        g.text(font, title, x + 4, y + 2, textColor);
     }
 
     private static List<BuildingPackage> getEnabledPackages() {
@@ -571,7 +561,7 @@ public final class BuildingSelectionOverlay {
                 .toList();
     }
 
-    private static void renderPackageDropdown(GuiGraphics g, Font font, int x, int barY, int btnW,
+    private static void renderPackageDropdown(GuiGraphicsExtractor g, Font font, int x, int barY, int btnW,
                                                double mouseX, double mouseY) {
         var pkgs = getEnabledPackages();
         int totalItems = 1 + pkgs.size();
@@ -594,12 +584,12 @@ public final class BuildingSelectionOverlay {
         boolean allSelected = WandscapePanelState.PACKAGE_ALL.equals(curPkg);
         boolean allHovered = mouseX >= dropX && mouseX < dropX + dropW && mouseY >= itemY && mouseY < itemY + itemH;
         if (allHovered) {
-            g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), dropX + 1, itemY, dropX + dropW - 1, itemY + itemH, 0, CAT_HOVER_BG);
+            g.fill(dropX + 1, itemY, dropX + dropW - 1, itemY + itemH, CAT_HOVER_BG);
         } else if (allSelected) {
-            g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), dropX + 1, itemY, dropX + dropW - 1, itemY + itemH, 0, CAT_INACTIVE_BG);
+            g.fill(dropX + 1, itemY, dropX + dropW - 1, itemY + itemH, CAT_INACTIVE_BG);
         }
         int allColor = allSelected ? CAT_TEXT_SELECTED : CAT_TEXT_NORMAL;
-        g.drawString(font, getPackageTitle(WandscapePanelState.PACKAGE_ALL), dropX + 4, itemY + 3, allColor);
+        g.text(font, getPackageTitle(WandscapePanelState.PACKAGE_ALL), dropX + 4, itemY + 3, allColor);
 
         // Subsequent items
         for (int i = 0; i < pkgs.size(); i++) {
@@ -608,12 +598,12 @@ public final class BuildingSelectionOverlay {
             boolean selected = p.id().equals(curPkg);
             boolean hovered = mouseX >= dropX && mouseX < dropX + dropW && mouseY >= itemY && mouseY < itemY + itemH;
             if (hovered) {
-                g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), dropX + 1, itemY, dropX + dropW - 1, itemY + itemH, 0, CAT_HOVER_BG);
+                g.fill(dropX + 1, itemY, dropX + dropW - 1, itemY + itemH, CAT_HOVER_BG);
             } else if (selected) {
-                g.fill(net.minecraft.client.renderer.RenderType.guiOverlay(), dropX + 1, itemY, dropX + dropW - 1, itemY + itemH, 0, CAT_INACTIVE_BG);
+                g.fill(dropX + 1, itemY, dropX + dropW - 1, itemY + itemH, CAT_INACTIVE_BG);
             }
             int color = selected ? CAT_TEXT_SELECTED : CAT_TEXT_NORMAL;
-            g.drawString(font, getPackageTitle(p.id()), dropX + 4, itemY + 3, color);
+            g.text(font, getPackageTitle(p.id()), dropX + 4, itemY + 3, color);
         }
     }
 

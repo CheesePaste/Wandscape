@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.building.scanner.client;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.data.BlockOffset;
 import com.wsteam.wandscape.content.building.data.BuildingPackage;
 import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
@@ -15,16 +16,14 @@ import com.wsteam.wandscape.content.building.scanner.network.ScannerValuePacket;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -665,8 +664,7 @@ public class CreativeScannerScreen extends MedievalScreen {
     // ─────────────────────────────────────────────────────────────────────────────
 
     @Override
-    public void render(GuiGraphics gui, int mx, int my, float pt) {
-        renderBackground(gui, mx, my, pt);
+    public void extractRenderState(GuiGraphicsExtractor gui, int mx, int my, float pt) {
         renderMinimalHeader(gui);
         renderCloseButton(gui, mx, my);
 
@@ -696,7 +694,7 @@ public class CreativeScannerScreen extends MedievalScreen {
         renderFeedback(gui);
     }
 
-    private void renderTabBar(GuiGraphics gui, int mx, int my, int lx) {
+    private void renderTabBar(GuiGraphicsExtractor gui, int mx, int my, int lx) {
         String[] tabs = {
                 I18n.string("gui.wandscape.scanner.tab_bounds", "范围结构"),
                 I18n.string("gui.wandscape.scanner.tab_properties", "属性配置"),
@@ -714,33 +712,33 @@ public class CreativeScannerScreen extends MedievalScreen {
             drawMinimalBox(gui, tx, tabY, tabW, TAB_H, active, hover);
 
             int textColor = active ? MedievalColors.BORDER_GOLD : (hover ? MedievalColors.TEXT_WARM_WHITE : MedievalColors.TEXT_MUTED);
-            gui.drawString(font, tabs[i], tx + (tabW - font.width(tabs[i])) / 2, tabY + 4, textColor);
+            gui.text(font, tabs[i], tx + (tabW - font.width(tabs[i])) / 2, tabY + 4, textColor);
         }
     }
 
-    private void renderCornerMode(GuiGraphics gui, int mx, int my, int lx) {
+    private void renderCornerMode(GuiGraphicsExtractor gui, int mx, int my, int lx) {
         int topY = topPos + headerHeight + 8;
 
         int cardY = topY + 30;
         drawMinimalBox(gui, lx + 8, cardY, 348, 120, true, false);
 
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.corner_title", "CORNER 辅角点模式已激活"), lx + 20, cardY + 12, MedievalColors.BORDER_GOLD);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.corner_step1", "1. 在上方输入框输入与 SAVE 主扫描器完全一致的暗号。"), lx + 20, cardY + 32, MedievalColors.TEXT_WARM_WHITE);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.corner_step2", "2. 将此方块放置在建筑 3D 对角线的另一个角点顶点位置。"), lx + 20, cardY + 50, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.corner_step3", "3. 返回 SAVE 主扫描器点击“匹配角点”，系统将自动连接"), lx + 20, cardY + 68, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.corner_step4", "   并框选出完整的 3D 建筑包围盒范围。"), lx + 20, cardY + 84, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.corner_title", "CORNER 辅角点模式已激活"), lx + 20, cardY + 12, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.corner_step1", "1. 在上方输入框输入与 SAVE 主扫描器完全一致的暗号。"), lx + 20, cardY + 32, MedievalColors.TEXT_WARM_WHITE);
+        gui.text(font, I18n.string("gui.wandscape.scanner.corner_step2", "2. 将此方块放置在建筑 3D 对角线的另一个角点顶点位置。"), lx + 20, cardY + 50, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.corner_step3", "3. 返回 SAVE 主扫描器点击“匹配角点”，系统将自动连接"), lx + 20, cardY + 68, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.corner_step4", "   并框选出完整的 3D 建筑包围盒范围。"), lx + 20, cardY + 84, MedievalColors.TEXT_MUTED);
     }
 
-    private void renderTab0Bounds(GuiGraphics gui, int lx, int y) {
+    private void renderTab0Bounds(GuiGraphicsExtractor gui, int lx, int y) {
         // Top row label is now inside structureNameEdit hint
 
         // Card 1: 3D Bounds
         int card1Y = y + 24;
         drawMinimalBox(gui, lx, card1Y, 364, 58, false, false);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.bounds_header", "3D 边界坐标 (相对于扫描器)"), lx + 8, card1Y + 4, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.bounds_header", "3D 边界坐标 (相对于扫描器)"), lx + 8, card1Y + 4, MedievalColors.BORDER_GOLD);
 
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.min_label", "Min(小):"), lx + 8, card1Y + 19, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.max_label", "Max(大):"), lx + 8, card1Y + 39, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.min_label", "Min(小):"), lx + 8, card1Y + 19, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.max_label", "Max(大):"), lx + 8, card1Y + 39, MedievalColors.TEXT_MUTED);
 
         BlockOffset bMin = scanner.getBoundaryMin();
         BlockOffset bMax = scanner.getBoundaryMax();
@@ -750,20 +748,20 @@ public class CreativeScannerScreen extends MedievalScreen {
         long vol = (long) dx * dy * dz;
 
         int infoX = lx + 172;
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.size_format", "尺寸: %d×%d×%d", dx, dy, dz), infoX, card1Y + 16, MedievalColors.BORDER_GOLD);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.vol_format", "体积: %s格", String.format(java.util.Locale.ROOT, "%,d", vol)), infoX, card1Y + 28, MedievalColors.TEXT_WARM_WHITE);
-        gui.drawString(font, String.format("X%d Y%d Z%d", dx, dy, dz), infoX, card1Y + 40, MedievalColors.TEXT_DIM);
+        gui.text(font, I18n.string("gui.wandscape.scanner.size_format", "尺寸: %d×%d×%d", dx, dy, dz), infoX, card1Y + 16, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.vol_format", "体积: %s格", String.format(java.util.Locale.ROOT, "%,d", vol)), infoX, card1Y + 28, MedievalColors.TEXT_WARM_WHITE);
+        gui.text(font, String.format("X%d Y%d Z%d", dx, dy, dz), infoX, card1Y + 40, MedievalColors.TEXT_DIM);
 
         // Card 2: Doors & Spots
         int card2Y = card1Y + 62;
         // Sub-card Left: Doors
         drawMinimalBox(gui, lx, card2Y, 186, 92, false, false);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.door_offset_count_header", "门偏移 (%d 扇)", scanner.getDoorOffsets().size()), lx + 8, card2Y + 4, MedievalColors.BORDER_GOLD);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.first_door", "首门:"), lx + 14, card2Y + 20, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.door_offset_count_header", "门偏移 (%d 扇)", scanner.getDoorOffsets().size()), lx + 8, card2Y + 4, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.first_door", "首门:"), lx + 14, card2Y + 20, MedievalColors.TEXT_MUTED);
 
         List<BlockOffset> doors = scanner.getDoorOffsets();
         if (doors.isEmpty()) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.no_door_hint", "未设门: 游客沿包围盒外进入"), lx + 8, card2Y + 60, MedievalColors.TEXT_DIM);
+            gui.text(font, I18n.string("gui.wandscape.scanner.no_door_hint", "未设门: 游客沿包围盒外进入"), lx + 8, card2Y + 60, MedievalColors.TEXT_DIM);
         } else {
             StringBuilder sb = new StringBuilder(I18n.string("gui.wandscape.scanner.doors_recorded", "已录入: "));
             for (int i = 0; i < Math.min(3, doors.size()); i++) {
@@ -771,44 +769,44 @@ public class CreativeScannerScreen extends MedievalScreen {
                 sb.append("(").append(d.x()).append(",").append(d.y()).append(",").append(d.z()).append(") ");
             }
             if (doors.size() > 3) sb.append("...");
-            gui.drawString(font, font.plainSubstrByWidth(sb.toString(), 170), lx + 8, card2Y + 60, MedievalColors.TEXT_WARM_WHITE);
+            gui.text(font, font.plainSubstrByWidth(sb.toString(), 170), lx + 8, card2Y + 60, MedievalColors.TEXT_WARM_WHITE);
         }
 
         // Sub-card Right: Spots
         int spotsX = lx + 192;
         drawMinimalBox(gui, spotsX, card2Y, 172, 92, false, false);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.interact_spots_header", "交互位 Marker"), spotsX + 8, card2Y + 4, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.interact_spots_header", "交互位 Marker"), spotsX + 8, card2Y + 4, MedievalColors.BORDER_GOLD);
 
         int spotCount = countSpotMarkers();
         int spotColor = spotCount > 0 ? MedievalColors.TEXT_WARM_WHITE : (isTouristCategory(scanner.getCategory()) ? 0xFFFF5555 : MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.spots_count", "已放置: %d 个交互位", spotCount), spotsX + 8, card2Y + 20, spotColor);
+        gui.text(font, I18n.string("gui.wandscape.scanner.spots_count", "已放置: %d 个交互位", spotCount), spotsX + 8, card2Y + 20, spotColor);
 
         if (isTouristCategory(scanner.getCategory()) && spotCount == 0) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.no_spots_warn", "§c无交互位！"), spotsX + 8, card2Y + 40, 0xFFFF5555);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.no_spots_detail", "§c游客将无法在此互动消费"), spotsX + 8, card2Y + 54, 0xFFFF7777);
+            gui.text(font, I18n.string("gui.wandscape.scanner.no_spots_warn", "§c无交互位！"), spotsX + 8, card2Y + 40, 0xFFFF5555);
+            gui.text(font, I18n.string("gui.wandscape.scanner.no_spots_detail", "§c游客将无法在此互动消费"), spotsX + 8, card2Y + 54, 0xFFFF7777);
         } else if (spotCount > 0) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.spots_ready", "§a交互位已就绪"), spotsX + 8, card2Y + 40, 0xFF55FF55);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.spots_hint", "§7右键换动作, 潜行换朝向"), spotsX + 8, card2Y + 54, MedievalColors.TEXT_DIM);
+            gui.text(font, I18n.string("gui.wandscape.scanner.spots_ready", "§a交互位已就绪"), spotsX + 8, card2Y + 40, 0xFF55FF55);
+            gui.text(font, I18n.string("gui.wandscape.scanner.spots_hint", "§7右键换动作, 潜行换朝向"), spotsX + 8, card2Y + 54, MedievalColors.TEXT_DIM);
         } else {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.spots_optional", "§7基础/功能建筑可选填交互位"), spotsX + 8, card2Y + 40, MedievalColors.TEXT_DIM);
+            gui.text(font, I18n.string("gui.wandscape.scanner.spots_optional", "§7基础/功能建筑可选填交互位"), spotsX + 8, card2Y + 40, MedievalColors.TEXT_DIM);
         }
     }
 
-    private void renderTab1Properties(GuiGraphics gui, int lx, int y) {
+    private void renderTab1Properties(GuiGraphicsExtractor gui, int lx, int y) {
         if (scanner.getTargetMode() == TargetMode.ROAD) {
             drawMinimalBox(gui, lx, y, 364, 84, false, false);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.road_preset_header", "道路预设属性 (Road Preset)"), lx + 8, y + 4, MedievalColors.BORDER_GOLD);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.road_id", "道路ID:"), lx + 14, y + 19, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.display_name", "显示名称:"), lx + 14, y + 43, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.creator", "制作作者:"), lx + 14, y + 67, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.road_preset_header", "道路预设属性 (Road Preset)"), lx + 8, y + 4, MedievalColors.BORDER_GOLD);
+            gui.text(font, I18n.string("gui.wandscape.scanner.road_id", "道路ID:"), lx + 14, y + 19, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.display_name", "显示名称:"), lx + 14, y + 43, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.creator", "制作作者:"), lx + 14, y + 67, MedievalColors.TEXT_MUTED);
 
             drawMinimalBox(gui, lx, y + 88, 364, 66, false, false);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.road_desc_header", "道路预设说明"), lx + 8, y + 92, MedievalColors.BORDER_GOLD);
+            gui.text(font, I18n.string("gui.wandscape.scanner.road_desc_header", "道路预设说明"), lx + 8, y + 92, MedievalColors.BORDER_GOLD);
             String hint = I18n.string("gui.wandscape.scanner.road_desc_body", "导出后将自动计算包围盒内各方块权重并生成 road_preset JSON，热注册到道路工坊与建造法杖中，可立即使用。");
             List<FormattedCharSequence> lines = font.split(Component.literal(hint), 345);
             int ly = y + 106;
             for (var line : lines) {
-                gui.drawString(font, line, lx + 10, ly, MedievalColors.TEXT_MUTED);
+                gui.text(font, line, lx + 10, ly, MedievalColors.TEXT_MUTED);
                 ly += 11;
             }
             return;
@@ -817,16 +815,16 @@ public class CreativeScannerScreen extends MedievalScreen {
         // ── BUILDING Mode Properties ──
         if (isSurvival) {
             drawMinimalBox(gui, lx, y - 2, 364, 48, false, false);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.id_label", "ID:"), lx + 6, y + 4, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.name_label", "名称:"), lx + 82, y + 4, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.package_label", "包:"), lx + 178, y + 4, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.author_label", "作者:"), lx + 276, y + 4, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.id_label", "ID:"), lx + 6, y + 4, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.name_label", "名称:"), lx + 82, y + 4, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.package_label", "包:"), lx + 178, y + 4, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.author_label", "作者:"), lx + 276, y + 4, MedievalColors.TEXT_MUTED);
 
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.category_label", "分类:"), lx + 6, y + 27, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.survival_category_locked", "自定义建筑 (custom) [生存模式固定]"), lx + 36, y + 27, MedievalColors.BORDER_GOLD);
+            gui.text(font, I18n.string("gui.wandscape.scanner.category_label", "分类:"), lx + 6, y + 27, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.survival_category_locked", "自定义建筑 (custom) [生存模式固定]"), lx + 36, y + 27, MedievalColors.BORDER_GOLD);
 
             drawMinimalBox(gui, lx, y + 50, 364, 104, false, false);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.survival_desc_header", "生存建筑属性与蓝图说明"), lx + 8, y + 54, MedievalColors.BORDER_GOLD);
+            gui.text(font, I18n.string("gui.wandscape.scanner.survival_desc_header", "生存建筑属性与蓝图说明"), lx + 8, y + 54, MedievalColors.BORDER_GOLD);
             String[] notes = {
                     I18n.string("gui.wandscape.scanner.survival_note1", "• 生存模式下扫描的建筑类别固定为 custom (自定义)。"),
                     I18n.string("gui.wandscape.scanner.survival_note2", "• 建筑的舒适度、魔法值、奇观值与维护费用在建造时由其内部方块属性自动评估，无需手动配置。"),
@@ -837,7 +835,7 @@ public class CreativeScannerScreen extends MedievalScreen {
             for (String note : notes) {
                 List<FormattedCharSequence> lines = font.split(Component.literal(note), 345);
                 for (var line : lines) {
-                    gui.drawString(font, line, lx + 10, ny, MedievalColors.TEXT_MUTED);
+                    gui.text(font, line, lx + 10, ny, MedievalColors.TEXT_MUTED);
                     ny += 11;
                 }
             }
@@ -846,93 +844,93 @@ public class CreativeScannerScreen extends MedievalScreen {
 
         // Creative mode: Full configurable category and attributes
         drawMinimalBox(gui, lx, y - 2, 364, 68, false, false);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.id_label", "ID:"), lx + 6, y + 4, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.name_label", "名称:"), lx + 82, y + 4, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.package_label", "包:"), lx + 178, y + 4, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.author_label", "作者:"), lx + 276, y + 4, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.id_label", "ID:"), lx + 6, y + 4, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.name_label", "名称:"), lx + 82, y + 4, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.package_label", "包:"), lx + 178, y + 4, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.author_label", "作者:"), lx + 276, y + 4, MedievalColors.TEXT_MUTED);
 
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.category_label", "分类:"), lx + 6, y + 27, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.category_label", "分类:"), lx + 6, y + 27, MedievalColors.TEXT_MUTED);
 
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.comfort_label", "舒适:"), lx + 6, y + 48, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.magic_label", "魔法:"), lx + 70, y + 48, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.wonder_label", "奇观:"), lx + 134, y + 48, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.unlock_level_label", "解锁等级:"), lx + 200, y + 48, MedievalColors.TEXT_MUTED);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.level_range", "(1~10)"), lx + 286, y + 48, MedievalColors.TEXT_DIM);
+        gui.text(font, I18n.string("gui.wandscape.scanner.comfort_label", "舒适:"), lx + 6, y + 48, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.magic_label", "魔法:"), lx + 70, y + 48, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.wonder_label", "奇观:"), lx + 134, y + 48, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.unlock_level_label", "解锁等级:"), lx + 200, y + 48, MedievalColors.TEXT_MUTED);
+        gui.text(font, I18n.string("gui.wandscape.scanner.level_range", "(1~10)"), lx + 286, y + 48, MedievalColors.TEXT_DIM);
 
         // Category config panel
         int catY = y + 70;
         drawMinimalBox(gui, lx, catY, 364, 84, false, false);
         String cat = scanner.getCategory();
         CategoryDef def = getCategoryDef(cat);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.specs_header", "%s 专属配置", def.label()), lx + 8, catY + 4, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.specs_header", "%s 专属配置", def.label()), lx + 8, catY + 4, MedievalColors.BORDER_GOLD);
 
         if ("shop".equals(cat)) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.profit_rate", "利润%:"), lx + 14, catY + 19, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.duration_ticks", "时长Ticks:"), lx + 96, catY + 19, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.profit_rate", "利润%:"), lx + 14, catY + 19, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.duration_ticks", "时长Ticks:"), lx + 96, catY + 19, MedievalColors.TEXT_MUTED);
 
             List<ShopGoodData> goods = scanner.getShopGoods();
             if (goods.isEmpty()) {
-                gui.drawString(font, I18n.string("gui.wandscape.scanner.no_goods", "暂无商品，请点击右上角“+ 上架商品”"), lx + 14, catY + 44, MedievalColors.TEXT_DIM);
+                gui.text(font, I18n.string("gui.wandscape.scanner.no_goods", "暂无商品，请点击右上角“+ 上架商品”"), lx + 14, catY + 44, MedievalColors.TEXT_DIM);
             } else {
                 int start = shopGoodsPage * GOODS_PER_PAGE;
                 int end = Math.min(goods.size(), start + GOODS_PER_PAGE);
                 int gy = catY + 36;
                 for (int i = start; i < end; i++) {
-                    gui.drawString(font, I18n.string("gui.wandscape.scanner.item_label", "物品:"), lx + 6, gy + 4, MedievalColors.TEXT_DIM);
-                    gui.drawString(font, I18n.string("gui.wandscape.scanner.comfort_short", "舒:"), lx + 156, gy + 4, MedievalColors.TEXT_DIM);
-                    gui.drawString(font, I18n.string("gui.wandscape.scanner.magic_short", "魔:"), lx + 202, gy + 4, MedievalColors.TEXT_DIM);
-                    gui.drawString(font, I18n.string("gui.wandscape.scanner.wonder_short", "奇:"), lx + 248, gy + 4, MedievalColors.TEXT_DIM);
+                    gui.text(font, I18n.string("gui.wandscape.scanner.item_label", "物品:"), lx + 6, gy + 4, MedievalColors.TEXT_DIM);
+                    gui.text(font, I18n.string("gui.wandscape.scanner.comfort_short", "舒:"), lx + 156, gy + 4, MedievalColors.TEXT_DIM);
+                    gui.text(font, I18n.string("gui.wandscape.scanner.magic_short", "魔:"), lx + 202, gy + 4, MedievalColors.TEXT_DIM);
+                    gui.text(font, I18n.string("gui.wandscape.scanner.wonder_short", "奇:"), lx + 248, gy + 4, MedievalColors.TEXT_DIM);
                     gy += 20;
                 }
             }
         } else if ("service".equals(cat)) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.energy", "能耗:"), lx + 10, catY + 19, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.occupancy", "容纳:"), lx + 72, catY + 19, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.duration", "时长:"), lx + 128, catY + 19, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.energy", "能耗:"), lx + 10, catY + 19, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.occupancy", "容纳:"), lx + 72, catY + 19, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.duration", "时长:"), lx + 128, catY + 19, MedievalColors.TEXT_MUTED);
 
             var outputs = scanner.getServiceElementOutput();
             if (outputs.isEmpty()) {
-                gui.drawString(font, I18n.string("gui.wandscape.scanner.no_element_output", "暂无元素产出，点击右上角“+ 产出”添加"), lx + 14, catY + 44, MedievalColors.TEXT_DIM);
+                gui.text(font, I18n.string("gui.wandscape.scanner.no_element_output", "暂无元素产出，点击右上角“+ 产出”添加"), lx + 14, catY + 44, MedievalColors.TEXT_DIM);
             } else {
                 int gy = catY + 36;
                 List<Map.Entry<String, Integer>> list = new ArrayList<>(outputs.entrySet());
                 int start = serviceElemPage * ELEM_PER_PAGE;
                 int end = Math.min(list.size(), start + ELEM_PER_PAGE);
                 for (int i = start; i < end; i++) {
-                    gui.drawString(font, I18n.string("gui.wandscape.scanner.output_amount", "产出量:"), lx + 112, gy + 4, MedievalColors.TEXT_DIM);
+                    gui.text(font, I18n.string("gui.wandscape.scanner.output_amount", "产出量:"), lx + 112, gy + 4, MedievalColors.TEXT_DIM);
                     gy += 20;
                 }
             }
         } else if ("node".equals(cat)) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.node_amount", "产出量/次:"), lx + 14, catY + 38, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.node_channel", "引导Ticks:"), lx + 14, catY + 64, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.node_desc", "市民法师在此节点引导采集元素能量"), lx + 140, catY + 48, MedievalColors.TEXT_DIM);
+            gui.text(font, I18n.string("gui.wandscape.scanner.node_amount", "产出量/次:"), lx + 14, catY + 38, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.node_channel", "引导Ticks:"), lx + 14, catY + 64, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.node_desc", "市民法师在此节点引导采集元素能量"), lx + 140, catY + 48, MedievalColors.TEXT_DIM);
         } else if ("relax".equals(cat)) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.relax_energy", "恢复精力/次:"), lx + 14, catY + 22, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.relax_duration", "交互时长Ticks:"), lx + 14, catY + 48, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.relax_desc", "游客在此建筑放松时恢复精力值"), lx + 14, catY + 68, MedievalColors.TEXT_DIM);
+            gui.text(font, I18n.string("gui.wandscape.scanner.relax_energy", "恢复精力/次:"), lx + 14, catY + 22, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.relax_duration", "交互时长Ticks:"), lx + 14, catY + 48, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.relax_desc", "游客在此建筑放松时恢复精力值"), lx + 14, catY + 68, MedievalColors.TEXT_DIM);
         } else if ("atm".equals(cat)) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.atm_withdraw", "取现上限/次:"), lx + 14, catY + 22, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.atm_duration", "交互时长Ticks:"), lx + 14, catY + 48, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.atm_desc", "游客金币不足时在此取款后继续消费"), lx + 14, catY + 68, MedievalColors.TEXT_DIM);
+            gui.text(font, I18n.string("gui.wandscape.scanner.atm_withdraw", "取现上限/次:"), lx + 14, catY + 22, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.atm_duration", "交互时长Ticks:"), lx + 14, catY + 48, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.atm_desc", "游客金币不足时在此取款后继续消费"), lx + 14, catY + 68, MedievalColors.TEXT_DIM);
         } else {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.cat_default_title", "该建筑类别无需额外特定参数。"), lx + 14, catY + 26, MedievalColors.TEXT_WARM_WHITE);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.cat_default_desc", "放置后直接作为标准功能或装饰建筑运作。"), lx + 14, catY + 44, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.cat_default_title", "该建筑类别无需额外特定参数。"), lx + 14, catY + 26, MedievalColors.TEXT_WARM_WHITE);
+            gui.text(font, I18n.string("gui.wandscape.scanner.cat_default_desc", "放置后直接作为标准功能或装饰建筑运作。"), lx + 14, catY + 44, MedievalColors.TEXT_MUTED);
         }
     }
 
-    private void renderTab2Presets(GuiGraphics gui, int lx, int y) {
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.preset_name_label", "预设名称:"), lx + 8, y + 5, MedievalColors.TEXT_MUTED);
+    private void renderTab2Presets(GuiGraphicsExtractor gui, int lx, int y) {
+        gui.text(font, I18n.string("gui.wandscape.scanner.preset_name_label", "预设名称:"), lx + 8, y + 5, MedievalColors.TEXT_MUTED);
 
         int cardY = y + 24;
         List<String> presets = ScannerPresetStore.listPresets();
         drawMinimalBox(gui, lx, cardY, 364, 130, false, false);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.presets_saved_count", "已保存的扫描预设模板 (%d 个)", presets.size()), lx + 8, cardY + 4, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.presets_saved_count", "已保存的扫描预设模板 (%d 个)", presets.size()), lx + 8, cardY + 4, MedievalColors.BORDER_GOLD);
 
         if (presets.isEmpty()) {
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.no_presets_1", "暂无保存的预设模板。"), lx + 14, cardY + 36, MedievalColors.TEXT_WARM_WHITE);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.no_presets_2", "在上方输入名称并点击“保存当前为预设”，"), lx + 14, cardY + 54, MedievalColors.TEXT_MUTED);
-            gui.drawString(font, I18n.string("gui.wandscape.scanner.no_presets_3", "即可将当前包围盒、分类与属性保存为模板存档。"), lx + 14, cardY + 70, MedievalColors.TEXT_DIM);
+            gui.text(font, I18n.string("gui.wandscape.scanner.no_presets_1", "暂无保存的预设模板。"), lx + 14, cardY + 36, MedievalColors.TEXT_WARM_WHITE);
+            gui.text(font, I18n.string("gui.wandscape.scanner.no_presets_2", "在上方输入名称并点击“保存当前为预设”，"), lx + 14, cardY + 54, MedievalColors.TEXT_MUTED);
+            gui.text(font, I18n.string("gui.wandscape.scanner.no_presets_3", "即可将当前包围盒、分类与属性保存为模板存档。"), lx + 14, cardY + 70, MedievalColors.TEXT_DIM);
             return;
         }
 
@@ -943,30 +941,30 @@ public class CreativeScannerScreen extends MedievalScreen {
         for (int i = start; i < end; i++) {
             String name = presets.get(i);
             drawInsetField(gui, lx + 8, itemY, 348, 22);
-            gui.drawString(font, name, lx + 16, itemY + 7, MedievalColors.BORDER_GOLD);
+            gui.text(font, name, lx + 16, itemY + 7, MedievalColors.BORDER_GOLD);
             itemY += 24;
         }
 
         int totalPages = Math.max(1, (presets.size() + PRESETS_PER_PAGE - 1) / PRESETS_PER_PAGE);
         if (totalPages > 1) {
             String pageStr = I18n.string("gui.wandscape.scanner.page_format", "第 %d/%d 页", presetsPage + 1, totalPages);
-            gui.drawString(font, pageStr, lx + (364 - font.width(pageStr)) / 2, cardY + 116, MedievalColors.TEXT_MUTED);
+            gui.text(font, pageStr, lx + (364 - font.width(pageStr)) / 2, cardY + 116, MedievalColors.TEXT_MUTED);
         }
     }
 
-    private void renderTab3Export(GuiGraphics gui, int lx, int y) {
+    private void renderTab3Export(GuiGraphicsExtractor gui, int lx, int y) {
         // Top Overview Card
         drawMinimalBox(gui, lx, y, 364, 76, false, false);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.overview_header", "当前扫描配置概览"), lx + 8, y + 4, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.overview_header", "当前扫描配置概览"), lx + 8, y + 4, MedievalColors.BORDER_GOLD);
 
         String targetStr = scanner.getTargetMode() == TargetMode.ROAD ? "道路 (ROAD)" : "建筑 (BUILDING)";
         String catStr = isSurvival ? "自定义 (custom)" : (getCategoryDef(scanner.getCategory()).label() + " (" + scanner.getCategory() + ")");
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.overview_target_cat", "目标: %s | 分类: %s", targetStr, catStr), lx + 12, y + 18, MedievalColors.TEXT_WARM_WHITE);
+        gui.text(font, I18n.string("gui.wandscape.scanner.overview_target_cat", "目标: %s | 分类: %s", targetStr, catStr), lx + 12, y + 18, MedievalColors.TEXT_WARM_WHITE);
 
         String idStr = scanner.getBuildingId().isEmpty() ? "未命名ID" : scanner.getBuildingId();
         String nameStr = scanner.getDisplayName().isEmpty() ? "—" : scanner.getDisplayName();
         String pkgStr = scanner.getPackageId().isEmpty() ? "default" : scanner.getPackageId();
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.overview_id_name", "标识: %s (%s) | 包: %s",
+        gui.text(font, I18n.string("gui.wandscape.scanner.overview_id_name", "标识: %s (%s) | 包: %s",
                 font.plainSubstrByWidth(idStr, 90), font.plainSubstrByWidth(nameStr, 80), font.plainSubstrByWidth(pkgStr, 70)),
                 lx + 12, y + 34, MedievalColors.TEXT_WARM_WHITE);
 
@@ -976,23 +974,23 @@ public class CreativeScannerScreen extends MedievalScreen {
         int dy = Math.abs(bMax.y() - bMin.y()) + 1;
         int dz = Math.abs(bMax.z() - bMin.z()) + 1;
         long vol = (long) dx * dy * dz;
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.overview_stats", "尺寸: %d×%d×%d (%s格) | 门: %d扇 | 交互位: %d个", dx, dy, dz, String.format(java.util.Locale.ROOT, "%,d", vol), scanner.getDoorOffsets().size(), countSpotMarkers()),
+        gui.text(font, I18n.string("gui.wandscape.scanner.overview_stats", "尺寸: %d×%d×%d (%s格) | 门: %d扇 | 交互位: %d个", dx, dy, dz, String.format(java.util.Locale.ROOT, "%,d", vol), scanner.getDoorOffsets().size(), countSpotMarkers()),
                 lx + 12, y + 50, MedievalColors.BORDER_GOLD);
 
         // Result Card
         int resY = y + 108;
         drawMinimalBox(gui, lx, resY, 364, 46, true, false);
-        gui.drawString(font, I18n.string("gui.wandscape.scanner.result_header", "执行结果 / 状态反馈"), lx + 8, resY + 4, MedievalColors.BORDER_GOLD);
+        gui.text(font, I18n.string("gui.wandscape.scanner.result_header", "执行结果 / 状态反馈"), lx + 8, resY + 4, MedievalColors.BORDER_GOLD);
 
         List<FormattedCharSequence> lines = font.split(scanResult, 345);
         int ly = resY + 18;
         for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            gui.drawString(font, lines.get(i), lx + 12, ly, MedievalColors.TEXT_WARM_WHITE);
+            gui.text(font, lines.get(i), lx + 12, ly, MedievalColors.TEXT_WARM_WHITE);
             ly += 11;
         }
     }
 
-    private void renderWidgetsAndButtons(GuiGraphics gui, int mx, int my, float pt) {
+    private void renderWidgetsAndButtons(GuiGraphicsExtractor gui, int mx, int my, float pt) {
         // Inset glowing borders for edit boxes
         for (FieldRect f : insetFields) {
             boolean focused = f.box() != null && f.box().isFocused();
@@ -1012,13 +1010,13 @@ public class CreativeScannerScreen extends MedievalScreen {
             }
             int tx = btn.x() + (btn.w() - font.width(text)) / 2;
             int ty = btn.y() + (btn.h() - font.lineHeight) / 2;
-            gui.drawString(font, text, tx, ty, textColor);
+            gui.text(font, text, tx, ty, textColor);
         }
 
         // Super render (EditBoxes)
         for (var child : children()) {
             if (child instanceof EditBox box && box.visible) {
-                box.render(gui, mx, my, pt);
+                box.extractRenderState(gui, mx, my, pt);
             }
         }
     }
@@ -1028,7 +1026,10 @@ public class CreativeScannerScreen extends MedievalScreen {
     // ─────────────────────────────────────────────────────────────────────────────
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button == 0) {
             // Close hit handled by super
             if (isCloseHit(mouseX, mouseY)) {
@@ -1060,7 +1061,7 @@ public class CreativeScannerScreen extends MedievalScreen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -1268,7 +1269,7 @@ public class CreativeScannerScreen extends MedievalScreen {
             scanResult = I18n.name("gui.wandscape.scanner.result_need_id", "§c导出失败: 请先在属性配置页设置建筑 ID！");
             return;
         }
-        PacketDistributor.sendToServer(new ScannerExportPacket(scanner.getBlockPos(), scanner.getPackageId()));
+        ClientPacketDistributor.sendToServer(new ScannerExportPacket(scanner.getBlockPos(), scanner.getPackageId()));
         showFeedback(I18n.name("gui.wandscape.scanner.result_export_started", "§a已发起导出与热注册: %s (包: %s)！", id, scanner.getPackageId()), 0xFF55FF55);
         scanResult = I18n.name("gui.wandscape.scanner.result_export_started", "§a已发起导出与热注册: %s [包: %s] (详见游戏聊天区)", id, scanner.getPackageId());
     }
@@ -1281,7 +1282,7 @@ public class CreativeScannerScreen extends MedievalScreen {
             scanResult = I18n.name("gui.wandscape.scanner.result_no_boundary", "§c未定义 3D 边界。");
             return;
         }
-        PacketDistributor.sendToServer(new ScannerValuePacket(scanner.getBlockPos()));
+        ClientPacketDistributor.sendToServer(new ScannerValuePacket(scanner.getBlockPos()));
         showFeedback(I18n.name("gui.wandscape.scanner.result_value_started", "§a已发起价值估算，请查看聊天区"), 0xFF55FF55);
         scanResult = I18n.name("gui.wandscape.scanner.result_value_started", "§a已发起区域元素价值计算，结果已输出到聊天区。");
     }
@@ -1292,7 +1293,7 @@ public class CreativeScannerScreen extends MedievalScreen {
             scanner.setCategory("custom");
         }
         CompoundTag tag = scanner.saveWithoutMetadata(minecraft.level.registryAccess());
-        PacketDistributor.sendToServer(new ScannerSyncPacket(scanner.getBlockPos(), tag));
+        ClientPacketDistributor.sendToServer(new ScannerSyncPacket(scanner.getBlockPos(), tag));
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -1367,32 +1368,32 @@ public class CreativeScannerScreen extends MedievalScreen {
     }
 
     private void applyPresetData(CompoundTag tag) {
-        if (tag.contains("boundary_min", Tag.TAG_INT_ARRAY)) {
-            int[] arr = tag.getIntArray("boundary_min");
+        if (tag.contains("boundary_min")) {
+            int[] arr = tag.getIntArray("boundary_min").orElseGet(() -> new int[0]);
             if (arr.length == 3) scanner.setBoundary(BlockOffset.of(arr[0], arr[1], arr[2]), scanner.getBoundaryMax());
         }
-        if (tag.contains("boundary_max", Tag.TAG_INT_ARRAY)) {
-            int[] arr = tag.getIntArray("boundary_max");
+        if (tag.contains("boundary_max")) {
+            int[] arr = tag.getIntArray("boundary_max").orElseGet(() -> new int[0]);
             if (arr.length == 3) scanner.setBoundary(scanner.getBoundaryMin(), BlockOffset.of(arr[0], arr[1], arr[2]));
         }
         if (tag.contains("category")) {
             if (isSurvival) scanner.setCategory("custom");
-            else scanner.setCategory(tag.getString("category"));
+            else scanner.setCategory(tag.getStringOr("category", ""));
         }
-        if (tag.contains("building_id")) scanner.setBuildingId(tag.getString("building_id"));
-        if (tag.contains("package_id")) scanner.setPackageId(tag.getString("package_id"));
-        if (tag.contains("display_name")) scanner.setDisplayName(tag.getString("display_name"));
-        if (tag.contains("creator")) scanner.setCreator(tag.getString("creator"));
-        if (tag.contains("comfort")) scanner.setComfort(tag.getInt("comfort"));
-        if (tag.contains("magic")) scanner.setMagic(tag.getInt("magic"));
-        if (tag.contains("wonder")) scanner.setWonder(tag.getInt("wonder"));
-        if (tag.contains("unlock_min_level")) scanner.setUnlockMinLevel(tag.getInt("unlock_min_level"));
+        if (tag.contains("building_id")) scanner.setBuildingId(tag.getStringOr("building_id", ""));
+        if (tag.contains("package_id")) scanner.setPackageId(tag.getStringOr("package_id", ""));
+        if (tag.contains("display_name")) scanner.setDisplayName(tag.getStringOr("display_name", ""));
+        if (tag.contains("creator")) scanner.setCreator(tag.getStringOr("creator", ""));
+        if (tag.contains("comfort")) scanner.setComfort(tag.getIntOr("comfort", 0));
+        if (tag.contains("magic")) scanner.setMagic(tag.getIntOr("magic", 0));
+        if (tag.contains("wonder")) scanner.setWonder(tag.getIntOr("wonder", 0));
+        if (tag.contains("unlock_min_level")) scanner.setUnlockMinLevel(tag.getIntOr("unlock_min_level", 0));
 
-        if (tag.contains("door_offsets", Tag.TAG_LIST)) {
-            ListTag doorList = tag.getList("door_offsets", Tag.TAG_INT_ARRAY);
+        if (tag.contains("door_offsets")) {
+            ListTag doorList = tag.getListOrEmpty("door_offsets");
             List<BlockOffset> loaded = new ArrayList<>();
             for (int i = 0; i < doorList.size(); i++) {
-                int[] arr = doorList.getIntArray(i);
+                int[] arr = doorList.getIntArray(i).orElseGet(() -> new int[0]);
                 if (arr.length == 3) loaded.add(BlockOffset.of(arr[0], arr[1], arr[2]));
             }
             scanner.setDoorOffsets(loaded);
@@ -1400,43 +1401,43 @@ public class CreativeScannerScreen extends MedievalScreen {
             scanner.clearDoorOffsets();
         }
 
-        if (tag.contains("node_config", Tag.TAG_COMPOUND)) {
-            CompoundTag nc = tag.getCompound("node_config");
-            if (nc.contains("element")) scanner.setNodeElement(nc.getString("element"));
-            if (nc.contains("amount_per_harvest")) scanner.setNodeAmountPerHarvest(nc.getInt("amount_per_harvest"));
-            if (nc.contains("channel_ticks")) scanner.setNodeChannelTicks(nc.getInt("channel_ticks"));
+        if (tag.contains("node_config")) {
+            CompoundTag nc = tag.getCompoundOrEmpty("node_config");
+            if (nc.contains("element")) scanner.setNodeElement(nc.getStringOr("element", ""));
+            if (nc.contains("amount_per_harvest")) scanner.setNodeAmountPerHarvest(nc.getIntOr("amount_per_harvest", 0));
+            if (nc.contains("channel_ticks")) scanner.setNodeChannelTicks(nc.getIntOr("channel_ticks", 0));
         }
 
-        if (tag.contains("shop_profit_rate")) scanner.setShopProfitRate(tag.getDouble("shop_profit_rate"));
-        if (tag.contains("shop_interaction_duration_ticks")) scanner.setShopInteractionDurationTicks(tag.getInt("shop_interaction_duration_ticks"));
+        if (tag.contains("shop_profit_rate")) scanner.setShopProfitRate(tag.getDoubleOr("shop_profit_rate", 0.0D));
+        if (tag.contains("shop_interaction_duration_ticks")) scanner.setShopInteractionDurationTicks(tag.getIntOr("shop_interaction_duration_ticks", 0));
 
         scanner.clearShopGoods();
-        if (tag.contains("shop_goods", Tag.TAG_LIST)) {
-            ListTag gl = tag.getList("shop_goods", Tag.TAG_COMPOUND);
+        if (tag.contains("shop_goods")) {
+            ListTag gl = tag.getListOrEmpty("shop_goods");
             for (int i = 0; i < gl.size(); i++) {
-                CompoundTag gt = gl.getCompound(i);
+                CompoundTag gt = gl.getCompoundOrEmpty(i);
                 scanner.addShopGood(new ShopGoodData(
-                        gt.getString("item_id"), gt.getInt("comfort"), gt.getInt("magic"), gt.getInt("wonder")));
+                        gt.getStringOr("item_id", ""), gt.getIntOr("comfort", 0), gt.getIntOr("magic", 0), gt.getIntOr("wonder", 0)));
             }
         }
 
-        if (tag.contains("service_energy_per_use")) scanner.setServiceEnergyPerUse(tag.getInt("service_energy_per_use"));
-        if (tag.contains("service_max_occupancy")) scanner.setServiceMaxOccupancy(tag.getInt("service_max_occupancy"));
-        if (tag.contains("service_interaction_duration_ticks")) scanner.setServiceInteractionDurationTicks(tag.getInt("service_interaction_duration_ticks"));
+        if (tag.contains("service_energy_per_use")) scanner.setServiceEnergyPerUse(tag.getIntOr("service_energy_per_use", 0));
+        if (tag.contains("service_max_occupancy")) scanner.setServiceMaxOccupancy(tag.getIntOr("service_max_occupancy", 0));
+        if (tag.contains("service_interaction_duration_ticks")) scanner.setServiceInteractionDurationTicks(tag.getIntOr("service_interaction_duration_ticks", 0));
 
         scanner.setServiceElementOutput(Map.of());
-        if (tag.contains("service_element_output", Tag.TAG_LIST)) {
-            ListTag so = tag.getList("service_element_output", Tag.TAG_COMPOUND);
+        if (tag.contains("service_element_output")) {
+            ListTag so = tag.getListOrEmpty("service_element_output");
             for (int i = 0; i < so.size(); i++) {
-                CompoundTag et = so.getCompound(i);
-                scanner.addServiceElementOutput(et.getString("element"), et.getInt("amount"));
+                CompoundTag et = so.getCompoundOrEmpty(i);
+                scanner.addServiceElementOutput(et.getStringOr("element", ""), et.getIntOr("amount", 0));
             }
         }
 
-        if (tag.contains("relax_energy_restore")) scanner.setRelaxEnergyRestore(tag.getInt("relax_energy_restore"));
-        if (tag.contains("relax_duration")) scanner.setRelaxInteractionDurationTicks(tag.getInt("relax_duration"));
-        if (tag.contains("atm_withdraw_amount")) scanner.setAtmWithdrawAmount(tag.getInt("atm_withdraw_amount"));
-        if (tag.contains("atm_duration")) scanner.setAtmInteractionDurationTicks(tag.getInt("atm_duration"));
+        if (tag.contains("relax_energy_restore")) scanner.setRelaxEnergyRestore(tag.getIntOr("relax_energy_restore", 0));
+        if (tag.contains("relax_duration")) scanner.setRelaxInteractionDurationTicks(tag.getIntOr("relax_duration", 0));
+        if (tag.contains("atm_withdraw_amount")) scanner.setAtmWithdrawAmount(tag.getIntOr("atm_withdraw_amount", 0));
+        if (tag.contains("atm_duration")) scanner.setAtmInteractionDurationTicks(tag.getIntOr("atm_duration", 0));
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -1479,7 +1480,7 @@ public class CreativeScannerScreen extends MedievalScreen {
         return addRenderableWidget(box);
     }
 
-    private void drawEditBoxBorder(GuiGraphics gui, int x, int y, int w, int h, boolean focused, boolean hover) {
+    private void drawEditBoxBorder(GuiGraphicsExtractor gui, int x, int y, int w, int h, boolean focused, boolean hover) {
         drawInsetField(gui, x, y, w, h);
         int borderColor = focused ? MedievalColors.BORDER_GOLD : (hover ? 0xAAFFD700 : 0x55806848);
         gui.fill(x, y, x + w, y + 1, borderColor);

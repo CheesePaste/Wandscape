@@ -3,7 +3,7 @@ package com.wsteam.wandscape.content.road.client.studio;
 /**
  * Color palette for the Road Studio overlay panel.
  * Matches the WandscapeImGuiTheme medieval-RTS palette.
- * All values are 0xAARRGGBB for GuiGraphics.fill().
+ * All values are 0xAARRGGBB for GuiGraphicsExtractor.fill().
  */
 public final class StudioColors {
     private StudioColors() {}
