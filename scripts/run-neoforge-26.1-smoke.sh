@@ -85,7 +85,7 @@ def run(mode):
 
 modes = ['negative', 'create', 'reload']
 if arguments:
-    if arguments[0] not in ('negative', 'create', 'gather') or (arguments[0] == 'gather' and not server): raise SystemExit('Argument must be negative, create, or --server gather; omit to run the complete sequence')
+    if arguments[0] not in ('negative', 'create', 'gather', 'gather-synthesize') or (arguments[0].startswith('gather') and not server): raise SystemExit('Argument must be negative, create, --server gather, or --server gather-synthesize; omit to run the complete sequence')
     modes = [arguments[0]]
 passed = True
 try:

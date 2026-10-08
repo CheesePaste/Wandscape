@@ -52,6 +52,9 @@ final class GatherScenario {
         this.verify = verify;
     }
 
+    UUID colonyId() { return colony; }
+    WandscapeNpc worker() { return worker; }
+
     boolean tick(MinecraftServer server, int tick, Map<String, Object> observed) throws IOException {
         var level = server.overworld();
         var world = TaskRuntime.getActiveWorld();
