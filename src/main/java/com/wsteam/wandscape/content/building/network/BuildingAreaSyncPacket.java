@@ -15,7 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
@@ -45,7 +45,7 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
     private static final String TAG = "BuildingAreaSync";
 
     public static final Type<BuildingAreaSyncPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "building_area_sync"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "building_area_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, BuildingAreaSyncPacket> STREAM_CODEC =
             StreamCodec.of(BuildingAreaSyncPacket::write, BuildingAreaSyncPacket::read);

@@ -14,7 +14,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -211,7 +211,7 @@ public final class SpeechBubbleRenderer {
                                      float cx, float cy, PoseStack poseStack,
                                      MultiBufferSource buffer, int packedLight) {
         if (itemId == null) return;
-        ResourceLocation rl = ResourceLocation.tryParse(itemId);
+        Identifier rl = Identifier.tryParse(itemId);
         if (rl == null) return;
         ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(rl));
         if (stack.isEmpty()) return;

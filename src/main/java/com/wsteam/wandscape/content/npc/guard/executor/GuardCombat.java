@@ -23,7 +23,7 @@ import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -33,7 +33,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -269,7 +269,7 @@ public final class GuardCombat {
     /** 普通攻击伤害类型（data/wandscape/damage_type/melee.json）：物理近战，走正常护甲流程。 */
     private static final ResourceKey<DamageType> MELEE_DAMAGE_TYPE =
             ResourceKey.create(Registries.DAMAGE_TYPE,
-                    ResourceLocation.fromNamespaceAndPath("wandscape", "melee"));
+                    Identifier.fromNamespaceAndPath("wandscape", "melee"));
 
     /**
      * L2 兜底：无有效魔法（CastBrain.select 返回 null）时对目标普通攻击——

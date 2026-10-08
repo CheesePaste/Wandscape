@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.function.Consumer;
 
@@ -19,7 +19,7 @@ public record ColonyCreatePromptPacket(BlockPos townHallAnchor, String creator)
         implements CustomPacketPayload {
 
     public static final Type<ColonyCreatePromptPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "colony_create_prompt"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "colony_create_prompt"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ColonyCreatePromptPacket> STREAM_CODEC =
             StreamCodec.of(ColonyCreatePromptPacket::write, ColonyCreatePromptPacket::read);

@@ -15,7 +15,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -285,7 +285,7 @@ public class TaskQueuePanel extends AbstractWidget {
     private ItemStack resolveIcon(String itemOrRecipeId) {
         if (itemOrRecipeId == null || itemOrRecipeId.isBlank()) return null;
         return iconCache.computeIfAbsent(itemOrRecipeId, id -> {
-            ResourceLocation rl = ResourceLocation.tryParse(id);
+            Identifier rl = Identifier.tryParse(id);
             if (rl == null) return null;
             // Try block first, then item
             Block block = BuiltInRegistries.BLOCK.getOptional(rl).orElse(null);
@@ -407,7 +407,7 @@ public class TaskQueuePanel extends AbstractWidget {
                     int iconX = statusBlockX + tagW + 2;
                     for (String el : e.missingElements) {
                         if (iconX + 9 > textColEnd) break;
-                        ResourceLocation ico = WandscapeTheme.elementIcon(el);
+                        Identifier ico = WandscapeTheme.elementIcon(el);
                         if (ico != null) {
                             WandscapeTheme.drawIcon(g, ico, iconX, centerY - 5, 9, 9, WandscapeTheme.elementColor(el));
                         }

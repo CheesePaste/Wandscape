@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -77,7 +77,7 @@ public class ShopScreen extends MedievalScreen {
         icons = new ItemStack[itemIds.length];
         displayNames = new Component[itemIds.length];
         for (int i = 0; i < itemIds.length; i++) {
-            ResourceLocation rl = ResourceLocation.tryParse(itemIds[i]);
+            Identifier rl = Identifier.tryParse(itemIds[i]);
             var item = rl != null ? BuiltInRegistries.ITEM.get(rl) : null;
             if (item != null) {
                 icons[i] = new ItemStack(item);

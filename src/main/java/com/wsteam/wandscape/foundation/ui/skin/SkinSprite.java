@@ -1,7 +1,7 @@
 package com.wsteam.wandscape.foundation.ui.skin;
 
 import com.wsteam.wandscape.Wandscape;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 /**
  * Sprite coordinate within a sprite sheet.
  *
@@ -26,28 +26,28 @@ public record SkinSprite(int u, int v, int width, int height) {
 
     private static final String SKIN = "textures/gui/skin/";
 
-    public static ResourceLocation skinTex(String name) {
-        return ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, SKIN + name);
+    public static Identifier skinTex(String name) {
+        return Identifier.fromNamespaceAndPath(Wandscape.MODID, SKIN + name);
     }
 
     // ── Sheet references ──
 
-    public static final ResourceLocation PANEL_A    = skinTex("panel_9slice_a.png");
-    public static final ResourceLocation PANEL_B    = skinTex("panel_9slice_b.png");
-    public static final ResourceLocation HEADER_A   = skinTex("header_a.png");
-    public static final ResourceLocation BUTTON_A   = skinTex("button_a.png");
-    public static final ResourceLocation TAB_C      = skinTex("tab_c.png");
-    public static final ResourceLocation CLOSE_BTN  = skinTex("close_button.png");
-    public static final ResourceLocation BAR_A      = skinTex("bar_a.png");
-    public static final ResourceLocation LEFT_ARROW = skinTex("left_arrow.png");
-    public static final ResourceLocation RIGHT_ARROW = skinTex("right_arrow.png");
-    public static final ResourceLocation LESS_BTN   = skinTex("less_button.png");
-    public static final ResourceLocation MORE_BTN   = skinTex("more_button.png");
-    public static final ResourceLocation HELP_BTN   = skinTex("help_button.png");
-    public static final ResourceLocation OPTION_BTN = skinTex("options_button.png");
-    public static final ResourceLocation EXIT_BTN   = skinTex("exit_button.png");
-    public static final ResourceLocation UP_ARROW   = skinTex("up_arrow.png");
-    public static final ResourceLocation DOWN_ARROW = skinTex("down_arrow.png");
+    public static final Identifier PANEL_A    = skinTex("panel_9slice_a.png");
+    public static final Identifier PANEL_B    = skinTex("panel_9slice_b.png");
+    public static final Identifier HEADER_A   = skinTex("header_a.png");
+    public static final Identifier BUTTON_A   = skinTex("button_a.png");
+    public static final Identifier TAB_C      = skinTex("tab_c.png");
+    public static final Identifier CLOSE_BTN  = skinTex("close_button.png");
+    public static final Identifier BAR_A      = skinTex("bar_a.png");
+    public static final Identifier LEFT_ARROW = skinTex("left_arrow.png");
+    public static final Identifier RIGHT_ARROW = skinTex("right_arrow.png");
+    public static final Identifier LESS_BTN   = skinTex("less_button.png");
+    public static final Identifier MORE_BTN   = skinTex("more_button.png");
+    public static final Identifier HELP_BTN   = skinTex("help_button.png");
+    public static final Identifier OPTION_BTN = skinTex("options_button.png");
+    public static final Identifier EXIT_BTN   = skinTex("exit_button.png");
+    public static final Identifier UP_ARROW   = skinTex("up_arrow.png");
+    public static final Identifier DOWN_ARROW = skinTex("down_arrow.png");
 
     // ── Sprite definitions — button_a (384×22, 4 states) ──
 

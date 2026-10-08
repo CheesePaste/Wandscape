@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ public record TaskQueueDataPacket(
     private static final String TAG = "TaskQueueDataPacket";
 
     public static final Type<TaskQueueDataPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "task_queue_data"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "task_queue_data"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TaskQueueDataPacket> STREAM_CODEC =
             StreamCodec.of(TaskQueueDataPacket::write, TaskQueueDataPacket::read);

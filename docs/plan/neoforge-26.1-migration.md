@@ -1,0 +1,44 @@
+# NeoForge 26.1 迁移活清单
+
+> 创建日期：2026-10-08 | 分支：`26.1` | 基线：`cba249863f0eb068d49c4d68330562dd64de41db`
+> 状态：实施中。按 DreamLand 当前规划逐步稳定基础模组；本清单记录 Wandscape 的迁移差量，沿用 `com.wsteam.wandscape` 与 13 个业务功能域。
+
+## 一、确定的目标
+
+| 项 | 目标 | 证据 |
+|---|---|---|
+| Minecraft | 26.1.2 | NeoForge moddev config 的 `neoform:26.1.2-1` |
+| NeoForge | 26.1.2.114 | 2026-10-08 官方 Maven 元数据中 26.1 系列最新稳定版本 |
+| Java | 25 | 26.1 工具链；本地使用 Zulu 25 |
+| Gradle | 9.2.1 | 仓库 wrapper；支持 Java 25 |
+| FML | 11.0.15 | NeoForge 26.1.2.114 moddev config 的 loader 依赖 |
+
+官方来源：[NeoForge Maven metadata](https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml)、[26.1.2.114 moddev config](https://maven.neoforged.net/releases/net/neoforged/neoforge/26.1.2.114/neoforge-26.1.2.114-moddev-config.json)。旧考察 [neoforge-26-upgrade-survey.md](../neoforge-26-upgrade-survey.md) 属迁移线索，API 名称和数据资源兼容性均以目标版本源码与运行结果复核。
+
+## 二、工作结构与验收
+
+| 工作 | 输入 | 输出 | 可观察验收 |
+|---|---|---|---|
+| 工具链与第三方版本 | 现有构建、官方制品元数据 | 固定目标版本、可选集成兼容矩阵 | 全量编译到达 Java API 检查，避免旧 MC 依赖混入运行路径 |
+| API 迁移 | 695 个 Java 文件与目标源码 | 保留业务域的 API 适配 | 完整 `compileJava` / `build` 通过；核心源码全部参与编译 |
+| 数据与运行 | 原有内容资源、隔离世界 | 可加载资源和可重复 smoke 步骤 | 客户端/服务器启动、创建小镇、工作者任务、保存重载记录 |
+| DreamLand 基础链 | DreamLand 当前规划、已迁移基础模组 | 渐进的功能与架构增量 | 每项具备独立行为证据；避免把设计愿景写成已交付事实 |
+
+## 三、验证记录
+
+统一命令前缀：`JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-25.jdk/Contents/Home ./gradlew`。
+
+| 日期 | 命令/检查 | 结果 | 覆盖与未覆盖 |
+|---|---|---|---|
+| 2026-10-08 | `compileJava --console=plain`，首次启动 | 环境失败 1 次：受限执行无法创建全局 Gradle wrapper 锁目录 | 尚未进入 Java 编译；获准使用本机 Gradle 缓存后继续 |
+| 2026-10-08 | 同命令授权重跑 | 100 个编译错误（默认上限）、4 个警告 | 完成目标 Minecraft 源码生成；未通过 Java 编译 |
+| 2026-10-08 | `compileJava -PmigrationDiagnostics --console=plain` | 2343 个编译错误、4 个警告 | 已迁移 Identifier（513 处）、EntitySpawnReason（12 处）、ContainerInput（5 处）；暴露存档、GUI、渲染、实体等实际 API 差异 |
+
+## 四、观察与待核对项
+
+<!-- ISSUE: 首次构建因全局 Gradle 缓存写入权限失败；证据为 wrapper 的 Could not create parent directory for lock file。2026-10-08 经执行器授权后，同一 wrapper 成功生成目标源码并执行 compileJava，环境问题已验证恢复。 -->
+
+<!-- ISSUE: 目标全量编译存在2343个API不兼容错误。证据：2026-10-08 compileJava -PmigrationDiagnostics 的编译诊断。当前处于逐域迁移阶段，保持核心源码参与编译。 -->
+
+- 第三方集成使用 1.21.1 坐标，目标版本可用性正在核对。该项保持实施中，避免把旧依赖的可解析性当作 26.1.2 兼容证据。
+- 目前未完成 Java 编译、自动化行为测试或游戏运行，迁移分支尚未达到可发布状态。

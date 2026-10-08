@@ -6,7 +6,7 @@ import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -30,7 +30,7 @@ public record NpcStrategyPacket(int entityId, String preset, List<String> equipp
     public static final int NO_CONSUME = -1;
 
     public static final Type<NpcStrategyPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "npc_strategy"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "npc_strategy"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NpcStrategyPacket> STREAM_CODEC =
             StreamCodec.of(NpcStrategyPacket::write, NpcStrategyPacket::read);

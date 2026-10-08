@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +37,7 @@ public record BuildingDebugResponsePacket(
     private static final String TAG = "BuildingDebugResponsePacket";
 
     public static final Type<BuildingDebugResponsePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "building_debug_response"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "building_debug_response"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, BuildingDebugResponsePacket> STREAM_CODEC =
             StreamCodec.of(BuildingDebugResponsePacket::write, BuildingDebugResponsePacket::read);

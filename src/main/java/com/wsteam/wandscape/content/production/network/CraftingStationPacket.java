@@ -15,7 +15,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -29,7 +29,7 @@ public record CraftingStationPacket(BlockPos stationPos, ListTag recipes, String
         implements CustomPacketPayload {
 
     public static final Type<CraftingStationPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "crafting_station_data"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "crafting_station_data"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, CraftingStationPacket> STREAM_CODEC =
             StreamCodec.of(CraftingStationPacket::write, CraftingStationPacket::read);

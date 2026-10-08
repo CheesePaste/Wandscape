@@ -2,7 +2,7 @@ package com.wsteam.wandscape.foundation.ui.skin;
 import com.wsteam.wandscape.content.task.component.Position;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 /**
  * Renders UI sprites from skin sheets via {@link GuiGraphics#blit}.
  * All coordinates are in screen pixels; UVs come from {@link SkinSprite}.
@@ -17,7 +17,7 @@ public final class SkinRender {
      * Renders a 9-slice panel at the given position and size.
      * Uses the specified panel sheet with border thickness from {@link SkinSprite#PANEL_BORDER}.
      */
-    public static void drawPanel9Slice(GuiGraphics g, ResourceLocation sheet,
+    public static void drawPanel9Slice(GuiGraphics g, Identifier sheet,
                                         int x, int y, int targetW, int targetH) {
         int S = SkinSprite.PANEL_SHEET_SIZE;
         int B = SkinSprite.PANEL_BORDER;
@@ -55,7 +55,7 @@ public final class SkinRender {
 
     // ── Simple sprite blit (no scaling — 1:1 pixel mapping) ──
 
-    public static void drawSprite(GuiGraphics g, ResourceLocation sheet,
+    public static void drawSprite(GuiGraphics g, Identifier sheet,
                                    int x, int y, SkinSprite sprite,
                                    int sheetW, int sheetH) {
         blit(g, sheet, x, y, sprite.u(), sprite.v(),
@@ -64,7 +64,7 @@ public final class SkinRender {
 
     // ── Scaled sprite blit (stretch to target dimensions) ──
 
-    public static void drawSprite(GuiGraphics g, ResourceLocation sheet,
+    public static void drawSprite(GuiGraphics g, Identifier sheet,
                                    int x, int y, int targetW, int targetH,
                                    SkinSprite sprite, int sheetW, int sheetH) {
         blit(g, sheet, x, y, sprite.u(), sprite.v(),
@@ -237,7 +237,7 @@ public final class SkinRender {
     // ── Internal blit helpers ──
 
     /** Blit a sprite rect at 1:1 scale. */
-    private static void blit(GuiGraphics g, ResourceLocation tex,
+    private static void blit(GuiGraphics g, Identifier tex,
                              int x, int y,
                              int u, int v, int w, int h,
                              int sheetW, int sheetH) {
@@ -245,7 +245,7 @@ public final class SkinRender {
     }
 
     /** Blit a sprite rect scaled to {@code targetW × targetH}. */
-    private static void blit(GuiGraphics g, ResourceLocation tex,
+    private static void blit(GuiGraphics g, Identifier tex,
                              int x, int y,
                              int u, int v, int srcW, int srcH,
                              int sheetW, int sheetH,

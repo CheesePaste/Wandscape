@@ -26,7 +26,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -73,8 +73,8 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
 
     private static final WarehousePager PAGER = new WarehousePager(54);
     private static final Comparator<ItemEntry> BY_ID = Comparator.comparing(ItemEntry::itemId);
-    private static final ResourceLocation CHEST_TEXTURE =
-            ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
+    private static final Identifier CHEST_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/generic_54.png");
 
     private static final int GLASS_TOP = 0xBB483828;
     private static final int GLASS_BOTTOM = 0xBB1E1410;
@@ -766,7 +766,7 @@ public class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu>
     }
 
     private ItemStack toStack(ItemEntry entry) {
-        var registryItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(entry.itemId()));
+        var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(entry.itemId()));
         if (registryItem == null || registryItem == Items.AIR) return ItemStack.EMPTY;
         int count = (int) Math.min(Math.max(entry.count(), 1), Integer.MAX_VALUE);
         if (minecraft == null || minecraft.level == null) return new ItemStack(registryItem, count);

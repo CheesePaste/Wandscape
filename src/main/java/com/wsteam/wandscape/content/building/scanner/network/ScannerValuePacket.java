@@ -10,7 +10,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -35,7 +35,7 @@ public record ScannerValuePacket(BlockPos pos) implements CustomPacketPayload {
     private static final String TAG = "ScannerValue";
 
     public static final Type<ScannerValuePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "scanner_value"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "scanner_value"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ScannerValuePacket> STREAM_CODEC =
             StreamCodec.of(ScannerValuePacket::write, ScannerValuePacket::read);

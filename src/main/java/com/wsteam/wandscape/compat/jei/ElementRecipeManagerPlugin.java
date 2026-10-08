@@ -7,7 +7,7 @@ import com.wsteam.wandscape.foundation.log.Log;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.advanced.ISimpleRecipeManagerPlugin;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -132,7 +132,7 @@ public class ElementRecipeManagerPlugin implements ISimpleRecipeManagerPlugin<El
     private static ElementType elementTypeOf(String itemId) {
         if (itemId == null) return null;
         for (var entry : Wandscape.ELEMENT_ITEMS.entrySet()) {
-            ResourceLocation key = BuiltInRegistries.ITEM.getKey(entry.getValue().get());
+            Identifier key = BuiltInRegistries.ITEM.getKey(entry.getValue().get());
             if (key != null && ElementRecipeCollector.itemIdEquals(String.valueOf(key), itemId)) {
                 return entry.getKey();
             }
@@ -146,7 +146,7 @@ public class ElementRecipeManagerPlugin implements ISimpleRecipeManagerPlugin<El
         if (stackOpt.isEmpty()) return null;
         ItemStack stack = stackOpt.get();
         Item item = stack.getItem();
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
+        Identifier key = BuiltInRegistries.ITEM.getKey(item);
         return key != null ? key.toString() : null;
     }
 }

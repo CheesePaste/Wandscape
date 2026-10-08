@@ -23,7 +23,7 @@ import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -172,7 +172,7 @@ public final class ReviveHandler {
     /** 在指定位置生成新 NPC，恢复死亡快照，删除记录。返回是否成功生成（失败保留记录，可重试）。 */
     public static boolean spawnFromRecordAt(ServerLevel level, DeathRecord rec, BlockPos desiredPos) {
         BlockPos spawnPos = resolveSpawnPos(level, desiredPos);
-        WandscapeNpc npc = Wandscape.WANDSCAPE_NPC.get().spawn(level, spawnPos, MobSpawnType.COMMAND);
+        WandscapeNpc npc = Wandscape.WANDSCAPE_NPC.get().spawn(level, spawnPos, EntitySpawnReason.COMMAND);
         if (npc == null) {
             Log.warn(TAG, "复活失败：无法在 {} 生成 NPC（记录保留，可重试）", spawnPos.toShortString());
             return false;

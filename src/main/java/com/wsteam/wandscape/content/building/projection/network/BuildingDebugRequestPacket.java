@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
@@ -28,7 +28,7 @@ public record BuildingDebugRequestPacket(BlockPos pos) implements CustomPacketPa
     private static final String TAG = "BuildingDebugRequestPacket";
 
     public static final Type<BuildingDebugRequestPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "building_debug_request"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "building_debug_request"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, BuildingDebugRequestPacket> STREAM_CODEC =
             StreamCodec.of(BuildingDebugRequestPacket::write, BuildingDebugRequestPacket::read);

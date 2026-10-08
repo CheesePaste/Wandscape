@@ -14,7 +14,7 @@ import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -210,7 +210,7 @@ public final class CuriosCompatImpl {
                         if (vanillaAttr == null) continue;
                         AttributeInstance inst = npc.getAttribute(vanillaAttr);
                         if (inst == null) continue;
-                        ResourceLocation modId = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID,
+                        Identifier modId = Identifier.fromNamespaceAndPath(Wandscape.MODID,
                                 IRON_CURIO_MODIFIER_PREFIX + identifier + "_" + i + "_"
                                         + mod.type().name().toLowerCase(Locale.ROOT));
                         AttributeModifier.Operation op =

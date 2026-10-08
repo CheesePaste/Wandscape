@@ -10,11 +10,11 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 public class WizardHatLayer extends RenderLayer<WandscapeNpc, HumanoidModel<WandscapeNpc>> {
 
-    private static final ResourceLocation HAT_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("wandscape", "textures/entity/wizard_hat.png");
+    private static final Identifier HAT_TEXTURE =
+            Identifier.fromNamespaceAndPath("wandscape", "textures/entity/wizard_hat.png");
 
     private final ModelPart hatBrimEdge;
     private final ModelPart hatBrimInner;

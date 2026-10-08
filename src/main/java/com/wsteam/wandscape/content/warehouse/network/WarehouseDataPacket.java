@@ -10,7 +10,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -28,7 +28,7 @@ public record WarehouseDataPacket(BlockPos buildingPos, UUID colonyId,
         implements CustomPacketPayload {
 
     public static final Type<WarehouseDataPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "warehouse_data"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "warehouse_data"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, WarehouseDataPacket> STREAM_CODEC =
             StreamCodec.of(WarehouseDataPacket::write, WarehouseDataPacket::read);

@@ -6,7 +6,7 @@ import com.wsteam.wandscape.foundation.ui.settings.SettingsOverlay;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 
@@ -24,7 +24,7 @@ public record ConfigSyncPacket(String path, String value, boolean accepted) impl
     private static final String TAG = "ConfigSyncPacket";
 
     public static final Type<ConfigSyncPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "config_sync"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "config_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ConfigSyncPacket> STREAM_CODEC =
             StreamCodec.of(ConfigSyncPacket::write, ConfigSyncPacket::read);

@@ -11,7 +11,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -35,7 +35,7 @@ public record ColonyCreateRequestPacket(BlockPos townHallAnchor, String name)
     private static final String TAG = "ColonyCreateRequestPacket";
 
     public static final Type<ColonyCreateRequestPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "colony_create_request"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "colony_create_request"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ColonyCreateRequestPacket> STREAM_CODEC =
             StreamCodec.of(ColonyCreateRequestPacket::write, ColonyCreateRequestPacket::read);

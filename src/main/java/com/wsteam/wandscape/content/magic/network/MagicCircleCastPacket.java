@@ -5,7 +5,7 @@ import com.wsteam.wandscape.content.task.ecs.World;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
@@ -23,7 +23,7 @@ public record MagicCircleCastPacket(UUID effectId, Vec3 pos, Vec3 axis, String c
         implements CustomPacketPayload {
 
     public static final Type<MagicCircleCastPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "magic_circle_cast"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "magic_circle_cast"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MagicCircleCastPacket> STREAM_CODEC =
             StreamCodec.of(MagicCircleCastPacket::write, MagicCircleCastPacket::read);

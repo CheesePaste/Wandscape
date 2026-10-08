@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -52,7 +52,7 @@ public class SearchBox extends EditBox {
 
     /** Localized display name + raw id — makes both Chinese and English search work. */
     public static String itemSearchText(String itemId) {
-        var registryItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(itemId));
+        var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(itemId));
         String name = (registryItem != null && registryItem != Items.AIR)
                 ? new ItemStack(registryItem).getHoverName().getString()
                 : itemId;

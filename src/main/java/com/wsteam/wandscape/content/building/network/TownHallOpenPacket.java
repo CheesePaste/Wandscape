@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -29,7 +29,7 @@ public record TownHallOpenPacket(BlockPos buildingPos, UUID colonyId,
         implements CustomPacketPayload {
 
     public static final Type<TownHallOpenPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "town_hall_open"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "town_hall_open"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TownHallOpenPacket> STREAM_CODEC =
             StreamCodec.of(TownHallOpenPacket::write, TownHallOpenPacket::read);

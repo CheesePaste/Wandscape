@@ -4,7 +4,7 @@ import com.wsteam.wandscape.Wandscape;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.function.Consumer;
 
@@ -19,7 +19,7 @@ import java.util.function.Consumer;
 public record ColonyAmbientPacket(boolean playing, boolean day) implements CustomPacketPayload {
 
     public static final Type<ColonyAmbientPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "colony_ambient"));
+            new Type<>(Identifier.fromNamespaceAndPath(Wandscape.MODID, "colony_ambient"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ColonyAmbientPacket> STREAM_CODEC =
             StreamCodec.of(ColonyAmbientPacket::write, ColonyAmbientPacket::read);

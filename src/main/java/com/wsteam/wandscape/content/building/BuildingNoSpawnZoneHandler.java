@@ -5,7 +5,7 @@ import com.wsteam.wandscape.Config;
 import com.wsteam.wandscape.content.building.data.BuildingData;
 import com.wsteam.wandscape.api.WandscapeApis;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 
@@ -14,7 +14,7 @@ import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
  *
  * <p>挂在 {@link MobSpawnEvent.SpawnPlacementCheck}——自然刷怪每个候选位置做刷怪规则
  * 判定（{@code SpawnPlacements.checkSpawnRules}）时触发，比 {@code PositionCheck} 更前置：
- * 位置一进包围盒即 FAIL，实体根本不会被创建。只拦 {@link MobSpawnType#NATURAL}，
+ * 位置一进包围盒即 FAIL，实体根本不会被创建。只拦 {@link EntitySpawnReason#NATURAL}，
  * 刷怪笼/结构刷怪/指令/spawn egg 走原版机制，NPC/游客经 {@code addFreshEntity} 生成也不受影响。
  *
  * <p>用 {@code WandscapeApis.getBuildingApi()} 而非直连 SavedData：跨模块事件订阅统一走
@@ -27,7 +27,7 @@ public final class BuildingNoSpawnZoneHandler {
     @SubscribeEvent
     public static void onSpawnPlacementCheck(MobSpawnEvent.SpawnPlacementCheck event) {
         if (!Config.BUILDING_NO_SPAWN_IN_AREA.get()) return;
-        if (event.getSpawnType() != MobSpawnType.NATURAL) return;
+        if (event.getSpawnType() != EntitySpawnReason.NATURAL) return;
 
         BlockPos pos = event.getPos();
         BuildingData building = WandscapeApis.getBuildingApi().getBuildingAt(pos);

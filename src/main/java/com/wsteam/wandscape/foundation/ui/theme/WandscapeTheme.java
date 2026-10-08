@@ -3,7 +3,7 @@ package com.wsteam.wandscape.foundation.ui.theme;
 import com.wsteam.wandscape.Wandscape;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Wandscape RTS-style UI Theme primitives.
@@ -27,36 +27,36 @@ public final class WandscapeTheme {
     public static final int COLOR_WONDER = 0xFFC8A040;
 
     // ── Icons ──
-    public static final ResourceLocation ICON_TAB_BUILD = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_build.png");
-    public static final ResourceLocation ICON_TAB_ROAD = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_road.png");
-    public static final ResourceLocation ICON_TAB_EDITOR = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_editor.png");
-    public static final ResourceLocation ICON_TAB_SETTINGS = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_settings.png");
-    public static final ResourceLocation ICON_TAB_STATS = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_stats.png");
-    public static final ResourceLocation ICON_COLONY = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_colony.png");
-    public static final ResourceLocation ICON_COMFORT = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_comfort.png");
-    public static final ResourceLocation ICON_MAGIC = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_magic.png");
-    public static final ResourceLocation ICON_WONDER = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_wonder.png");
+    public static final Identifier ICON_TAB_BUILD = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_build.png");
+    public static final Identifier ICON_TAB_ROAD = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_road.png");
+    public static final Identifier ICON_TAB_EDITOR = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_editor.png");
+    public static final Identifier ICON_TAB_SETTINGS = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_settings.png");
+    public static final Identifier ICON_TAB_STATS = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_stats.png");
+    public static final Identifier ICON_COLONY = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_colony.png");
+    public static final Identifier ICON_COMFORT = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_comfort.png");
+    public static final Identifier ICON_MAGIC = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_magic.png");
+    public static final Identifier ICON_WONDER = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_wonder.png");
 
     // Element icons (12x12)
-    public static final ResourceLocation ICON_ELEMENT_EARTH = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_earth.png");
-    public static final ResourceLocation ICON_ELEMENT_WOOD = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_wood.png");
-    public static final ResourceLocation ICON_ELEMENT_WATER = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_water.png");
-    public static final ResourceLocation ICON_ELEMENT_FIRE = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_fire.png");
-    public static final ResourceLocation ICON_ELEMENT_WIND = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_wind.png");
-    public static final ResourceLocation ICON_ELEMENT_METAL = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_metal.png");
-    public static final ResourceLocation ICON_ELEMENT_DARK = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_dark.png");
+    public static final Identifier ICON_ELEMENT_EARTH = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_earth.png");
+    public static final Identifier ICON_ELEMENT_WOOD = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_wood.png");
+    public static final Identifier ICON_ELEMENT_WATER = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_water.png");
+    public static final Identifier ICON_ELEMENT_FIRE = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_fire.png");
+    public static final Identifier ICON_ELEMENT_WIND = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_wind.png");
+    public static final Identifier ICON_ELEMENT_METAL = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_metal.png");
+    public static final Identifier ICON_ELEMENT_DARK = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/element_dark.png");
 
     // UI icons (16x16)
-    public static final ResourceLocation ICON_TOURIST = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_tourist.png");
-    public static final ResourceLocation ICON_WARNING = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_warning.png");
-    public static final ResourceLocation ICON_LOCK = ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_lock.png");
+    public static final Identifier ICON_TOURIST = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_tourist.png");
+    public static final Identifier ICON_WARNING = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_warning.png");
+    public static final Identifier ICON_LOCK = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/icon_lock.png");
 
     private WandscapeTheme() {}
 
     /**
-     * Map element type ID to its icon ResourceLocation.
+     * Map element type ID to its icon Identifier.
      */
-    public static ResourceLocation elementIcon(String elementId) {
+    public static Identifier elementIcon(String elementId) {
         return switch (elementId) {
             case "earth" -> ICON_ELEMENT_EARTH;
             case "wood" -> ICON_ELEMENT_WOOD;
@@ -111,7 +111,7 @@ public final class WandscapeTheme {
     /**
      * Draws an icon tinted with the given color.
      */
-    public static void drawIcon(GuiGraphics g, ResourceLocation icon, int x, int y, int width, int height, int color) {
+    public static void drawIcon(GuiGraphics g, Identifier icon, int x, int y, int width, int height, int color) {
         float a = ((color >> 24) & 0xFF) / 255.0F;
         float r = ((color >> 16) & 0xFF) / 255.0F;
         float g_c = ((color >> 8) & 0xFF) / 255.0F;

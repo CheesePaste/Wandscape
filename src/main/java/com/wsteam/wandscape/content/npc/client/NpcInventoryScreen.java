@@ -9,7 +9,7 @@ import com.wsteam.wandscape.foundation.ui.vanilla.VanillaPlayerInventory;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -23,8 +23,8 @@ public class NpcInventoryScreen extends AbstractContainerScreen<NpcInventoryMenu
     private static final int HEADER_H = 22;
     private static final int GLASS_TOP = 0xBB483828;
     private static final int GLASS_BOTTOM = 0xBB1E1410;
-    private static final ResourceLocation INVENTORY_TEXTURE =
-            ResourceLocation.withDefaultNamespace("textures/gui/container/inventory.png");
+    private static final Identifier INVENTORY_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
 
     public NpcInventoryScreen(NpcInventoryMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);

@@ -3,7 +3,7 @@ import com.wsteam.wandscape.foundation.sound.SoundService;
 
 import com.wsteam.wandscape.Wandscape;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -57,7 +57,7 @@ public final class WandscapeSounds {
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(
-                ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, name)));
+                Identifier.fromNamespaceAndPath(Wandscape.MODID, name)));
     }
 
     private WandscapeSounds() {}

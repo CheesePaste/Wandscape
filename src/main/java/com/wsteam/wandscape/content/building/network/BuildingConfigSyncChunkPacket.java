@@ -3,7 +3,7 @@ package com.wsteam.wandscape.content.building.network;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.function.Consumer;
 
@@ -29,7 +29,7 @@ public record BuildingConfigSyncChunkPacket(
     public static final int CHUNK_BYTES = 16384;
 
     public static final Type<BuildingConfigSyncChunkPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "building_config_sync_chunk"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "building_config_sync_chunk"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, BuildingConfigSyncChunkPacket> STREAM_CODEC =
             StreamCodec.of(BuildingConfigSyncChunkPacket::write, BuildingConfigSyncChunkPacket::read);

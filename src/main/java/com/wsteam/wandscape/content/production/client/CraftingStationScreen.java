@@ -18,7 +18,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -149,7 +149,7 @@ public class CraftingStationScreen extends MedievalScreen {
                 boolean isLocked = "colony".equals(item.lockedReason());
                 boolean canAfford = !isLocked && item.maxAffordable() > 0;
 
-                var registryItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(item.outputItem()));
+                var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(item.outputItem()));
                 if (registryItem != null && registryItem != Items.AIR) {
                     g.renderItem(new ItemStack(registryItem), x, y + 2);
                 }
@@ -247,7 +247,7 @@ public class CraftingStationScreen extends MedievalScreen {
 
     /** Searchable text for a recipe: localized name + output/recipe ids. */
     private static String recipeSearchText(RecipeEntry r) {
-        var registryItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(r.outputItem()));
+        var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(r.outputItem()));
         String fallback = (registryItem != null && registryItem != Items.AIR)
                 ? new ItemStack(registryItem).getHoverName().getString()
                 : r.outputItem();
@@ -324,7 +324,7 @@ public class CraftingStationScreen extends MedievalScreen {
         var font = Minecraft.getInstance().font;
         int cx = x;
         for (String itemId : extraInputs) {
-            var registryItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(itemId));
+            var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(itemId));
             String label = (registryItem != null && registryItem != net.minecraft.world.item.Items.AIR)
                     ? new ItemStack(registryItem).getHoverName().getString() : itemId;
             g.drawString(font, "+" + label, cx, y, MedievalColors.TEXT_DIM);

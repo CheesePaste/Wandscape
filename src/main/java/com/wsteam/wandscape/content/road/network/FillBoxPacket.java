@@ -17,7 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
@@ -42,7 +42,7 @@ public record FillBoxPacket(String presetId, BlockPos startPos, BlockPos endPos)
     private static final String TAG = "FillBoxPacket";
 
     public static final Type<FillBoxPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "fill_box"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "fill_box"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, FillBoxPacket> STREAM_CODEC =
             StreamCodec.of(FillBoxPacket::write, FillBoxPacket::read);

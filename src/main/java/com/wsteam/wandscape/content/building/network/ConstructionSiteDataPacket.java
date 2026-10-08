@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 
 import java.util.*;
@@ -58,7 +58,7 @@ public record ConstructionSiteDataPacket(
     private static final String TAG = "ConstructionSiteDataPacket";
 
     public static final Type<ConstructionSiteDataPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "construction_site_data"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "construction_site_data"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ConstructionSiteDataPacket> STREAM_CODEC =
             StreamCodec.of(ConstructionSiteDataPacket::write, ConstructionSiteDataPacket::read);

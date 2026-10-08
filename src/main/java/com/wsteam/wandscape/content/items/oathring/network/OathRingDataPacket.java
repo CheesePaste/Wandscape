@@ -4,7 +4,7 @@ import com.wsteam.wandscape.content.items.oathring.client.OathRingClientData;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 
@@ -12,7 +12,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record OathRingDataPacket(byte occupancyMask) implements CustomPacketPayload {
 
     public static final Type<OathRingDataPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "oath_ring_data"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "oath_ring_data"));
 
     public static final StreamCodec<FriendlyByteBuf, OathRingDataPacket> STREAM_CODEC =
             StreamCodec.of(OathRingDataPacket::write, OathRingDataPacket::read);

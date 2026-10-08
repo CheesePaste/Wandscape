@@ -22,7 +22,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -61,7 +61,7 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
             "minecraft:item_frame", "minecraft:glow_item_frame", "minecraft:painting");
 
     public static final Type<ScannerExportPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "scanner_export"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "scanner_export"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ScannerExportPacket> STREAM_CODEC =
             StreamCodec.of(ScannerExportPacket::write, ScannerExportPacket::read);
@@ -569,7 +569,7 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static String blockId(BlockState state) {
         Block block = state.getBlock();
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+        Identifier id = BuiltInRegistries.BLOCK.getKey(block);
         BlockState defaultState = block.defaultBlockState();
 
         StringBuilder props = new StringBuilder();

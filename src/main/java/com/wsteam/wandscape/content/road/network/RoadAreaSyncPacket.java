@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
@@ -42,7 +42,7 @@ public record RoadAreaSyncPacket(List<RoadEntry> roads) implements CustomPacketP
     private static final String TAG = "RoadAreaSync";
 
     public static final Type<RoadAreaSyncPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "road_area_sync"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "road_area_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RoadAreaSyncPacket> STREAM_CODEC =
             StreamCodec.of(RoadAreaSyncPacket::write, RoadAreaSyncPacket::read);

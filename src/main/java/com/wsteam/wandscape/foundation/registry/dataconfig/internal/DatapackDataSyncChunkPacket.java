@@ -3,7 +3,7 @@ package com.wsteam.wandscape.foundation.registry.dataconfig.internal;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.function.Consumer;
 
@@ -33,7 +33,7 @@ public record DatapackDataSyncChunkPacket(
     public static final int CHUNK_BYTES = 16384;
 
     public static final Type<DatapackDataSyncChunkPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "datapack_data_sync_chunk"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "datapack_data_sync_chunk"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, DatapackDataSyncChunkPacket> STREAM_CODEC =
             StreamCodec.of(DatapackDataSyncChunkPacket::write, DatapackDataSyncChunkPacket::read);

@@ -25,7 +25,7 @@ import com.wsteam.wandscape.content.task.runtime.ExecutorState;
 import com.wsteam.wandscape.content.task.runtime.TaskState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -531,7 +531,7 @@ public final class TaskPanelSyncTracker {
             return blueprintId != null ? blueprintId : "未知生产项";
         }
         if (itemOrRecipeId.startsWith("minecraft:") || itemOrRecipeId.startsWith("wandscape:")) {
-            var rl = ResourceLocation.tryParse(itemOrRecipeId);
+            var rl = Identifier.tryParse(itemOrRecipeId);
             if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) {
                 return BuiltInRegistries.ITEM.get(rl).getDescription().getString();
             }

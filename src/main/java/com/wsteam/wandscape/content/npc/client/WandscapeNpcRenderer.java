@@ -22,7 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.Vec3;
@@ -38,11 +38,11 @@ import java.util.stream.Stream;
 public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, HumanoidModel<WandscapeNpc>> {
 
     public static final ModelLayerLocation WIZARD_HAT_LAYER =
-            new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("wandscape", "wandscape_npc"), "wizard_hat");
+            new ModelLayerLocation(Identifier.fromNamespaceAndPath("wandscape", "wandscape_npc"), "wizard_hat");
 
-    private static final ResourceLocation[] TEXTURES = detectTextures();
+    private static final Identifier[] TEXTURES = detectTextures();
 
-    private static ResourceLocation[] detectTextures() {
+    private static Identifier[] detectTextures() {
         try {
             Path dir = ModList.get().getModFileById(Wandscape.MODID).getFile()
                     .findResource("assets", "wandscape", "textures", "entity", "wizard");
@@ -53,17 +53,17 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
                         .sorted()
                         .toList();
                 if (!names.isEmpty()) {
-                    ResourceLocation[] arr = new ResourceLocation[names.size()];
+                    Identifier[] arr = new Identifier[names.size()];
                     for (int i = 0; i < names.size(); i++) {
-                        arr[i] = ResourceLocation.fromNamespaceAndPath("wandscape",
+                        arr[i] = Identifier.fromNamespaceAndPath("wandscape",
                                 "textures/entity/wizard/" + names.get(i));
                     }
                     return arr;
                 }
             }
         } catch (IOException | RuntimeException ignored) {}
-        return new ResourceLocation[] {
-            ResourceLocation.fromNamespaceAndPath("wandscape", "textures/entity/wizard/wizard01.png")
+        return new Identifier[] {
+            Identifier.fromNamespaceAndPath("wandscape", "textures/entity/wizard/wizard01.png")
         };
     }
     private static final float[] DEFAULT_CAST_COLOR = {1.0f, 1.0f, 1.0f};
@@ -78,7 +78,7 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
     }
 
     @Override
-    public ResourceLocation getTextureLocation(WandscapeNpc entity) {
+    public Identifier getTextureLocation(WandscapeNpc entity) {
         int variant = entity.getSkinVariant();
         if (variant < 0 || variant >= TEXTURES.length) {
             return TEXTURES[0];

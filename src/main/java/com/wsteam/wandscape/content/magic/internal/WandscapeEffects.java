@@ -54,7 +54,7 @@ public final class WandscapeEffects {
         public FortificationEffect() {
             super(MobEffectCategory.BENEFICIAL, 0xF59E0B);
             addAttributeModifier(Attributes.ARMOR,
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("wandscape", "effect.fortification"),
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", "effect.fortification"),
                     4.0, AttributeModifier.Operation.ADD_VALUE);
         }
     }

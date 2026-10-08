@@ -4,7 +4,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.function.Consumer;
 
@@ -19,7 +19,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record GuideBookOpenPacket(String docPath) implements CustomPacketPayload {
 
     public static final Type<GuideBookOpenPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "guide_book_open"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "guide_book_open"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, GuideBookOpenPacket> STREAM_CODEC =
             StreamCodec.composite(

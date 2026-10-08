@@ -21,7 +21,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -191,7 +191,7 @@ public class ElementRecipeCategory implements IRecipeCategory<ElementRecipe> {
     private static ItemStack resolveItem(String itemId, @Nullable CompoundTag nbt) {
         if (itemId == null) return ItemStack.EMPTY;
         try {
-            ResourceLocation rl = ResourceLocation.tryParse(itemId);
+            Identifier rl = Identifier.tryParse(itemId);
             if (rl == null) return ItemStack.EMPTY;
             ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(rl));
             if (nbt != null && !nbt.isEmpty()) {

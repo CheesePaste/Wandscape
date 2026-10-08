@@ -12,7 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -353,7 +353,7 @@ public class WandscapeBlockOps implements BlockOps {
                 }
             }
 
-            ResourceLocation rl = ResourceLocation.tryParse(blockId);
+            Identifier rl = Identifier.tryParse(blockId);
             if (rl == null) return null;
             Block block = BuiltInRegistries.BLOCK.getOptional(rl).orElse(null);
             if (block == null) return null;

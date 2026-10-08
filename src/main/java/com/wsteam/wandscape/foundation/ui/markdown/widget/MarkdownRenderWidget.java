@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
@@ -239,8 +239,8 @@ public class MarkdownRenderWidget extends AbstractWidget {
 
             if (y + imgH >= getY() && y <= getY() + getHeight()) {
                 try {
-                    ResourceLocation tex = ResourceLocation.parse(resourceLocation);
-                    ResourceLocation activeTex = com.wsteam.wandscape.foundation.ui.markdown.texture.MarkdownTextureManager.getActiveTexture(tex);
+                    Identifier tex = Identifier.parse(resourceLocation);
+                    Identifier activeTex = com.wsteam.wandscape.foundation.ui.markdown.texture.MarkdownTextureManager.getActiveTexture(tex);
                     g.blit(activeTex, imgX, y, 0.0f, 0.0f, imgW, imgH, imgW, imgH);
                     // Gold border frame
                     g.renderOutline(imgX - 1, y - 1, imgW + 2, imgH + 2, MedievalColors.BORDER_GOLD_DARK);

@@ -17,7 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -42,7 +42,7 @@ public record RequestProductionTaskPacket(
     private static final String TAG = "RequestProductionTaskPacket";
 
     public static final Type<RequestProductionTaskPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "request_production_task"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "request_production_task"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RequestProductionTaskPacket> STREAM_CODEC =
             StreamCodec.of(RequestProductionTaskPacket::write, RequestProductionTaskPacket::read);

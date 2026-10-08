@@ -11,7 +11,7 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
@@ -29,7 +29,7 @@ public record NpcDismissPacket(int entityId) implements CustomPacketPayload {
     private static final String TAG = "NpcDismissPacket";
 
     public static final Type<NpcDismissPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "npc_dismiss"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "npc_dismiss"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NpcDismissPacket> STREAM_CODEC =
             StreamCodec.of(NpcDismissPacket::write, NpcDismissPacket::read);

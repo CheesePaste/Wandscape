@@ -19,7 +19,7 @@ import com.wsteam.wandscape.api.WandscapeApis;
 import com.wsteam.wandscape.content.tourist.entity.TouristEntity;
 import com.wsteam.wandscape.content.tourist.network.TouristBubblePacket;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -717,7 +717,7 @@ public class TouristMoveGoal extends Goal {
 
     /** 游客用餐手持的食物栈（非法 id 回退面包）。 */
     private net.minecraft.world.item.ItemStack heldFoodStack() {
-        ResourceLocation rl = ResourceLocation.tryParse(tourist.getHeldFoodItem());
+        Identifier rl = Identifier.tryParse(tourist.getHeldFoodItem());
         var item = rl != null ? net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl) : null;
         if (item == null || item == net.minecraft.world.item.Items.AIR) {
             item = net.minecraft.world.item.Items.BREAD;

@@ -7,7 +7,7 @@ import com.wsteam.wandscape.content.tourist.entity.TouristEntity;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -22,7 +22,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record OverviewEntityInteractPacket(int entityId) implements CustomPacketPayload {
 
     public static final Type<OverviewEntityInteractPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "overview_entity_interact"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "overview_entity_interact"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, OverviewEntityInteractPacket> STREAM_CODEC =
             StreamCodec.of(OverviewEntityInteractPacket::write, OverviewEntityInteractPacket::read);

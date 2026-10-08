@@ -22,7 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -48,7 +48,7 @@ public record TaskQueueModifyPacket(
     private static final String TAG = "TaskQueueModifyPacket";
 
     public static final Type<TaskQueueModifyPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "task_queue_modify"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "task_queue_modify"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TaskQueueModifyPacket> STREAM_CODEC =
             StreamCodec.of(TaskQueueModifyPacket::write, TaskQueueModifyPacket::read);

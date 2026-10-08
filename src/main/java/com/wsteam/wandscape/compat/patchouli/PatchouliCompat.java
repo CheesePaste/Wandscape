@@ -1,7 +1,7 @@
 package com.wsteam.wandscape.compat.patchouli;
 
 import com.wsteam.wandscape.foundation.log.Log;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 
@@ -16,7 +16,7 @@ public final class PatchouliCompat {
 
     private static final String TAG = "PatchouliCompat";
     public static final String MOD_ID = "patchouli";
-    public static final ResourceLocation BOOK_ID = ResourceLocation.fromNamespaceAndPath("wandscape", "guide");
+    public static final Identifier BOOK_ID = Identifier.fromNamespaceAndPath("wandscape", "guide");
 
     private static boolean loaded = false;
 

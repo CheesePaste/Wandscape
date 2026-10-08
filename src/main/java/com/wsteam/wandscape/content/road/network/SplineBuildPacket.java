@@ -14,7 +14,7 @@ import com.wsteam.wandscape.content.task.engine.pool.TaskRequest;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 
@@ -26,7 +26,7 @@ public record SplineBuildPacket(String tilesJson, String splineJson) implements 
     private static final String TAG = "SplineBuildPacket";
 
     public static final Type<SplineBuildPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "spline_build"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "spline_build"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SplineBuildPacket> STREAM_CODEC =
             StreamCodec.of(SplineBuildPacket::write, SplineBuildPacket::read);

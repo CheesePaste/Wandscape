@@ -5,7 +5,7 @@ import com.wsteam.wandscape.api.NpcMainHandApi;
 import com.wsteam.wandscape.content.items.magic.wand.item.WandItem;
 import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,7 +33,7 @@ public final class NpcMainHandApiImpl implements NpcMainHandApi {
     /** 纯数据入口：整合包/数据包把物品 id 加进此标签即可放行，免写 Java。 */
     private static final TagKey<Item> MAGE_MAIN_HAND_TOOLS =
             TagKey.create(Registries.ITEM,
-                    ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "mage_main_hand_tools"));
+                    Identifier.fromNamespaceAndPath(Wandscape.MODID, "mage_main_hand_tools"));
 
     private final List<Predicate<ItemStack>> allowed = new CopyOnWriteArrayList<>();
 

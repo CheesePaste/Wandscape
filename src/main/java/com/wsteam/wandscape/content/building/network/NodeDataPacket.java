@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.function.Consumer;
 
@@ -27,7 +27,7 @@ public record NodeDataPacket(
     private static final String TAG = "NodeDataPacket";
 
     public static final Type<NodeDataPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "node_data"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "node_data"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NodeDataPacket> STREAM_CODEC =
             StreamCodec.of(NodeDataPacket::write, NodeDataPacket::read);

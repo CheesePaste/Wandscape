@@ -8,7 +8,7 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import com.wsteam.wandscape.content.road.core.RoadEdge;
 import com.wsteam.wandscape.content.road.engine.RoadSavedData;
@@ -27,7 +27,7 @@ public record RoadWithdrawPacket(UUID edgeId) implements CustomPacketPayload {
     private static final String TAG = "RoadWithdrawPacket";
 
     public static final Type<RoadWithdrawPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "road_withdraw"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "road_withdraw"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RoadWithdrawPacket> STREAM_CODEC =
             StreamCodec.of(RoadWithdrawPacket::write, RoadWithdrawPacket::read);

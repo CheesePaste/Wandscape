@@ -5,7 +5,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 
@@ -15,7 +15,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record CompassTargetPacket(boolean hasTarget, @Nullable GlobalPos target) implements CustomPacketPayload {
 
     public static final Type<CompassTargetPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "compass_target"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "compass_target"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, CompassTargetPacket> STREAM_CODEC =
             StreamCodec.of(CompassTargetPacket::write, CompassTargetPacket::read);

@@ -6,7 +6,7 @@ import com.wsteam.wandscape.content.road.client.studio.RoadStudioOverlay;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
@@ -17,7 +17,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record RoadStudioEnterPacket(boolean enter) implements CustomPacketPayload {
 
     public static final Type<RoadStudioEnterPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "road_studio_enter"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "road_studio_enter"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RoadStudioEnterPacket> STREAM_CODEC =
             StreamCodec.of(RoadStudioEnterPacket::write, RoadStudioEnterPacket::read);

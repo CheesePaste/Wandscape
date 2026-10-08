@@ -3,7 +3,7 @@ package com.wsteam.wandscape.content.colony.network;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
@@ -16,7 +16,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record ColonyNameUpdatePacket(UUID colonyId, String name) implements CustomPacketPayload {
 
     public static final Type<ColonyNameUpdatePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "colony_name_update"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "colony_name_update"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ColonyNameUpdatePacket> STREAM_CODEC =
             StreamCodec.of(ColonyNameUpdatePacket::write, ColonyNameUpdatePacket::read);

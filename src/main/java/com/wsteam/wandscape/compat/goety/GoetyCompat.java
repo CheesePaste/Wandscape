@@ -4,7 +4,7 @@ import com.Polarice3.Goety.api.entities.IOwned;
 import com.wsteam.wandscape.api.NpcMainHandApi;
 import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,7 +31,7 @@ public final class GoetyCompat {
      * 门控的同一数据源。纯标签、零引用 Goety 类。
      */
     public static final TagKey<Item> WANDS_TAG =
-            TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(MOD_ID, "wands"));
+            TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "wands"));
 
     private static boolean loaded = false;
 

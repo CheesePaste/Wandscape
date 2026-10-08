@@ -15,7 +15,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -40,7 +40,7 @@ public final class OverviewRenderer {
     private static final String TAG = "OverviewRenderer";
 
     /** Vanilla crosshair sprite — same one {@code Gui.renderCrosshair} blits. */
-    private static final ResourceLocation CROSSHAIR = ResourceLocation.withDefaultNamespace("hud/crosshair");
+    private static final Identifier CROSSHAIR = Identifier.withDefaultNamespace("hud/crosshair");
     private static final int CROSSHAIR_SIZE = 15;
 
     // White (#FFFFFFFF) — no color semantics

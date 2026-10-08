@@ -53,7 +53,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -73,7 +73,7 @@ import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -647,7 +647,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
                 if (vanillaAttr == null) continue;
                 var inst = getAttribute(vanillaAttr);
                 if (inst != null) {
-                    ResourceLocation modId = ResourceLocation.fromNamespaceAndPath(
+                    Identifier modId = Identifier.fromNamespaceAndPath(
                             Wandscape.MODID, "iron_armor_" + vanillaSlot.getName() + "_" + type.name().toLowerCase(Locale.ROOT));
                     inst.removeModifier(modId);
                 }
@@ -662,7 +662,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
                     if (vanillaAttr == null) continue;
                     var inst = getAttribute(vanillaAttr);
                     if (inst != null) {
-                        ResourceLocation modId = ResourceLocation.fromNamespaceAndPath(
+                        Identifier modId = Identifier.fromNamespaceAndPath(
                                 Wandscape.MODID, "iron_armor_" + vanillaSlot.getName() + "_" + mod.type().name().toLowerCase(Locale.ROOT));
                         var op = (mod.operation() == com.wsteam.wandscape.content.npc.types.ModifierOperation.MULTIPLY_BASE)
                                 ? net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_BASE
@@ -703,7 +703,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             if (vanillaAttr == null) continue;
             var inst = getAttribute(vanillaAttr);
             if (inst == null) continue;
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(
+            Identifier id = Identifier.fromNamespaceAndPath(
                     Wandscape.MODID, "wand_" + presetId + "_" + mod.type().name().toLowerCase(Locale.ROOT));
             inst.removeModifier(id);
             net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation op =
@@ -720,7 +720,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     }
 
     /** 当前已桥接的法杖修饰符（属性 + 唯一 id），换法杖/卸下时据此撤销。 */
-    private record WandMod(Holder<Attribute> attr, ResourceLocation id) {}
+    private record WandMod(Holder<Attribute> attr, Identifier id) {}
 
     private final List<WandMod> activeWandMods = new ArrayList<>();
 
@@ -1784,7 +1784,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             // 刷怪蛋生成的殖民地法师不自动装备起始战斗魔法——起始法术是殖民地创建的基建奖励，
             // 不是法师物种属性；敌对测试法师（EvilMage，isColonyNpc=false）保留默认装备作实战测试目标。
             if (EquippedMagicComponent.shouldSeedDefaults(spellbookLoaded, !equippedMagic.isEmpty(),
-                    getSpawnType() == MobSpawnType.SPAWN_EGG, isColonyNpc())) {
+                    getSpawnType() == EntitySpawnReason.SPAWN_EGG, isColonyNpc())) {
                 for (String defaultSpell : EquippedMagicComponent.DEFAULT_EQUIP) {
                     String cat = SpellbookLoader.equippableCategoryOf(defaultSpell);
                     if (cat != null) {

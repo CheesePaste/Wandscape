@@ -9,7 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -29,7 +29,7 @@ public record TownHallWarehouseRequestPacket(BlockPos buildingPos, UUID colonyId
     private static final String TAG = "TownHallWarehouseRequest";
 
     public static final Type<TownHallWarehouseRequestPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "town_hall_warehouse_request"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "town_hall_warehouse_request"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TownHallWarehouseRequestPacket> STREAM_CODEC =
             StreamCodec.of(TownHallWarehouseRequestPacket::write, TownHallWarehouseRequestPacket::read);

@@ -133,7 +133,7 @@ public final class WandscapePanelOverlay {
         int startY = y + 8;
         int totalIconH = SIDEBAR_ICON_S + SIDEBAR_GAP;
 
-        net.minecraft.resources.ResourceLocation[] tabIcons = {
+        net.minecraft.resources.Identifier[] tabIcons = {
             WandscapeTheme.ICON_TAB_BUILD,
             WandscapeTheme.ICON_TAB_ROAD,
             WandscapeTheme.ICON_TAB_EDITOR,

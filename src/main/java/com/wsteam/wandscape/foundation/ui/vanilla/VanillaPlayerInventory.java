@@ -2,7 +2,7 @@ package com.wsteam.wandscape.foundation.ui.vanilla;
 import com.wsteam.wandscape.content.task.ecs.World;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
@@ -28,8 +28,8 @@ public final class VanillaPlayerInventory {
     public static final int SLOT = 18;
     public static final int INVENTORY_X = 8;
 
-    private static final ResourceLocation INVENTORY_TEXTURE =
-            ResourceLocation.withDefaultNamespace("textures/gui/container/inventory.png");
+    private static final Identifier INVENTORY_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
 
     private VanillaPlayerInventory() {
     }

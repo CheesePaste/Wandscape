@@ -134,10 +134,10 @@ public class NpcStrategyMenu extends AbstractContainerMenu {
 
     /** 任意槽操作（放卷轴/取出/Shift/拖拽）后重建装备态写回 NPC。 */
     @Override
-    public void clicked(int slotId, int dragType, net.minecraft.world.inventory.ClickType clickType, Player player) {
+    public void clicked(int slotId, int dragType, net.minecraft.world.inventory.ContainerInput clickType, Player player) {
         // 服务端权威防绕过：手持第三方卷轴/聚晶直接点已占策略槽（换走非同类条目 → 同类占用净增）且
         // 突破门控时整吞本次点击——物品留在光标不入槽。空槽放入/Shift 由 mayPlace 拦（见 SpellSlot）。
-        if (clickType == net.minecraft.world.inventory.ClickType.PICKUP
+        if (clickType == net.minecraft.world.inventory.ContainerInput.PICKUP
                 && slotId >= 0 && slotId < SPELL_SLOT_COUNT
                 && !spellSlots.getItem(slotId).isEmpty()
                 && gateReasonForCarried(slotId) != null) {
@@ -149,8 +149,8 @@ public class NpcStrategyMenu extends AbstractContainerMenu {
         // 源槽在玩家背包（索引 ≥ SPELL_SLOT_COUNT），范围判定不命中——必须按 clickType 捕获，
         // 否则 Shift 放的卷轴不会写回 equippedMagic，退出重进即丢失。
         if (slotId >= 0 && slotId < SPELL_SLOT_COUNT
-                || clickType == net.minecraft.world.inventory.ClickType.QUICK_MOVE
-                || clickType == net.minecraft.world.inventory.ClickType.QUICK_CRAFT) {
+                || clickType == net.minecraft.world.inventory.ContainerInput.QUICK_MOVE
+                || clickType == net.minecraft.world.inventory.ContainerInput.QUICK_CRAFT) {
             syncEquipped();
         }
     }

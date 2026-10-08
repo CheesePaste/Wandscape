@@ -4,7 +4,7 @@ import com.wsteam.wandscape.content.task.ecs.World;
 import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.api.ElementApi;
 import com.wsteam.wandscape.content.element.data.ElementType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -48,7 +48,7 @@ public class ElementApiImpl implements ElementApi {
 
     @Override
     public String elementItemId(ElementType type) {
-        return ResourceLocation.fromNamespaceAndPath(Wandscape.MODID, "element_" + type.getId()).toString();
+        return Identifier.fromNamespaceAndPath(Wandscape.MODID, "element_" + type.getId()).toString();
     }
 
     @Override

@@ -10,7 +10,7 @@ import com.wsteam.wandscape.api.WandscapeApis;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 
@@ -55,7 +55,7 @@ public record NpcDataPacket(
 ) implements CustomPacketPayload {
 
     public static final Type<NpcDataPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "npc_data"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "npc_data"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NpcDataPacket> STREAM_CODEC =
             StreamCodec.of(NpcDataPacket::write, NpcDataPacket::read);

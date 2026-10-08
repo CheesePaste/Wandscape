@@ -4,7 +4,7 @@ import com.wsteam.wandscape.foundation.ui.markdown.gif.GifDecoder.GifAnimation;
 import com.wsteam.wandscape.foundation.ui.markdown.gif.GifDecoder.GifFrame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
 import java.io.InputStream;
@@ -19,17 +19,17 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class GifTextureManager {
 
-    private static final Map<ResourceLocation, LoadedGif> CACHE = new ConcurrentHashMap<>();
+    private static final Map<Identifier, LoadedGif> CACHE = new ConcurrentHashMap<>();
 
-    private record LoadedGif(List<ResourceLocation> frameLocations, GifAnimation animation, long startTimeMs) {}
+    private record LoadedGif(List<Identifier> frameLocations, GifAnimation animation, long startTimeMs) {}
 
     private GifTextureManager() {}
 
     /**
-     * Get active frame ResourceLocation for a GIF resource location.
+     * Get active frame Identifier for a GIF resource location.
      * Returns the original location if it's not a GIF or failed to load.
      */
-    public static ResourceLocation getActiveFrameTexture(ResourceLocation gifLocation) {
+    public static Identifier getActiveFrameTexture(Identifier gifLocation) {
         if (!gifLocation.getPath().endsWith(".gif")) {
             return gifLocation;
         }
@@ -52,7 +52,7 @@ public final class GifTextureManager {
         return loaded.frameLocations().get(0);
     }
 
-    private static LoadedGif loadGif(ResourceLocation loc) {
+    private static LoadedGif loadGif(Identifier loc) {
         try {
             Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(loc);
             if (res.isEmpty()) {
@@ -65,10 +65,10 @@ public final class GifTextureManager {
                     return null;
                 }
 
-                List<ResourceLocation> frameLocs = new ArrayList<>();
+                List<Identifier> frameLocs = new ArrayList<>();
                 int idx = 0;
                 for (GifFrame frame : anim.frames()) {
-                    ResourceLocation frameLoc = ResourceLocation.fromNamespaceAndPath(
+                    Identifier frameLoc = Identifier.fromNamespaceAndPath(
                             loc.getNamespace(),
                             loc.getPath().replace(".gif", "_frame_" + idx + ".png")
                     );

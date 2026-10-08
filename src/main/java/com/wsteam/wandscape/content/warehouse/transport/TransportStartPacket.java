@@ -8,7 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +22,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record TransportStartPacket(ItemKey itemKey, int count, BlockPos from, TransportRoute route) implements CustomPacketPayload {
 
     public static final Type<TransportStartPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "transport_start"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "transport_start"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TransportStartPacket> STREAM_CODEC =
             StreamCodec.of(TransportStartPacket::write, TransportStartPacket::read);

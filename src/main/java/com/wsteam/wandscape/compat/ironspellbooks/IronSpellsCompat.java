@@ -4,7 +4,7 @@ import com.wsteam.wandscape.api.NpcMainHandApi;
 import com.wsteam.wandscape.foundation.log.Log;
 import io.redspace.ironsspellbooks.entity.mobs.IMagicSummon;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
@@ -39,7 +39,7 @@ public final class IronSpellsCompat {
     public static void registerAllowedMainHandItems(NpcMainHandApi api) {
         if (!loaded || api == null) return;
         TagKey<Item> staff = TagKey.create(Registries.ITEM,
-                ResourceLocation.fromNamespaceAndPath(MOD_ID, "staff"));
+                Identifier.fromNamespaceAndPath(MOD_ID, "staff"));
         api.registerAllowedItem(stack -> stack.is(staff));
     }
 

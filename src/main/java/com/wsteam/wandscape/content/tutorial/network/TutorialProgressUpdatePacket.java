@@ -4,7 +4,7 @@ import com.wsteam.wandscape.content.tutorial.data.TutorialProgressSavedData;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
@@ -17,7 +17,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record TutorialProgressUpdatePacket(boolean dismissed) implements CustomPacketPayload {
 
     public static final Type<TutorialProgressUpdatePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "tutorial_progress_update"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "tutorial_progress_update"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TutorialProgressUpdatePacket> STREAM_CODEC =
             StreamCodec.of(TutorialProgressUpdatePacket::write, TutorialProgressUpdatePacket::read);

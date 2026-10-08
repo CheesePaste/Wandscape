@@ -17,7 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
@@ -151,7 +151,7 @@ public class NpcApiImpl implements NpcApi {
         int colonyLevel = colonyApi != null ? colonyApi.getColonyLevel(colonyId) : 1;
         var candidate = NpcAttributes.roll(colonyLevel, new Random(level.random.nextLong()));
 
-        var npc = Wandscape.WANDSCAPE_NPC.get().spawn(level, spawnPos, MobSpawnType.COMMAND);
+        var npc = Wandscape.WANDSCAPE_NPC.get().spawn(level, spawnPos, EntitySpawnReason.COMMAND);
         if (npc == null) {
             Log.warn(TAG, "spawnNpc: failed to spawn at {}", spawnPos);
             return null;

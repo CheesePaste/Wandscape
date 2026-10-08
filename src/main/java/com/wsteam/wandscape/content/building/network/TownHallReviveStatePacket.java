@@ -4,7 +4,7 @@ import com.wsteam.wandscape.content.npc.internal.ReviveHandler;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -28,7 +28,7 @@ public record TownHallReviveStatePacket(UUID colonyId, int aliveNpcCount, int de
         implements CustomPacketPayload {
 
     public static final Type<TownHallReviveStatePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "town_hall_revive_state"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "town_hall_revive_state"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TownHallReviveStatePacket> STREAM_CODEC =
             StreamCodec.of(TownHallReviveStatePacket::write, TownHallReviveStatePacket::read);

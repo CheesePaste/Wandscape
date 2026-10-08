@@ -10,7 +10,7 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -27,7 +27,7 @@ public record NpcOpenCuriosPacket(int entityId) implements CustomPacketPayload {
     private static final String TAG = "NpcOpenCuriosPacket";
 
     public static final Type<NpcOpenCuriosPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "npc_open_curios"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "npc_open_curios"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NpcOpenCuriosPacket> STREAM_CODEC =
             StreamCodec.of(NpcOpenCuriosPacket::write, NpcOpenCuriosPacket::read);

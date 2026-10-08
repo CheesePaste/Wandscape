@@ -58,7 +58,7 @@ import net.minecraft.client.renderer.item.CompassItemPropertyFunction;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -478,7 +478,7 @@ public class WandscapeClient {
                 (level, stack, entity) -> CompassTargetClientCache.get();
         for (var compass : java.util.List.of(
                 Wandscape.MAGIC_COMPASS, Wandscape.ADVANCED_MAGIC_COMPASS, Wandscape.ULTIMATE_MAGIC_COMPASS)) {
-            ItemProperties.register(compass.get(), ResourceLocation.withDefaultNamespace("angle"),
+            ItemProperties.register(compass.get(), Identifier.withDefaultNamespace("angle"),
                     new CompassItemPropertyFunction(compassTarget));
         }
 

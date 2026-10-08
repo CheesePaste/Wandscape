@@ -14,7 +14,7 @@ import com.wsteam.wandscape.content.building.data.BuildingPackage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.*;
 
@@ -400,7 +400,7 @@ public final class BuildingSelectionOverlay {
                 BuildingConfig config = BuildingConfigLoader.getInstance().get(slot.id());
                 if (config != null && !locked) {
                     BuildingPreviewGifCache.request(config);
-                    ResourceLocation frameLoc = BuildingPreviewGifCache.getFrameLocation(config);
+                    Identifier frameLoc = BuildingPreviewGifCache.getFrameLocation(config);
                     if (frameLoc != null) {
                         int px = cellX + PREVIEW_PAD;
                         int py = cellY + PREVIEW_PAD;

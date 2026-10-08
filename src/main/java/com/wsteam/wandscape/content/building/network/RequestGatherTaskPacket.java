@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -36,7 +36,7 @@ public record RequestGatherTaskPacket(
     private static final String TAG = "RequestGatherTaskPacket";
 
     public static final Type<RequestGatherTaskPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "request_gather_task"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "request_gather_task"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RequestGatherTaskPacket> STREAM_CODEC =
             StreamCodec.of(RequestGatherTaskPacket::write, RequestGatherTaskPacket::read);

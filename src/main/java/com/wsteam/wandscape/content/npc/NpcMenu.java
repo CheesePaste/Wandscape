@@ -126,7 +126,7 @@ public class NpcMenu extends AbstractContainerMenu {
 
     /** 任意槽操作（拾取/放置/Shift/拖拽）后同步装备态到 NPC 实体。 */
     @Override
-    public void clicked(int slotId, int dragType, net.minecraft.world.inventory.ClickType clickType, Player player) {
+    public void clicked(int slotId, int dragType, net.minecraft.world.inventory.ContainerInput clickType, Player player) {
         super.clicked(slotId, dragType, clickType, player);
         if (npc == null || npc.isRemoved()) return;
         ItemStack stack = wandContainer.getItem(0);
@@ -244,7 +244,7 @@ public class NpcMenu extends AbstractContainerMenu {
 
         @Override
         @Nullable
-        public com.mojang.datafixers.util.Pair<net.minecraft.resources.ResourceLocation, net.minecraft.resources.ResourceLocation> getNoItemIcon() {
+        public com.mojang.datafixers.util.Pair<net.minecraft.resources.Identifier, net.minecraft.resources.Identifier> getNoItemIcon() {
             return com.mojang.datafixers.util.Pair.of(InventoryMenu.BLOCK_ATLAS, switch (equipmentSlot) {
                 case HEAD -> InventoryMenu.EMPTY_ARMOR_SLOT_HELMET;
                 case CHEST -> InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE;

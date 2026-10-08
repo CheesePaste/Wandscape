@@ -7,7 +7,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +25,7 @@ public record HotelOpenPacket(BlockPos buildingPos, UUID colonyId, UUID building
         implements CustomPacketPayload {
 
     public static final Type<HotelOpenPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "hotel_open"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "hotel_open"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, HotelOpenPacket> STREAM_CODEC =
             StreamCodec.of(HotelOpenPacket::write, HotelOpenPacket::read);

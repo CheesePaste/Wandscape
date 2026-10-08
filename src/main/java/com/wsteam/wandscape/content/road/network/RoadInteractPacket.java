@@ -13,7 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -32,7 +32,7 @@ public record RoadInteractPacket(BlockPos pos) implements CustomPacketPayload {
     private static final String TAG = "RoadInteractPacket";
 
     public static final Type<RoadInteractPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "road_interact"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "road_interact"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RoadInteractPacket> STREAM_CODEC =
             StreamCodec.of(RoadInteractPacket::write, RoadInteractPacket::read);

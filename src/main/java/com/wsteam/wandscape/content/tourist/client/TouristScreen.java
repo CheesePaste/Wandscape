@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -203,7 +203,7 @@ public class TouristScreen extends MedievalScreen {
             id = whatHappened.substring(0, sep);
             suffix = whatHappened.substring(sep);
         }
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(id));
+        var item = BuiltInRegistries.ITEM.get(Identifier.tryParse(id));
         if (item != null && item != Items.AIR) {
             return new ItemStack(item).getHoverName().copy().append(Component.literal(suffix));
         }

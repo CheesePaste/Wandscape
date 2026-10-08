@@ -5,7 +5,7 @@ import com.wsteam.wandscape.content.task.ecs.World;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -25,7 +25,7 @@ public final class ItemStackUtil {
     /** 从 registry id 解析非空 ItemStack；id 为空/无法解析时返回 EMPTY。 */
     public static ItemStack fromId(@Nullable String id) {
         if (id == null || id.isBlank()) return ItemStack.EMPTY;
-        ResourceLocation rl = ResourceLocation.tryParse(id);
+        Identifier rl = Identifier.tryParse(id);
         if (rl == null) return ItemStack.EMPTY;
         Item item = BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
         if (item == null || item == Items.AIR) return ItemStack.EMPTY;

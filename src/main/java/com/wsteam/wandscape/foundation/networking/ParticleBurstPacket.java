@@ -4,7 +4,7 @@ import com.wsteam.wandscape.content.task.ecs.World;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Consumer;
@@ -16,7 +16,7 @@ public record ParticleBurstPacket(Vec3 pos, float r, float g, float b,
                                   boolean vertical) implements CustomPacketPayload {
 
     public static final Type<ParticleBurstPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "particle_burst"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "particle_burst"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ParticleBurstPacket> STREAM_CODEC =
             StreamCodec.of(ParticleBurstPacket::write, ParticleBurstPacket::read);

@@ -2,7 +2,7 @@ package com.wsteam.wandscape.content.road.engine;
 import com.wsteam.wandscape.content.task.ecs.World;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 
@@ -22,6 +22,6 @@ public final class WandscapeTags {
         /** Blocks that count as player-built custom roads for lazy blob discovery. */
         public static final TagKey<Block> CUSTOM_ROADS = TagKey.create(
                 Registries.BLOCK,
-                ResourceLocation.fromNamespaceAndPath("wandscape", "custom_roads"));
+                Identifier.fromNamespaceAndPath("wandscape", "custom_roads"));
     }
 }

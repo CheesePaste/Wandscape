@@ -6,7 +6,7 @@ import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -26,7 +26,7 @@ public record NpcTogglePacket(int entityId, String flag, boolean enabled) implem
     public static final String FLAG_AUTO_PICKUP = "auto_pickup";
 
     public static final Type<NpcTogglePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "npc_toggle"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "npc_toggle"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NpcTogglePacket> STREAM_CODEC =
             StreamCodec.of(NpcTogglePacket::write, NpcTogglePacket::read);

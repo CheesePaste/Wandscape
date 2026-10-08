@@ -6,7 +6,7 @@ import com.wsteam.wandscape.api.WandscapeApis;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
@@ -21,7 +21,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record TownHallNameStylePacket(UUID colonyId, int namingStyle) implements CustomPacketPayload {
 
     public static final Type<TownHallNameStylePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "town_hall_name_style"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "town_hall_name_style"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TownHallNameStylePacket> STREAM_CODEC =
             StreamCodec.of(TownHallNameStylePacket::write, TownHallNameStylePacket::read);

@@ -18,7 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -44,7 +44,7 @@ public record ProjectionPlacePacket(
     private static final String TAG = "ProjectionPlacePacket";
 
     public static final Type<ProjectionPlacePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "projection_place"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "projection_place"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ProjectionPlacePacket> STREAM_CODEC =
             StreamCodec.of(ProjectionPlacePacket::write, ProjectionPlacePacket::read);

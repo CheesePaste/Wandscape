@@ -22,7 +22,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -197,7 +197,7 @@ public class WorkstationScreen extends MedievalScreen {
                 boolean isLocked = "colony".equals(item.lockedReason());
                 boolean canAfford = !isLocked && item.maxAffordable() > 0;
 
-                var registryItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(item.outputItem()));
+                var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(item.outputItem()));
                 if (registryItem != null && registryItem != Items.AIR) {
                     g.renderItem(new ItemStack(registryItem), x, y + 1);
                 }
@@ -425,7 +425,7 @@ public class WorkstationScreen extends MedievalScreen {
 
     /** 分解列表图标/悬停：仓库载荷是完整物品序列化（ItemKey 语义），解码还原全组件。 */
     private static ItemStack decomposeDisplay(DecomposableEntry entry) {
-        var registryItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(entry.itemId()));
+        var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(entry.itemId()));
         if (registryItem == null || registryItem == Items.AIR) return ItemStack.EMPTY;
         var level = Minecraft.getInstance().level;
         if (level == null) return new ItemStack(registryItem, 1);

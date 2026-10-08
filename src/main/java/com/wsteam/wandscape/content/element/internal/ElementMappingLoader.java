@@ -7,7 +7,7 @@ import com.wsteam.wandscape.foundation.registry.dataconfig.internal.WandscapeDat
 import com.wsteam.wandscape.content.element.data.ElementType;
 import com.wsteam.wandscape.foundation.registry.WandscapeDataRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -73,14 +73,14 @@ public class ElementMappingLoader {
      * Shared by shop sale profit and workstation decomposition.
      */
     public Map<ElementType, Long> getItemElementValue(String itemId) {
-        ResourceLocation rl = ResourceLocation.tryParse(itemId);
+        Identifier rl = Identifier.tryParse(itemId);
         if (rl == null) return Map.of();
         Item item = BuiltInRegistries.ITEM.get(rl);
         return getItemBuildCost(item);
     }
 
     private ElementMappingConfig findConfig(BlockState state) {
-        ResourceLocation key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        Identifier key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         String blockId = key.toString();
         ElementMappingConfig rc = runtimeConfig(blockId);
         if (rc != null) return rc;

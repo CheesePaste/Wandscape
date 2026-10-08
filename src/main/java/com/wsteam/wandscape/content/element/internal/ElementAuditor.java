@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -79,7 +79,7 @@ public class ElementAuditor {
         List<String> missingBlocks = new ArrayList<>();
         List<String> missingItems = new ArrayList<>();
 
-        for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
+        for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
             String itemId = id.toString();
             if (seedIds.contains(itemId) || mappedIds.contains(itemId)) continue;
             if (itemId.equals("minecraft:air")) continue;

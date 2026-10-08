@@ -8,7 +8,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -33,7 +33,7 @@ public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String crea
     public record MageCandidate(UUID npcId, String name, boolean idle) {}
 
     public static final Type<MageHutDataPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "mage_hut_data"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "mage_hut_data"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MageHutDataPacket> STREAM_CODEC =
             StreamCodec.of(MageHutDataPacket::write, MageHutDataPacket::read);

@@ -9,7 +9,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -27,7 +27,7 @@ public record NpcOpenEquipPacket(int entityId) implements CustomPacketPayload {
     private static final String TAG = "NpcOpenEquipPacket";
 
     public static final Type<NpcOpenEquipPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "npc_open_equip"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "npc_open_equip"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NpcOpenEquipPacket> STREAM_CODEC =
             StreamCodec.of(NpcOpenEquipPacket::write, NpcOpenEquipPacket::read);

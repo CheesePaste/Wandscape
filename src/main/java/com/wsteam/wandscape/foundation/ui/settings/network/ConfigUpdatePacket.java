@@ -8,7 +8,7 @@ import com.wsteam.wandscape.foundation.ui.settings.SettingsRegistry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -37,7 +37,7 @@ public record ConfigUpdatePacket(String path, String value) implements CustomPac
     private static final String DISABLED_PACKAGES = "building.disabledPackages";
 
     public static final Type<ConfigUpdatePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "config_update"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "config_update"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ConfigUpdatePacket> STREAM_CODEC =
             StreamCodec.of(ConfigUpdatePacket::write, ConfigUpdatePacket::read);

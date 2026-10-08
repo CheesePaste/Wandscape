@@ -18,7 +18,7 @@ import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.api.WandscapeApis;
 import com.wsteam.wandscape.content.tourist.internal.HotelStayHandler;
 import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ServerPlayer;
@@ -44,37 +44,37 @@ public final class AchievementService {
     private static final String TAG = "AchievementService";
 
     // ---- Advancement ids (must match data/wandscape/advancement/<id>.json) ----
-    private static final ResourceLocation START = loc("start");
-    private static final ResourceLocation HAMLET = loc("hamlet");
-    private static final ResourceLocation TOWN = loc("town");
-    private static final ResourceLocation PROSPEROUS_TOWN = loc("prosperous_town");
-    private static final ResourceLocation BIG_TOWN = loc("big_town");
-    private static final ResourceLocation LEVEL_UP = loc("level_up");
-    private static final ResourceLocation RENOWNED = loc("renowned");
-    private static final ResourceLocation WELL_KNOWN = loc("well_known");
-    private static final ResourceLocation FAMOUS = loc("famous");
-    private static final ResourceLocation LEGENDARY = loc("legendary");
-    private static final ResourceLocation FULLY_STOCKED = loc("fully_stocked");
-    private static final ResourceLocation FULL_HOUSE = loc("full_house");
-    private static final ResourceLocation GRAND_WONDER = loc("grand_wonder");
-    private static final ResourceLocation HERO_OF_WANDSCAPE = loc("hero_of_wandscape");
-    private static final ResourceLocation FIRST_VISITOR = loc("first_visitor");
-    private static final ResourceLocation GUEST_OF_HONOR = loc("guest_of_honor");
-    private static final ResourceLocation OVERNIGHT_GUEST = loc("overnight_guest");
-    private static final ResourceLocation BUSTLING = loc("bustling");
-    private static final ResourceLocation TOURIST_BOOM = loc("tourist_boom");
-    private static final ResourceLocation RUSH_HOUR = loc("rush_hour");
-    private static final ResourceLocation WIZARDS_INTEREST = loc("a_wizards_interest");
-    private static final ResourceLocation NEW_RECRUIT = loc("new_recruit");
-    private static final ResourceLocation RISING_FORCE = loc("rising_force");
-    private static final ResourceLocation FULL_ROSTER = loc("full_roster");
-    private static final ResourceLocation FULL_COFFERS = loc("full_coffers");
-    private static final ResourceLocation DRAGONS_HOARD = loc("dragons_hoard");
-    private static final ResourceLocation FIRST_ROADS = loc("first_roads");
-    private static final ResourceLocation WELL_CONNECTED = loc("well_connected");
-    private static final ResourceLocation MASTER_BUILDER = loc("master_builder");
-    private static final ResourceLocation RAID_VETERAN = loc("raid_veteran");
-    private static final ResourceLocation STEADY_HAND = loc("steady_hand");
+    private static final Identifier START = loc("start");
+    private static final Identifier HAMLET = loc("hamlet");
+    private static final Identifier TOWN = loc("town");
+    private static final Identifier PROSPEROUS_TOWN = loc("prosperous_town");
+    private static final Identifier BIG_TOWN = loc("big_town");
+    private static final Identifier LEVEL_UP = loc("level_up");
+    private static final Identifier RENOWNED = loc("renowned");
+    private static final Identifier WELL_KNOWN = loc("well_known");
+    private static final Identifier FAMOUS = loc("famous");
+    private static final Identifier LEGENDARY = loc("legendary");
+    private static final Identifier FULLY_STOCKED = loc("fully_stocked");
+    private static final Identifier FULL_HOUSE = loc("full_house");
+    private static final Identifier GRAND_WONDER = loc("grand_wonder");
+    private static final Identifier HERO_OF_WANDSCAPE = loc("hero_of_wandscape");
+    private static final Identifier FIRST_VISITOR = loc("first_visitor");
+    private static final Identifier GUEST_OF_HONOR = loc("guest_of_honor");
+    private static final Identifier OVERNIGHT_GUEST = loc("overnight_guest");
+    private static final Identifier BUSTLING = loc("bustling");
+    private static final Identifier TOURIST_BOOM = loc("tourist_boom");
+    private static final Identifier RUSH_HOUR = loc("rush_hour");
+    private static final Identifier WIZARDS_INTEREST = loc("a_wizards_interest");
+    private static final Identifier NEW_RECRUIT = loc("new_recruit");
+    private static final Identifier RISING_FORCE = loc("rising_force");
+    private static final Identifier FULL_ROSTER = loc("full_roster");
+    private static final Identifier FULL_COFFERS = loc("full_coffers");
+    private static final Identifier DRAGONS_HOARD = loc("dragons_hoard");
+    private static final Identifier FIRST_ROADS = loc("first_roads");
+    private static final Identifier WELL_CONNECTED = loc("well_connected");
+    private static final Identifier MASTER_BUILDER = loc("master_builder");
+    private static final Identifier RAID_VETERAN = loc("raid_veteran");
+    private static final Identifier STEADY_HAND = loc("steady_hand");
 
     /** Periodic full re-scan interval in ticks. Safety net for the hotel-full condition
      *  (no event) and for re-granting to players who log in later. */
@@ -328,7 +328,7 @@ public final class AchievementService {
 
     // ---- Granting ----
 
-    private static void grant(@javax.annotation.Nullable UUID colonyId, ResourceLocation id) {
+    private static void grant(@javax.annotation.Nullable UUID colonyId, Identifier id) {
         if (colonyId == null) return;
         ColonyApi colonyApi = WandscapeApis.getColonyApiSilently();
         if (colonyApi == null) return;
@@ -369,7 +369,7 @@ public final class AchievementService {
         }
     }
 
-    private static ResourceLocation loc(String path) {
-        return ResourceLocation.fromNamespaceAndPath("wandscape", path);
+    private static Identifier loc(String path) {
+        return Identifier.fromNamespaceAndPath("wandscape", path);
     }
 }

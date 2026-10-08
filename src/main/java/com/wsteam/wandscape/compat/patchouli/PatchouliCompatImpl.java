@@ -1,6 +1,6 @@
 package com.wsteam.wandscape.compat.patchouli;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import vazkii.patchouli.api.PatchouliAPI;
 
 import java.util.HashMap;
@@ -12,7 +12,7 @@ import java.util.Map;
  */
 final class PatchouliCompatImpl {
 
-    private static final Map<String, ResourceLocation> DOC_TO_ENTRY = new HashMap<>();
+    private static final Map<String, Identifier> DOC_TO_ENTRY = new HashMap<>();
 
     static {
         // 与 gen_patchouli.py 生成的分类与条目保持一致。
@@ -101,7 +101,7 @@ final class PatchouliCompatImpl {
         if (DOC_TO_ENTRY.containsKey(docName)) {
             return;
         }
-        ResourceLocation entryId = ResourceLocation.fromNamespaceAndPath("wandscape", category + "/" + docName);
+        Identifier entryId = Identifier.fromNamespaceAndPath("wandscape", category + "/" + docName);
         DOC_TO_ENTRY.put(docName, entryId);
         if (docName.endsWith("_guide")) {
             String alias = docName.substring(0, docName.length() - "_guide".length());
@@ -119,7 +119,7 @@ final class PatchouliCompatImpl {
             return;
         }
 
-        ResourceLocation entryId = DOC_TO_ENTRY.get(docPath);
+        Identifier entryId = DOC_TO_ENTRY.get(docPath);
         if (entryId != null) {
             PatchouliAPI.get().openBookEntry(PatchouliCompat.BOOK_ID, entryId, 0);
         } else {
@@ -132,7 +132,7 @@ final class PatchouliCompatImpl {
         if (PatchouliAPI.get().isStub()) {
             return false;
         }
-        ResourceLocation openGui = PatchouliAPI.get().getOpenBookGui();
+        Identifier openGui = PatchouliAPI.get().getOpenBookGui();
         return PatchouliCompat.BOOK_ID.equals(openGui);
     }
 }

@@ -9,7 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -29,7 +29,7 @@ public record OpenWarehousePacket(BlockPos buildingPos)
     private static final String TAG = "OpenWarehouse";
 
     public static final Type<OpenWarehousePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "open_warehouse"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "open_warehouse"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenWarehousePacket> STREAM_CODEC =
             StreamCodec.of(OpenWarehousePacket::write, OpenWarehousePacket::read);

@@ -4,7 +4,7 @@ import com.wsteam.wandscape.content.colony.ColonySavedData;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
@@ -18,7 +18,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record TownHallTouristSpawnPacket(UUID colonyId, boolean enabled) implements CustomPacketPayload {
 
     public static final Type<TownHallTouristSpawnPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "town_hall_tourist_spawn"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "town_hall_tourist_spawn"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TownHallTouristSpawnPacket> STREAM_CODEC =
             StreamCodec.of(TownHallTouristSpawnPacket::write, TownHallTouristSpawnPacket::read);

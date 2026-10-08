@@ -7,7 +7,7 @@ import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
@@ -339,7 +339,7 @@ public class ElementValueGenerator {
         List<ItemWithValues> results = new ArrayList<>();
         for (var entry : finalValues.entrySet()) {
             String itemId = entry.getKey();
-            ResourceLocation rl = ResourceLocation.tryParse(itemId);
+            Identifier rl = Identifier.tryParse(itemId);
             if (rl == null) continue;
             Item item = BuiltInRegistries.ITEM.get(rl);
             boolean isBlock = BuiltInRegistries.BLOCK.containsKey(rl);

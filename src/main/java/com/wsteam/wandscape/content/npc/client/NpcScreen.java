@@ -23,7 +23,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -45,8 +45,8 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> implements Repla
     private static final int CLOSE_H = 14;
     private static final int GLASS_TOP = 0xBB483828;
     private static final int GLASS_BOTTOM = 0xBB1E1410;
-    private static final ResourceLocation INVENTORY_TEXTURE =
-            ResourceLocation.withDefaultNamespace("textures/gui/container/inventory.png");
+    private static final Identifier INVENTORY_TEXTURE =
+            Identifier.withDefaultNamespace("textures/gui/container/inventory.png");
 
     // NPC 数据
     /** 实体 id：客户端构造时未知（-1），经 NpcDataPacket.apply 更新。 */

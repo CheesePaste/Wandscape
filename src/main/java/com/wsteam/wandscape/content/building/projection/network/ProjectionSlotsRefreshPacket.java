@@ -5,7 +5,7 @@ import com.wsteam.wandscape.content.building.projection.data.BuildingSlot;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +23,7 @@ public record ProjectionSlotsRefreshPacket(
     private static final String TAG = "ProjectionSlotsRefreshPacket";
 
     public static final Type<ProjectionSlotsRefreshPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "projection_slots_refresh"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "projection_slots_refresh"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ProjectionSlotsRefreshPacket> STREAM_CODEC =
             StreamCodec.of(ProjectionSlotsRefreshPacket::write, ProjectionSlotsRefreshPacket::read);

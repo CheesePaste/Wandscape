@@ -5,7 +5,7 @@ import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
@@ -26,7 +26,7 @@ public record TaskManagementActionPacket(
     public static final String ACTION_SET_PRIORITY = "SET_PRIORITY";
 
     public static final Type<TaskManagementActionPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "task_management_action"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "task_management_action"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TaskManagementActionPacket> STREAM_CODEC =
             StreamCodec.of(TaskManagementActionPacket::write, TaskManagementActionPacket::read);

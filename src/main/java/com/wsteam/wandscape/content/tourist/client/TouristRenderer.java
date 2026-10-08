@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -28,12 +28,12 @@ import java.util.List;
 import java.util.stream.Stream;
 public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristHumanoidModel> {
 
-    private static final ResourceLocation[] TOURIST_TEXTURES = detectTextures(
+    private static final Identifier[] TOURIST_TEXTURES = detectTextures(
             "textures/entity/tourist");
-    private static final ResourceLocation[] WIZARD_TEXTURES = detectTextures(
+    private static final Identifier[] WIZARD_TEXTURES = detectTextures(
             "textures/entity/wizard");
 
-    private static ResourceLocation[] detectTextures(String subPath) {
+    private static Identifier[] detectTextures(String subPath) {
         try {
             Path dir = ModList.get().getModFileById(Wandscape.MODID).getFile()
                     .findResource("assets", "wandscape", subPath);
@@ -44,17 +44,17 @@ public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristH
                         .sorted()
                         .toList();
                 if (!names.isEmpty()) {
-                    ResourceLocation[] arr = new ResourceLocation[names.size()];
+                    Identifier[] arr = new Identifier[names.size()];
                     for (int i = 0; i < names.size(); i++) {
-                        arr[i] = ResourceLocation.fromNamespaceAndPath("wandscape",
+                        arr[i] = Identifier.fromNamespaceAndPath("wandscape",
                                 subPath + "/" + names.get(i));
                     }
                     return arr;
                 }
             }
         } catch (IOException | RuntimeException ignored) {}
-        return new ResourceLocation[] {
-            ResourceLocation.fromNamespaceAndPath("wandscape", subPath + "/fallback.png")
+        return new Identifier[] {
+            Identifier.fromNamespaceAndPath("wandscape", subPath + "/fallback.png")
         };
     }
 
@@ -123,7 +123,7 @@ public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristH
     }
 
     @Override
-    public ResourceLocation getTextureLocation(TouristEntity entity) {
+    public Identifier getTextureLocation(TouristEntity entity) {
         int variant = entity.getSkinVariant();
         boolean isMage = entity.isMage();
 

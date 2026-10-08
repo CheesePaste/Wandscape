@@ -5,7 +5,7 @@ import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 import java.util.UUID;
@@ -30,7 +30,7 @@ public record ColonyStatsSyncPacket(
 ) implements CustomPacketPayload {
 
     public static final Type<ColonyStatsSyncPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "colony_stats_sync"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "colony_stats_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ColonyStatsSyncPacket> STREAM_CODEC =
             StreamCodec.of(ColonyStatsSyncPacket::write, ColonyStatsSyncPacket::read);

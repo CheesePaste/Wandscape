@@ -4,7 +4,7 @@ import com.wsteam.wandscape.content.task.types.EntityId;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 import java.util.function.Consumer;
@@ -18,7 +18,7 @@ public record TouristBubblePacket(
 ) implements CustomPacketPayload {
 
     public static final Type<TouristBubblePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "tourist_bubble"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "tourist_bubble"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TouristBubblePacket> STREAM_CODEC =
             StreamCodec.of(TouristBubblePacket::write, TouristBubblePacket::read);

@@ -9,7 +9,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.item.Item;
@@ -73,7 +73,7 @@ public class WandItem extends Item {
                         case ADDITION -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE;
                         case MULTIPLY_BASE -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_BASE;
                     };
-            ResourceLocation modId = ResourceLocation.fromNamespaceAndPath(
+            Identifier modId = Identifier.fromNamespaceAndPath(
                     Wandscape.MODID, "wand_" + presetId + "_" + mod.type().name().toLowerCase(Locale.ROOT));
             net.minecraft.world.entity.ai.attributes.AttributeModifier mcMod =
                     new net.minecraft.world.entity.ai.attributes.AttributeModifier(modId, mod.amount(), op);

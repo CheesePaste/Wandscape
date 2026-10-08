@@ -30,7 +30,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -203,7 +203,7 @@ public final class ColonyCommand {
         List<BlockPos> spawnPositions = findBuilderSpawns(level, origin, INITIAL_BUILDER_COUNT);
         List<WandscapeNpc> spawnedNpcs = new ArrayList<>();
         for (BlockPos spawnPos : spawnPositions) {
-            var npc = Wandscape.WANDSCAPE_NPC.get().spawn(level, spawnPos, MobSpawnType.COMMAND);
+            var npc = Wandscape.WANDSCAPE_NPC.get().spawn(level, spawnPos, EntitySpawnReason.COMMAND);
             if (npc == null) {
                 return ColonyCreateOutcome.failure(Component.literal(
                         "[Wandscape] Failed to spawn NPC at " + spawnPos));

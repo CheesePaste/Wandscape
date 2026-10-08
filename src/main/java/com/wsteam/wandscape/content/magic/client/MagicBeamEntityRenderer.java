@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -70,7 +70,7 @@ public class MagicBeamEntityRenderer extends EntityRenderer<MagicBeamEntity> {
     }
 
     @Override
-    public ResourceLocation getTextureLocation(MagicBeamEntity entity) {
+    public Identifier getTextureLocation(MagicBeamEntity entity) {
         return BeaconRenderer.BEAM_LOCATION;
     }
 }

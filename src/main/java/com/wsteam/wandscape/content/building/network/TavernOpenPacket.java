@@ -7,7 +7,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +23,7 @@ public record TavernOpenPacket(BlockPos buildingPos, UUID colonyId,
         implements CustomPacketPayload {
 
     public static final Type<TavernOpenPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "tavern_open"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "tavern_open"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TavernOpenPacket> STREAM_CODEC =
             StreamCodec.of(TavernOpenPacket::write, TavernOpenPacket::read);

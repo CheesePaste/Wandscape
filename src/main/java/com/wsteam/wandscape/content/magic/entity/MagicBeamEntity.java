@@ -15,7 +15,7 @@ import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
@@ -87,7 +87,7 @@ public class MagicBeamEntity extends Entity {
      */
     public static final ResourceKey<DamageType> BEAM_DAMAGE_TYPE =
             ResourceKey.create(Registries.DAMAGE_TYPE,
-                    ResourceLocation.fromNamespaceAndPath("wandscape", "beam"));
+                    Identifier.fromNamespaceAndPath("wandscape", "beam"));
     /**
      * 光束满宽（wf=1）时每 tick 对束内目标造成的伤害 = 平滑曲线峰值。
      * 总伤 ≈ BEAM_DAMAGE × 寿命 × (0.5 + 0.5×MIN_WIDTH) ≈ 60/目标/次施法。

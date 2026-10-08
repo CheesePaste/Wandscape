@@ -12,7 +12,7 @@ import com.wsteam.wandscape.content.npc.WandscapeAttributes;
 import com.wsteam.wandscape.foundation.registry.WandscapeDataRegistry;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -63,7 +63,7 @@ public class WandPresetLoader {
                             case ADDITION -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE;
                             case MULTIPLY_BASE -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_BASE;
                         };
-                ResourceLocation modId = ResourceLocation.fromNamespaceAndPath(
+                Identifier modId = Identifier.fromNamespaceAndPath(
                         Wandscape.MODID, "wand_" + id + "_" + mod.type().name().toLowerCase(Locale.ROOT));
                 builder.add(vanillaAttr,
                         new net.minecraft.world.entity.ai.attributes.AttributeModifier(modId, mod.amount(), op),

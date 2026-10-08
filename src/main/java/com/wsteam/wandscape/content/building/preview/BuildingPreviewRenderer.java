@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -197,9 +197,9 @@ public final class BuildingPreviewRenderer {
             baseId = rawId;
         }
 
-        ResourceLocation rl;
+        Identifier rl;
         try {
-            rl = ResourceLocation.parse(baseId);
+            rl = Identifier.parse(baseId);
         } catch (Exception e) {
             return null;
         }

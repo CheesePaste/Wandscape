@@ -13,7 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -102,7 +102,7 @@ public class ConstructionSiteScreen extends MedievalScreen {
             protected void renderRow(GuiGraphics g, MaterialEntry item, int x, int y, int index,
                                      boolean selected, boolean hovered) {
                 var font = Minecraft.getInstance().font;
-                var registryItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(item.blockId()));
+                var registryItem = BuiltInRegistries.ITEM.get(Identifier.tryParse(item.blockId()));
                 if (registryItem != null && registryItem != Items.AIR) {
                     g.renderItem(new ItemStack(registryItem), x, y + 1);
                 }

@@ -18,7 +18,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -117,7 +117,7 @@ public final class TransportCommand {
         ServerPlayer player = getPlayer(ctx);
         if (player == null) return 0;
 
-        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(itemId));
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(Identifier.tryParse(itemId));
         if (item == null) {
             ctx.getSource().sendFailure(Component.literal("[Transport] Unknown item: " + itemId));
             return 0;

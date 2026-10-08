@@ -11,7 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
@@ -29,7 +29,7 @@ public record ProjectionEnterPacket() implements CustomPacketPayload {
     private static final String TAG = "ProjectionEnterPacket";
 
     public static final Type<ProjectionEnterPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "projection_enter"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "projection_enter"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ProjectionEnterPacket> STREAM_CODEC =
             StreamCodec.of(ProjectionEnterPacket::write, ProjectionEnterPacket::read);

@@ -21,7 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
@@ -48,7 +48,7 @@ public record RoadPlacePacket(String presetId, BlockPos startPos, BlockPos endPo
     private static final String TAG = "RoadPlacePacket";
 
     public static final Type<RoadPlacePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "road_place"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "road_place"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RoadPlacePacket> STREAM_CODEC =
             StreamCodec.of(RoadPlacePacket::write, RoadPlacePacket::read);

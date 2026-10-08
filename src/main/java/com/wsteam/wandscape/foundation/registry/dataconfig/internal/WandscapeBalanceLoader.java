@@ -6,7 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.foundation.util.BalanceValues;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -34,10 +34,10 @@ public class WandscapeBalanceLoader extends SimpleJsonResourceReloadListener {
     }
 
     @Override
-    protected Map<ResourceLocation, JsonElement> prepare(ResourceManager manager, ProfilerFiller profiler) {
-        Map<ResourceLocation, JsonElement> out = new HashMap<>();
+    protected Map<Identifier, JsonElement> prepare(ResourceManager manager, ProfilerFiller profiler) {
+        Map<Identifier, JsonElement> out = new HashMap<>();
         for (String ns : manager.getNamespaces()) {
-            ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(ns, FILE_PATH);
+            Identifier rl = Identifier.fromNamespaceAndPath(ns, FILE_PATH);
             var resource = manager.getResource(rl);
             if (resource.isEmpty()) continue;
             try (var reader = resource.get().openAsReader()) {
@@ -50,7 +50,7 @@ public class WandscapeBalanceLoader extends SimpleJsonResourceReloadListener {
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, JsonElement> data, ResourceManager manager, ProfilerFiller profiler) {
+    protected void apply(Map<Identifier, JsonElement> data, ResourceManager manager, ProfilerFiller profiler) {
         BalanceValues.reset();
         if (data.isEmpty()) {
             Log.info(TAG, "No wandscape_balance.json — default balance values active");

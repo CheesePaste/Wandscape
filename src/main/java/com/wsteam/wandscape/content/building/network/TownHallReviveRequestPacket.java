@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -34,7 +34,7 @@ public record TownHallReviveRequestPacket(BlockPos buildingPos, UUID colonyId)
     private static final String TAG = "TownHallReviveRequest";
 
     public static final Type<TownHallReviveRequestPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "town_hall_revive_request"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "town_hall_revive_request"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TownHallReviveRequestPacket> STREAM_CODEC =
             StreamCodec.of(TownHallReviveRequestPacket::write, TownHallReviveRequestPacket::read);

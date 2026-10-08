@@ -18,7 +18,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -138,7 +138,7 @@ public class MagicStationScreen extends MedievalScreen {
                 boolean canAfford = !isLocked && item.maxAffordable() > 0;
 
                 ItemStack scroll = new ItemStack(BuiltInRegistries.ITEM.get(
-                        ResourceLocation.tryParse(item.outputItem())), 1);
+                        Identifier.tryParse(item.outputItem())), 1);
                 if (!scroll.isEmpty()) {
                     g.renderItem(scroll, x, y + 2);
                 }

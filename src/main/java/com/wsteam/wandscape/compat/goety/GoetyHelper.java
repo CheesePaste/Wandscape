@@ -22,7 +22,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -57,7 +57,7 @@ public final class GoetyHelper {
     @Nullable
     public static String getFocusId(ItemStack stack) {
         if (!isFocus(stack)) return null;
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        Identifier key = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return key != null ? key.toString() : null;
     }
 
@@ -65,7 +65,7 @@ public final class GoetyHelper {
     @Nullable
     public static ISpell getSpell(String focusId) {
         if (!GoetyCompat.isLoaded() || focusId == null || focusId.isBlank()) return null;
-        ResourceLocation loc = ResourceLocation.tryParse(focusId);
+        Identifier loc = Identifier.tryParse(focusId);
         if (loc == null) return null;
         Item item = BuiltInRegistries.ITEM.get(loc);
         if (item instanceof IFocus focus) {
@@ -115,7 +115,7 @@ public final class GoetyHelper {
                 Log.warn(TAG, "Failed to deserialize focus data for {}: {}", focusId, e.getMessage());
             }
         }
-        ResourceLocation loc = ResourceLocation.tryParse(focusId);
+        Identifier loc = Identifier.tryParse(focusId);
         if (loc != null) {
             Item item = BuiltInRegistries.ITEM.get(loc);
             if (item != null) {

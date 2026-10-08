@@ -3,7 +3,7 @@ package com.wsteam.wandscape.content.tutorial.network;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.function.Consumer;
 
@@ -17,7 +17,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record TutorialProgressSyncPacket(int stepIndex, boolean dismissed) implements CustomPacketPayload {
 
     public static final Type<TutorialProgressSyncPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "tutorial_progress_sync"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "tutorial_progress_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TutorialProgressSyncPacket> STREAM_CODEC =
             StreamCodec.of(TutorialProgressSyncPacket::write, TutorialProgressSyncPacket::read);

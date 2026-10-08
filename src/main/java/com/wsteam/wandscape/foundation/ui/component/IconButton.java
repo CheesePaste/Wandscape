@@ -9,7 +9,7 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 /**
  * Small square icon button. Supports both sprite-sheet icons (via
  * {@link SkinRender}) and character-based icons (e.g. "X") with
@@ -22,7 +22,7 @@ public class IconButton extends AbstractButton {
     private final int iconColor;
 
     /** Optional sprite sheet for rendering. If null, uses programmatic rendering. */
-    private final ResourceLocation spriteSheet;
+    private final Identifier spriteSheet;
 
     public IconButton(int x, int y, int size, String iconChar, int iconColor,
                       Component tooltip, MedievalButton.OnPress onPress) {
@@ -35,7 +35,7 @@ public class IconButton extends AbstractButton {
      */
     public IconButton(int x, int y, int size, String iconChar, int iconColor,
                       Component tooltip, MedievalButton.OnPress onPress,
-                      ResourceLocation spriteSheet) {
+                      Identifier spriteSheet) {
         super(x, y, size, size, tooltip);
         this.iconChar = iconChar;
         this.iconColor = iconColor;

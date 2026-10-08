@@ -4,7 +4,7 @@ import com.wsteam.wandscape.content.building.data.BlockOffset;
 import com.wsteam.wandscape.content.building.data.BuildingConfig;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -62,9 +62,9 @@ public final class BuildingRotation {
             baseId = blockId;
         }
 
-        ResourceLocation rl;
+        Identifier rl;
         try {
-            rl = ResourceLocation.parse(baseId);
+            rl = Identifier.parse(baseId);
         } catch (Exception e) {
             return blockId;
         }
@@ -261,7 +261,7 @@ public final class BuildingRotation {
     /** Serialize a BlockState back to a string like "minecraft:oak_log[axis=x]". */
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private static String blockStateToString(BlockState state) {
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         var values = state.getValues();
         if (values.isEmpty()) return id.toString();
 

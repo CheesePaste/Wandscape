@@ -15,7 +15,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
@@ -49,7 +49,7 @@ public record DestroyFillPacket(BlockPos refPos, BlockPos endPos, boolean fillDe
     private static final String TAG = "DestroyFillPacket";
 
     public static final Type<DestroyFillPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "destroy_fill"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "destroy_fill"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, DestroyFillPacket> STREAM_CODEC =
             StreamCodec.of(DestroyFillPacket::write, DestroyFillPacket::read);

@@ -403,7 +403,7 @@ public final class RoadStudioOverlay {
 
     private static String formatBlockName(String blockId) {
         try {
-            var rl = net.minecraft.resources.ResourceLocation.parse(blockId);
+            var rl = net.minecraft.resources.Identifier.parse(blockId);
             var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(rl);
             if (block != null && block != net.minecraft.world.level.block.Blocks.AIR) {
                 return block.getName().getString();

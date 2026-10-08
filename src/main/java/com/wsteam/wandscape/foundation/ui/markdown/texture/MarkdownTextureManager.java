@@ -6,7 +6,7 @@ import com.wsteam.wandscape.foundation.ui.markdown.gif.GifDecoder.GifAnimation;
 import com.wsteam.wandscape.foundation.ui.markdown.gif.GifDecoder.GifFrame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
 import javax.imageio.ImageIO;
@@ -25,10 +25,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class MarkdownTextureManager {
 
-    private static final Map<ResourceLocation, LoadedImage> CACHE = new ConcurrentHashMap<>();
+    private static final Map<Identifier, LoadedImage> CACHE = new ConcurrentHashMap<>();
 
     private record LoadedImage(
-            List<ResourceLocation> frameLocations,
+            List<Identifier> frameLocations,
             GifAnimation animation,
             long startTimeMs
     ) {}
@@ -39,7 +39,7 @@ public final class MarkdownTextureManager {
      * Resolve active texture location for rendering in MarkdownRenderWidget.
      * Automatically handles PNG, GIF animations, and JPG/JPEG/BMP auto-conversions.
      */
-    public static ResourceLocation getActiveTexture(ResourceLocation location) {
+    public static Identifier getActiveTexture(Identifier location) {
         if (location == null) {
             return null;
         }
@@ -99,7 +99,7 @@ public final class MarkdownTextureManager {
         return location;
     }
 
-    private static LoadedImage loadGif(ResourceLocation loc) {
+    private static LoadedImage loadGif(Identifier loc) {
         try {
             Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(loc);
             if (res.isEmpty()) {
@@ -112,10 +112,10 @@ public final class MarkdownTextureManager {
                     return null;
                 }
 
-                List<ResourceLocation> frameLocs = new ArrayList<>();
+                List<Identifier> frameLocs = new ArrayList<>();
                 int idx = 0;
                 for (GifFrame frame : anim.frames()) {
-                    ResourceLocation frameLoc = ResourceLocation.fromNamespaceAndPath(
+                    Identifier frameLoc = Identifier.fromNamespaceAndPath(
                             loc.getNamespace(),
                             loc.getPath().replace(".gif", "_frame_" + idx + ".png")
                     );
@@ -131,7 +131,7 @@ public final class MarkdownTextureManager {
         }
     }
 
-    private static LoadedImage loadNonPngImage(ResourceLocation loc) {
+    private static LoadedImage loadNonPngImage(Identifier loc) {
         try {
             Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(loc);
             if (res.isEmpty()) {
@@ -148,7 +148,7 @@ public final class MarkdownTextureManager {
                 ImageIO.write(img, "png", baos);
                 NativeImage nativeImage = NativeImage.read(baos.toByteArray());
 
-                ResourceLocation dynLoc = ResourceLocation.fromNamespaceAndPath(
+                Identifier dynLoc = Identifier.fromNamespaceAndPath(
                         loc.getNamespace(),
                         loc.getPath() + "_dyn.png"
                 );

@@ -5,7 +5,7 @@ import com.wsteam.wandscape.content.colony.stats.data.ColonyStatsSummary;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 /**
@@ -14,7 +14,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record StatsSyncPacket(ColonyStatsSummary summary) implements CustomPacketPayload {
 
     public static final Type<StatsSyncPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "stats_sync"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "stats_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, StatsSyncPacket> STREAM_CODEC =
             StreamCodec.of(StatsSyncPacket::write, StatsSyncPacket::read);

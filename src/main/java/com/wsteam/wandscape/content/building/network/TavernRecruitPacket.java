@@ -21,10 +21,10 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -45,7 +45,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
     private static final String TAG = "TavernRecruitPacket";
 
     public static final Type<TavernRecruitPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "tavern_recruit"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "tavern_recruit"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, TavernRecruitPacket> STREAM_CODEC =
             StreamCodec.of(TavernRecruitPacket::write, TavernRecruitPacket::read);

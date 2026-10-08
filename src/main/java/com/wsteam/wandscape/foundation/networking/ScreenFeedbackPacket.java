@@ -6,7 +6,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -25,7 +25,7 @@ public record ScreenFeedbackPacket(Component message, boolean isError)
         implements CustomPacketPayload {
 
     public static final Type<ScreenFeedbackPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "screen_feedback"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "screen_feedback"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ScreenFeedbackPacket> STREAM_CODEC =
             StreamCodec.composite(

@@ -7,7 +7,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
@@ -22,7 +22,7 @@ public record NpcRenamePacket(int entityId, String name) implements CustomPacket
     public static final int MAX_NAME_LENGTH = 30;
 
     public static final Type<NpcRenamePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "npc_rename"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "npc_rename"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NpcRenamePacket> STREAM_CODEC =
             StreamCodec.of(NpcRenamePacket::write, NpcRenamePacket::read);

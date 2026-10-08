@@ -2,7 +2,7 @@ package com.wsteam.wandscape.foundation.sound;
 import com.wsteam.wandscape.content.task.ecs.World;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -21,7 +21,7 @@ import java.util.Map;
 public final class SoundService {
 
     /** 按音效 id 记录上次播放的服务器 tick，供节流使用。 */
-    private static final Map<ResourceLocation, Long> LAST_PLAYED_TICK = new HashMap<>();
+    private static final Map<Identifier, Long> LAST_PLAYED_TICK = new HashMap<>();
 
     private SoundService() {}
 
@@ -59,7 +59,7 @@ public final class SoundService {
                                        SoundSource category, float volume, float pitch,
                                        int minIntervalTicks) {
         if (level == null || sound == null || !sound.isBound()) return;
-        ResourceLocation id = sound.getId();
+        Identifier id = sound.getId();
         long now = level.getGameTime();
         Long last = LAST_PLAYED_TICK.get(id);
         if (last != null && now - last < minIntervalTicks) return;
@@ -72,7 +72,7 @@ public final class SoundService {
                                        SoundEvent sound, SoundSource category, float volume, float pitch,
                                        int minIntervalTicks) {
         if (level == null || sound == null) return;
-        ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getKey(sound);
+        Identifier id = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getKey(sound);
         if (id == null) return;
         long now = level.getGameTime();
         Long last = LAST_PLAYED_TICK.get(id);

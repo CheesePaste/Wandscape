@@ -7,7 +7,7 @@ import com.wsteam.wandscape.foundation.ui.I18n;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -23,7 +23,7 @@ public record NpcOpenInventoryPacket(int entityId) implements CustomPacketPayloa
     private static final String TAG = "NpcOpenInventoryPacket";
 
     public static final Type<NpcOpenInventoryPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "npc_open_inventory"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "npc_open_inventory"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, NpcOpenInventoryPacket> STREAM_CODEC =
             StreamCodec.of(NpcOpenInventoryPacket::write, NpcOpenInventoryPacket::read);

@@ -8,7 +8,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +26,7 @@ public record AltarOpenPacket(BlockPos buildingPos, UUID colonyId, UUID building
         implements CustomPacketPayload {
 
     public static final Type<AltarOpenPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "altar_open"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "altar_open"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, AltarOpenPacket> STREAM_CODEC =
             StreamCodec.of(AltarOpenPacket::write, AltarOpenPacket::read);

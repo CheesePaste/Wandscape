@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.foundation.registry.WandscapeDataRegistry;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -62,13 +62,13 @@ public class WandscapeDataLoader extends SimpleJsonResourceReloadListener {
      * so we re-insert it as {@code category/id} for downstream parsing.
      */
     @Override
-    protected Map<ResourceLocation, JsonElement> prepare(ResourceManager manager, ProfilerFiller profiler) {
-        Map<ResourceLocation, JsonElement> all = new HashMap<>();
+    protected Map<Identifier, JsonElement> prepare(ResourceManager manager, ProfilerFiller profiler) {
+        Map<Identifier, JsonElement> all = new HashMap<>();
         for (String cat : registries.keySet()) {
-            Map<ResourceLocation, JsonElement> catData = new HashMap<>();
+            Map<Identifier, JsonElement> catData = new HashMap<>();
             scanDirectory(manager, cat, GSON, catData);
             for (var entry : catData.entrySet()) {
-                ResourceLocation newKey = ResourceLocation.fromNamespaceAndPath(
+                Identifier newKey = Identifier.fromNamespaceAndPath(
                         entry.getKey().getNamespace(),
                         cat + "/" + entry.getKey().getPath() + ".json");
                 all.put(newKey, entry.getValue());
@@ -77,9 +77,9 @@ public class WandscapeDataLoader extends SimpleJsonResourceReloadListener {
             // Fallback listResources search to ensure data/ resources are also loaded on client
             var found = manager.listResources(cat, loc -> loc.getPath().endsWith(".json"));
             for (var entry : found.entrySet()) {
-                ResourceLocation loc = entry.getKey();
+                Identifier loc = entry.getKey();
                 String path = loc.getPath();
-                ResourceLocation newKey = ResourceLocation.fromNamespaceAndPath(loc.getNamespace(), path);
+                Identifier newKey = Identifier.fromNamespaceAndPath(loc.getNamespace(), path);
                 if (!all.containsKey(newKey)) {
                     try (var reader = entry.getValue().openAsReader()) {
                         JsonElement json = com.google.gson.JsonParser.parseReader(reader);
@@ -94,7 +94,7 @@ public class WandscapeDataLoader extends SimpleJsonResourceReloadListener {
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, JsonElement> data, ResourceManager manager, ProfilerFiller profiler) {
+    protected void apply(Map<Identifier, JsonElement> data, ResourceManager manager, ProfilerFiller profiler) {
         for (List<SimpleDataRegistry<?>> list : registries.values()) {
             for (SimpleDataRegistry<?> registry : list) {
                 registry.clear();
@@ -106,9 +106,9 @@ public class WandscapeDataLoader extends SimpleJsonResourceReloadListener {
         // own namespace wins on collision; other namespaces resolve by sorted key. Overriding
         // the mod therefore requires the wandscape namespace at equal-or-higher pack priority
         // (pack layering is already resolved by the ResourceManager before this point).
-        List<Map.Entry<ResourceLocation, JsonElement>> sorted = data.entrySet().stream()
+        List<Map.Entry<Identifier, JsonElement>> sorted = data.entrySet().stream()
                 .sorted(Comparator
-                        .comparing((Map.Entry<ResourceLocation, JsonElement> e) ->
+                        .comparing((Map.Entry<Identifier, JsonElement> e) ->
                                 MOD_NAMESPACE.equals(e.getKey().getNamespace()) ? 0 : 1)
                         .thenComparing(e -> e.getKey().getNamespace())
                         .thenComparing(e -> e.getKey().getPath()))
@@ -118,7 +118,7 @@ public class WandscapeDataLoader extends SimpleJsonResourceReloadListener {
         Map<String, Map<String, JsonElement>> grouped = new HashMap<>();
         int loaded = 0;
         for (var entry : sorted) {
-            ResourceLocation loc = entry.getKey();
+            Identifier loc = entry.getKey();
             String path = loc.getPath();
             int slashIdx = path.indexOf('/');
             if (slashIdx < 0) continue;

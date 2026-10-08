@@ -21,7 +21,7 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -91,7 +91,7 @@ public final class BuildingPreviewGifCache {
     private BuildingPreviewGifCache() {}
 
     private static final class BuildingGif {
-        final ResourceLocation[] frameLocs = new ResourceLocation[FRAME_COUNT];
+        final Identifier[] frameLocs = new Identifier[FRAME_COUNT];
         int baked;
         boolean ready;
     }
@@ -130,7 +130,7 @@ public final class BuildingPreviewGifCache {
                 if (gif.baked >= FRAME_COUNT) {
                     gif.ready = true;
                 } else {
-                    ResourceLocation loc = materializeFrame(config, gif.baked);
+                    Identifier loc = materializeFrame(config, gif.baked);
                     if (loc != null) {
                         gif.frameLocs[gif.baked] = loc;
                     }
@@ -177,7 +177,7 @@ public final class BuildingPreviewGifCache {
      * baked frame as a static placeholder while the rest of the animation is still
      * baking, so the building appears immediately.
      */
-    public static ResourceLocation getFrameLocation(BuildingConfig config) {
+    public static Identifier getFrameLocation(BuildingConfig config) {
         BuildingGif gif = CACHE.get(config);
         if (gif == null) {
             return null;
@@ -197,7 +197,7 @@ public final class BuildingPreviewGifCache {
      */
     public static void drawFrame(GuiGraphics g, BuildingConfig config, int x, int y, int w, int h) {
         request(config);
-        ResourceLocation frameLoc = getFrameLocation(config);
+        Identifier frameLoc = getFrameLocation(config);
         if (frameLoc == null) {
             return;
         }
@@ -215,7 +215,7 @@ public final class BuildingPreviewGifCache {
         TextureManager tm = mc != null ? mc.getTextureManager() : null;
         if (tm != null) {
             for (BuildingGif gif : CACHE.values()) {
-                for (ResourceLocation loc : gif.frameLocs) {
+                for (Identifier loc : gif.frameLocs) {
                     if (loc == null) {
                         continue;
                     }
@@ -236,7 +236,7 @@ public final class BuildingPreviewGifCache {
     // ── Frame materialization: load from disk cache, else off-screen bake ──
     // ═══════════════════════════════════════════════════════════════
 
-    private static ResourceLocation materializeFrame(BuildingConfig config, int f) {
+    private static Identifier materializeFrame(BuildingConfig config, int f) {
         try {
             Path file = frameFile(config, f);
             NativeImage image = readFromDisk(file);

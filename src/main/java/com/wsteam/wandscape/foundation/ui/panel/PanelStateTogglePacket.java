@@ -11,7 +11,7 @@ import com.wsteam.wandscape.api.WandscapeApis;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -31,7 +31,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record PanelStateTogglePacket(boolean open) implements CustomPacketPayload {
 
     public static final Type<PanelStateTogglePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "panel_state_toggle"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "panel_state_toggle"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PanelStateTogglePacket> STREAM_CODEC =
             StreamCodec.of(PanelStateTogglePacket::write, PanelStateTogglePacket::read);

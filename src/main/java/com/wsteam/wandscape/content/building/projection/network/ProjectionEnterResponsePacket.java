@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +29,7 @@ public record ProjectionEnterResponsePacket(
         BlockPos bodyAnchor) implements CustomPacketPayload {
 
     public static final Type<ProjectionEnterResponsePacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "projection_enter_response"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "projection_enter_response"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ProjectionEnterResponsePacket> STREAM_CODEC =
             StreamCodec.of(ProjectionEnterResponsePacket::write, ProjectionEnterResponsePacket::read);

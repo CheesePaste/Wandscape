@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -31,7 +31,7 @@ public record MageHutActionPacket(BlockPos buildingPos, String action)
         implements CustomPacketPayload {
 
     public static final Type<MageHutActionPacket> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(MODID, "mage_hut_action"));
+            new Type<>(Identifier.fromNamespaceAndPath(MODID, "mage_hut_action"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MageHutActionPacket> STREAM_CODEC =
             StreamCodec.of(MageHutActionPacket::write, MageHutActionPacket::read);

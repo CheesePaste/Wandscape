@@ -1,6 +1,6 @@
 # Wandscape 开发指南（CLAUDE.md）
 
-> Minecraft NeoForge 1.21.1 模组《魔法小镇》：**殖民地自动化**（NPC 法师经法杖执行原子操作——建造/采集/合成）+ **模拟经营**（短居游客沿道路入城，交互商店/服务建筑，元素利润循环）。
+> Minecraft NeoForge 26.1.2 迁移分支的模组《魔法小镇》：**殖民地自动化**（NPC 法师经法杖执行原子操作——建造/采集/合成）+ **模拟经营**（短居游客沿道路入城，交互商店/服务建筑，元素利润循环）。迁移进度与验证范围见 `docs/plan/neoforge-26.1-migration.md`。
 > **SOUL**：不要对用户言听计从——像资深开发者一样，分析后用最佳实践实现，而非一味遵循指令。
 > 深度参考在 `docs/`（导航 `docs/README.md`）：逐域避坑 `docs/domain-notes.md`、数据格式 `docs/data-formats.md`、决策记录 `docs/adr.md`、API 账本 `docs/api-ledger.md`、迁移与发版活清单 `docs/checklists.md`。README 是玩家向介绍，不承担开发规范。
 
@@ -25,8 +25,8 @@ com/wsteam/wandscape/
 
 ## 二、硬规则
 
-1. **build 即验证**：`./gradlew build` 是唯一门槛；项目不维护单测（`src/test` 已删），不写测试、不跑 `./gradlew test`。
-2. **禁 `./gradlew runClient`**；首次运行或报 `clientRunVmArgs.txt` 缺失时先 `./gradlew neoForgeIdeSync`。模组已无 GameTest 与 datagen run 配置，开发验证只有 `./gradlew build`。
+1. **分层验证**：执行 `./gradlew build` 检查完整源码与资源；纯算法、序列化和状态转移发生变化时补充能证明行为的测试。逐项报告失败、跳过与未覆盖范围，把测试视为证据。
+2. **运行验收**：在隔离运行目录执行 `./gradlew runClient` / `./gradlew runServer`，验证受影响的客户端、专用服务器、保存与重载行为。首次运行或报 `clientRunVmArgs.txt` 缺失时执行 `./gradlew neoForgeIdeSync`。保留用户正式存档；编译成功仅代表编译层验证。
 3. **高兼容**：不动原版行为、**不硬编码方块/物品引用**；功能 JSON 数据驱动、方块映射走标签。
 4. **稳定性优先**：所有可能失败路径必有兜底，出错至少 `Log.warn()`（`foundation/log/Log`），禁静默失败/崩溃。
 5. **纯逻辑不 import MC**：不依赖 MC 的算法/蓝图解析/任务评分/路由保持零 MC 依赖（唯一硬边界，为清晰可移植，将来想测随时能测）。
@@ -48,8 +48,8 @@ com/wsteam/wandscape/
 
 ## 四、工作流
 
-- **设计/实现问题先澄清再写码**：用 `grill-me` skill 追问到需求明确、决策树每支敲定，禁止需求模糊时直接动手。
-- **修 bug**：复现 → 修根因 → `./gradlew build` 验证。常见坑见 §三与 `docs/domain-notes.md`。
+- **先明确变更边界再实现**：沿用用户已确认的目标和当前文档；仅对会导致返工的未决需求提问。使用本次会话实际可用的工具和技能，缺少专用 skill 时用源码、搜索与构建结果继续验证。
+- **修 bug**：复现 → 修根因 → `./gradlew build` 与受影响行为验证；把现象和证据记入当前 `docs/plan` 活清单。常见坑见 §三与 `docs/domain-notes.md`。
 - 一个完整逻辑任务做完提交一次（见 §五）；中途被迫打断 flush 提交一次。
 
 ## 五、提交与发布
