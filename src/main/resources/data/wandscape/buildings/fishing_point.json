@@ -3458,7 +3458,7 @@
     "minecraft:spruce_fence_gate[facing=east,in_wall=true]",
     "minecraft:cobblestone_wall[east=low,north=low]",
     "minecraft:lantern",
-    "minecraft:chain",
+    "minecraft:iron_chain",
     "minecraft:spruce_fence",
     "minecraft:dark_oak_stairs[facing=east,half=top]",
     "minecraft:cobblestone_stairs[facing=south]",

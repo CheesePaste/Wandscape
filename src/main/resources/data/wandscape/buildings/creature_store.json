@@ -42853,7 +42853,7 @@
     "minecraft:acacia_fence_gate[facing=south]",
     "minecraft:acacia_fence_gate",
     "minecraft:waxed_copper_trapdoor[half=top,open=true]",
-    "minecraft:chain",
+    "minecraft:iron_chain",
     "minecraft:waxed_copper_trapdoor[facing=south,half=top,open=true]",
     "minecraft:acacia_fence_gate[facing=east,open=true]",
     "minecraft:spruce_fence[east=true]",

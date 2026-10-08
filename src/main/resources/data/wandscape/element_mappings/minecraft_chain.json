@@ -1,5 +1,5 @@
 {
-  "block": "minecraft:chain",
+  "block": "minecraft:iron_chain",
   "build_cost": {
     "metal": 78
   }

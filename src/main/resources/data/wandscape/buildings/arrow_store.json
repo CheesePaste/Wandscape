@@ -741,7 +741,7 @@
     "minecraft:target",
     "minecraft:dark_oak_fence[east=true,west=true]",
     "minecraft:dark_oak_fence_gate",
-    "minecraft:chain[axis=z]",
+    "minecraft:iron_chain[axis=z]",
     "minecraft:hay_block",
     "minecraft:spruce_trapdoor",
     "minecraft:spruce_trapdoor[facing=south]",

@@ -72,3 +72,9 @@
 <!-- ISSUE: 26.1.2专服实际启动时，guide_book与building_scanner配方因1.21 Ingredient对象语法加载失败；full_house advancement因minecraft:bed不存在加载失败。证据为隔离server run 20261008T063054Z-e458a8d8的SimpleJsonResourceReloadListener错误，导致这两配方/进度未进入实际注册表。当前按目标Ingredient.CODEC改为字符串物品引用，进度图标选现存white_bed；等待实际注册表读回验收。 -->
 
 <!-- ISSUE: 同一专服运行由OnlyInWarningsHandler报告ColonyAmbientSystem仍使用已无成员剥离语义的@OnlyIn，模组加载产生一项warning。其所有调用方已限定于Dist.CLIENT的WandscapeClient及其客户端payload回调。移除失效注解，客户端边界继续由入口隔离；等待专服真实装载复核。 -->
+
+## 铁链 registry key 的真实建造修复
+
+<!-- ISSUE: 2026-10-08 gather-synthesize 真服runId20261008T070921Z-764940b0在workstation1物理完整性检查失败，三个位置因旧minecraft:chain未解析而保持空气。WandscapeBlockOps.setBlock静默跳过resolveBlockState返回null，构建通过未发现此资源问题。 -->
+
+26.1.2当前Blocks源码注册 `iron_chain`；已将所有建筑JSON中的完整旧铁链key（含blockstate语法）及其元素映射改为 `minecraft:iron_chain`，保留原78metal成本。chainmail装备不受影响。保留元素映射文件名以稳定资源路径；内容引用使用新registry key。真实工作站/仓庫重跑由独立smoke记录，修复后物理完整性尚待本轮通过证据。

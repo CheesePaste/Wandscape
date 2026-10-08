@@ -162,9 +162,15 @@ test {
 // same class files called by the game, with no loader or live Minecraft types.
 tasks.register('rulesJar', Jar) {
     archiveClassifier = 'rules'
+    manifest {
+        attributes('Implementation-Title': 'wandscape-rules',
+                'Implementation-Version': mod_version,
+                'Minecraft-Version': minecraft_version,
+                'NeoForge-Version': neo_version)
+    }
     from(sourceSets.main.output) {
         include 'com/wsteam/wandscape/content/element/data/ElementType.class'
-        include 'com/wsteam/wandscape/content/production/ProductionRules.class'
+        include 'com/wsteam/wandscape/content/production/ProductionRules*.class'
         include 'com/wsteam/wandscape/content/colony/ColonyIncome.class'
         include 'com/wsteam/wandscape/content/task/engine/ChannelTiming.class'
         include 'data/wandscape/buildings/nodewood.json'

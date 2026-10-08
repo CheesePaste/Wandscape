@@ -29190,7 +29190,7 @@
     "minecraft:spruce_trapdoor[facing=east,half=top]",
     "minecraft:smooth_sandstone_stairs[facing=west,half=top]",
     "minecraft:acacia_slab[type=top]",
-    "minecraft:chain",
+    "minecraft:iron_chain",
     "minecraft:spruce_fence[east=true,north=true]",
     "minecraft:spruce_fence[south=true,west=true]",
     "minecraft:lever[face=floor,facing=south]",

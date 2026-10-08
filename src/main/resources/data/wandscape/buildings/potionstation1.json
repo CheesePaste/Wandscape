@@ -920,7 +920,7 @@
     "minecraft:cauldron",
     "minecraft:soul_campfire[facing=east]",
     "minecraft:oak_door[facing=south,half=upper]",
-    "minecraft:chain",
+    "minecraft:iron_chain",
     "minecraft:oak_stairs[half=top]",
     "minecraft:oak_stairs[facing=south,half=top]",
     "minecraft:oxidized_cut_copper_stairs[facing=south]",

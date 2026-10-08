@@ -56260,7 +56260,7 @@
     "minecraft:oak_fence[east=true,north=true,south=true,west=true]",
     "minecraft:lever[face=ceiling,facing=south]",
     "minecraft:trapped_chest",
-    "minecraft:chain",
+    "minecraft:iron_chain",
     "minecraft:smooth_sandstone_slab[type=top]",
     "minecraft:loom[facing=south]",
     "minecraft:loom",

@@ -5406,7 +5406,7 @@
     "minecraft:dark_oak_slab[type=top]",
     "minecraft:dark_oak_slab[type=double]",
     "minecraft:tripwire_hook[facing=west]",
-    "minecraft:chain[axis=z]",
+    "minecraft:iron_chain[axis=z]",
     "minecraft:stone_button",
     "minecraft:stone_button[facing=south]",
     "minecraft:dark_oak_fence[east=true,west=true]",

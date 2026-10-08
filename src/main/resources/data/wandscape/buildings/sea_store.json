@@ -43722,7 +43722,7 @@
     "minecraft:oak_leaves[distance=1,persistent=true]",
     "minecraft:oak_trapdoor[facing=east,open=true]",
     "minecraft:cracked_stone_bricks",
-    "minecraft:chain",
+    "minecraft:iron_chain",
     "minecraft:vine[east=true,north=true,up=true]",
     "minecraft:mossy_stone_bricks",
     "minecraft:cave_vines[age=25,berries=true]",

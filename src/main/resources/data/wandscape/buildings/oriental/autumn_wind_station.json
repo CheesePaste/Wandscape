@@ -22802,7 +22802,7 @@
     "minecraft:spruce_fence_gate[facing=west,in_wall=true]",
     "minecraft:stone_brick_wall[north=low,south=low]",
     "minecraft:stone_brick_wall[north=low]",
-    "minecraft:chain",
+    "minecraft:iron_chain",
     "minecraft:stone_button[face=floor,facing=south]",
     "minecraft:polished_deepslate",
     "minecraft:stone_button[face=floor,facing=east]",

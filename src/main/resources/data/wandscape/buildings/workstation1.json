@@ -917,7 +917,7 @@
     "minecraft:anvil[facing=west]",
     "minecraft:smithing_table",
     "minecraft:spruce_door[facing=south,half=upper]",
-    "minecraft:chain",
+    "minecraft:iron_chain",
     "minecraft:spruce_stairs[half=top]",
     "minecraft:spruce_stairs[facing=south,half=top]",
     "minecraft:oxidized_cut_copper_stairs[facing=south]",
