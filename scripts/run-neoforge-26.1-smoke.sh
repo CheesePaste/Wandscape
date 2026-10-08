@@ -55,6 +55,32 @@ def run(mode):
                '-PsmokeRunId=' + run_id, '-PsmokeMode=' + mode,
                '-PsmokeGameDir=' + str(game), '-PsmokeEvidence=' + str(evidence),
                '-PsmokeSource=' + revision, 'runSmokeServer' if server else 'runSmokeClient']
+    frozen = None
+    if server and 'gather-synthesize-shortage' in arguments:
+        # Compile and prepare first. The actual game launch excludes these producers,
+        # and every class/resource/runtime JAR is hashed on both sides of execution.
+        init = evidence / 'freeze-runtime.gradle'
+        classpath_file = evidence / 'runtime-classpath.txt'
+        init.write_text('gradle.projectsEvaluated { rootProject.tasks.register("freezeSmokeInputs") {\n'
+                        'dependsOn "prepareSmokeServerRun", "smokeClasses"\n'
+                        'doLast { rootProject.file(' + json.dumps(str(classpath_file)) + ').text = '
+                        'rootProject.tasks.named("runSmokeServer").get().classpathProvider.files.collect { it.absolutePath }.join("\\n") }\n'
+                        '} }\n')
+        with (evidence / 'prepare.log').open('w') as log:
+            prepared = subprocess.run(command[:-1] + ['--no-configuration-cache', '--init-script', str(init), 'freezeSmokeInputs'], stdout=log, stderr=subprocess.STDOUT, timeout=420)
+        if prepared.returncode:
+            raise AssertionError('Smoke preparation failed; inspect ' + str(evidence / 'prepare.log'))
+        runtime_paths = {pathlib.Path(line) for line in classpath_file.read_text().splitlines()}
+        runtime_jars = {p for p in runtime_paths if p.is_file() and p.suffix == '.jar'}
+        if not runtime_jars or any(not p.exists() for p in runtime_paths):
+            raise AssertionError('Prepared runtime classpath must contain existing runtime JARs')
+        frozen_paths = {p for p in runtime_paths if p.is_file()}
+        for folder in (root / 'build/classes/java', root / 'build/resources', root / 'build/moddev'):
+            frozen_paths.update(p for p in folder.rglob('*') if p.is_file())
+        frozen = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(frozen_paths)}
+        (evidence / 'frozen-runtime-inputs.json').write_text(json.dumps({'runId': run_id, 'mode': mode, 'runtimeJarCount': len(runtime_jars), 'runtimeClasspathSource': 'RunGameTask.classpathProvider', 'artifacts': frozen}, indent=2))
+        for task in ('prepareSmokeServerRun', 'compileJava', 'processResources', 'compileSmokeJava', 'processSmokeResources', 'generateModMetadata', 'createMinecraftArtifacts', 'downloadAssets'):
+            command.extend(['-x', task])
     print('Running', mode, 'evidence:', evidence, flush=True)
     started = time.monotonic()
     with (evidence / 'process.log').open('w') as log:
@@ -79,14 +105,19 @@ def run(mode):
                    and (server or ((evidence / 'world.png').is_file() and (evidence / 'preview.png').is_file()))))
     outcome = {'mode': mode, 'processExit': exit_code, 'resultAccepted': passed, 'expectedStatus': 'FAIL' if mode == 'negative' else 'PASS',
                'controlledFailureDetected': exact_negative, 'durationSeconds': round(time.monotonic() - started, 2)}
+    if frozen is not None:
+        unchanged = all(pathlib.Path(p).is_file() and hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest() == digest for p, digest in frozen.items())
+        outcome['frozenRuntimeUnchanged'] = unchanged
+        passed = passed and unchanged
+        outcome['resultAccepted'] = passed
     (evidence / 'runner.json').write_text(json.dumps(outcome, indent=2))
     print(json.dumps(outcome), flush=True)
     return passed
 
 modes = ['negative', 'create', 'reload']
 if arguments:
-    if arguments[0] not in ('negative', 'create', 'gather', 'gather-synthesize') or (arguments[0].startswith('gather') and not server): raise SystemExit('Argument must be negative, create, --server gather, or --server gather-synthesize; omit to run the complete sequence')
-    modes = [arguments[0]]
+    if arguments[0] not in ('negative', 'create', 'gather', 'gather-synthesize', 'gather-synthesize-shortage') or (arguments[0].startswith('gather') and not server): raise SystemExit('Argument must be negative, create, --server gather, --server gather-synthesize, or --server gather-synthesize-shortage; omit to run the complete sequence')
+    modes = ['negative', arguments[0]] if arguments[0] == 'gather-synthesize-shortage' else [arguments[0]]
 passed = True
 try:
     for mode in modes:

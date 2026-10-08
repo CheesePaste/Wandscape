@@ -1,6 +1,7 @@
 package com.wsteam.wandscape.smoke;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
@@ -64,18 +65,34 @@ final class SynthesizeScenario {
     private int countdownSamples;
     private int lastRemaining = Integer.MAX_VALUE;
     private int channelTicks;
+    private final boolean shortageProbe;
+    private int currentTick;
+    private long lastObservedWorldTime;
+    private int removedTick = -1;
+    private int waitingTick = -1;
+    private int restoredTick = -1;
+    private int restartedTick = -1;
+    private int retryCountdownSamples;
+    private String mutationOrigin = "production";
 
     SynthesizeScenario(Path evidence, UUID colony, WandscapeNpc worker, GatherScenario.Verify verify) {
+        this(evidence, colony, worker, verify, false);
+    }
+
+    SynthesizeScenario(Path evidence, UUID colony, WandscapeNpc worker, GatherScenario.Verify verify, boolean shortageProbe) {
         this.evidence = evidence;
         this.colony = colony;
         this.worker = worker;
         this.verify = verify;
+        this.shortageProbe = shortageProbe;
         NeoForge.EVENT_BUS.addListener(this::elementChanged);
         NeoForge.EVENT_BUS.addListener(this::itemChanged);
     }
 
     boolean tick(MinecraftServer server, int tick, Map<String, Object> observed) throws IOException {
+        currentTick = tick;
         level = server.overworld();
+        lastObservedWorldTime = level.getGameTime();
         var world = TaskRuntime.getActiveWorld();
         var bank = ColonyItemBank.get(level);
         if (observerFailure != null) throw observerFailure;
@@ -131,12 +148,19 @@ final class SynthesizeScenario {
         sample.put("taskState", task.state.name()); sample.put("assignedNpcId", task.assignedNpcId);
         sample.put("workerGlobalTaskId", exec.globalTaskId); sample.put("channelEpoch", task.channelEpoch);
         sample.put("remainingTicks", task.channelRemainingTicks); sample.put("wood", wood); sample.put("oakLogs", oak);
+        sample.put("taskStepIndex", task.stepIndex); sample.put("taskStepCount", task.sequence.size());
+        sample.put("executorState", exec.state.name()); sample.put("executorStepIndex", exec.stepIndex);
+        sample.put("pendingFuturePresent", exec.pendingFuture != null);
+        sample.put("pendingFutureDone", exec.pendingFuture != null && exec.pendingFuture.isDone());
+        sample.put("awaitingResource", task.awaitingResource == null ? null : task.awaitingResource.toString());
+        sample.put("shortageProbe", shortageProbe);
         sample.put("usedItemCapacity", bank.usedItems(colony)); sample.put("remainingCapacity", bank.remainingCapacity(colony));
-        Files.writeString(evidence.resolve("synthesize-trace.jsonl"), new Gson().toJson(sample) + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        Files.writeString(evidence.resolve("synthesize-trace.jsonl"), new GsonBuilder().serializeNulls().create().toJson(sample) + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         if (task.channelEpoch > 0 && startedTick < 0) {
             startedTick = tick;
             verify.check("production naturally bound same real worker", task.assignedNpcId != null && task.assignedNpcId == worker.ecsEntityId && exec.globalTaskId != null && exec.globalTaskId == task.id, sample.toString());
         }
+        if (shortageProbe) return observeShortage(tick, observed, sample, bank, exec);
         if (task.channelRemainingTicks > 0) {
             if (task.channelRemainingTicks >= lastRemaining) throw new AssertionError("Synthesis countdown did not decrease: " + sample);
             lastRemaining = task.channelRemainingTicks; countdownSamples++;
@@ -161,6 +185,72 @@ final class SynthesizeScenario {
             }
         }
         if (tick - preparedTick > 240) throw new AssertionError("Synthesis timeout: " + sample);
+        return false;
+    }
+
+    private boolean observeShortage(int tick, Map<String, Object> observed, Map<String, Object> sample,
+                                    ColonyItemBank bank, TaskExecutor exec) throws IOException {
+        long wood = bank.countElement(colony, ElementType.WOOD), oak = bank.count(colony, OAK);
+        if (removedTick < 0 && task.channelRemainingTicks > 0 && task.channelRemainingTicks <= 7) {
+            verify.check("external competition occurs inside first channel", startedTick >= 0 && task.channelEpoch == 1 && task.state == TaskState.IN_PROGRESS, sample.toString());
+            mutationOrigin = "fixture_external_consumer";
+            try { verify.check("external bank consumes 56 wood", bank.consumeElement(colony, ElementType.WOOD, 56), bank.countElement(colony, ElementType.WOOD)); }
+            finally { mutationOrigin = "production"; }
+            removedTick = tick;
+            verify.check("competition leaves real shortage with no output", bank.countElement(colony, ElementType.WOOD) == 4 && bank.count(colony, OAK) == 0, bank.getElementSnapshot(colony).toString());
+        }
+        if (task.state == TaskState.AWAITING_RESOURCES && waitingTick < 0) {
+            waitingTick = tick;
+            verify.check("first channel reached its configured endpoint", tick - startedTick == channelTicks, tick - startedTick);
+            verify.check("completion shortage releases both bindings", task.assignedNpcId == null && exec.globalTaskId == null, sample.toString());
+            verify.check("shortage has no production debit or output", wood == 4 && oak == 0 && mutations.size() == 1, sample.toString());
+            observed.put("completionShortage", new LinkedHashMap<>(sample));
+        }
+        if (waitingTick >= 0 && restoredTick < 0) {
+            verify.check("waiting keeps bank unchanged at tick " + tick, wood == 4 && oak == 0 && mutations.size() == 1, sample.toString());
+            if (tick - waitingTick >= 40) {
+                mutationOrigin = "fixture_external_restock";
+                try { bank.addElement(colony, ElementType.WOOD, 56); }
+                finally { mutationOrigin = "production"; }
+                restoredTick = tick;
+                verify.check("real restock restores 60 without starter gift", bank.countElement(colony, ElementType.WOOD) == 60 && !bank.isSeeded(colony), bank.getElementSnapshot(colony).toString());
+                observed.put("restock", Map.of("tick", tick, "worldTime", level.getGameTime(), "amount", 56, "method", "ColonyItemBank.addElement; scheduler wakeup remains natural"));
+            }
+        }
+        if (restoredTick >= 0 && task.channelEpoch > 1 && restartedTick < 0) {
+            restartedTick = tick;
+            verify.check("recovery naturally binds the same real worker", task.assignedNpcId != null && task.assignedNpcId == worker.ecsEntityId && exec.globalTaskId != null && exec.globalTaskId == task.id, sample.toString());
+            observed.put("restartedChannel", new LinkedHashMap<>(sample));
+        }
+        if (restartedTick >= 0 && task.channelRemainingTicks > 0) retryCountdownSamples++;
+        if (task.state == TaskState.COMPLETED) {
+            if (completedTick < 0) {
+                completedTick = tick;
+                verify.check("shortage and replenishment were observed", removedTick >= 0 && waitingTick >= 0 && restoredTick >= 0, sample.toString());
+                verify.check("recovered production leaves 4 wood and 7 logs", wood == 4 && oak == 7 && bank.usedItems(colony) == 7, sample.toString());
+                var production = mutations.stream().filter(m -> m.get("origin").equals("production")).toList();
+                verify.check("one production debit then one output after recovery", production.size() == 2 && production.get(0).get("kind").equals("element") && production.get(0).get("delta").equals(-56L) && production.get(1).get("kind").equals("item") && production.get(1).get("delta").equals(7L), production.toString());
+                verify.check("production mutations belong only to recovered completion tick", production.stream().allMatch(m -> m.get("worldTime").equals(level.getGameTime())), production.toString());
+                verify.check("exactly two fixture changes and two production changes", mutations.size() == 4, mutations.toString());
+                observed.put("recoveryCompletion", new LinkedHashMap<>(sample));
+            }
+            verify.check("recovered result remains stable at tick " + tick, wood == 4 && oak == 7 && mutations.size() == 4, sample.toString());
+            if (tick - completedTick >= 20) {
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("firstStartedTick", startedTick); result.put("externalConsumptionTick", removedTick);
+                result.put("shortageTick", waitingTick); result.put("restockTick", restoredTick);
+                result.put("restartedTick", restartedTick); result.put("completedTick", completedTick); result.put("finalTick", tick);
+                result.put("firstChannelElapsedTicks", waitingTick - startedTick);
+                result.put("retryChannelElapsedTicks", restartedTick < 0 ? null : completedTick - restartedTick);
+                result.put("retryCountdownSamples", retryCountdownSamples); result.put("channelEpoch", task.channelEpoch);
+                result.put("wood", wood); result.put("oakLogs", oak); result.put("events", mutations);
+                result.put("durableReceipt", "This Wandscape path emits bank events and marks the GlobalTask completed; it creates no CompCore/DLC durable command receipt.");
+                result.put("controlBoundary", "Bank -56/+56 are explicit external competition/restock fixtures; task state, countdown, binding and all production effects are natural.");
+                observed.put("shortageRecoveryResult", result);
+                return true;
+            }
+        }
+        if (tick - preparedTick > 400) throw new AssertionError("Shortage recovery probe timeout: " + sample);
         return false;
     }
 
@@ -227,6 +317,7 @@ final class SynthesizeScenario {
     private void recordMutation(String kind, String resource, long delta, long amount) {
         Map<String, Object> mutation = new LinkedHashMap<>();
         mutation.put("order", mutations.size()); mutation.put("worldTime", level.getGameTime());
+        mutation.put("tick", currentTick + level.getGameTime() - lastObservedWorldTime); mutation.put("origin", mutationOrigin);
         mutation.put("kind", kind); mutation.put("resource", resource); mutation.put("delta", delta); mutation.put("newAmount", amount);
         mutation.put("woodReadback", ColonyItemBank.get(level).countElement(colony, ElementType.WOOD));
         mutation.put("oakReadback", ColonyItemBank.get(level).count(colony, OAK));

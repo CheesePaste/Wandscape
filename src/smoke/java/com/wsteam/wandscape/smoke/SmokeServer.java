@@ -43,7 +43,7 @@ public final class SmokeServer {
     private SynthesizeScenario synthesize;
 
     public SmokeServer() {
-        if (runId == null || !List.of("negative", "create", "reload", "gather", "gather-synthesize").contains(mode)) throw new IllegalArgumentException("Explicit smoke mode and run ID required");
+        if (runId == null || !List.of("negative", "create", "reload", "gather", "gather-synthesize", "gather-synthesize-shortage").contains(mode)) throw new IllegalArgumentException("Explicit smoke mode and run ID required");
         NeoForge.EVENT_BUS.addListener(this::tick);
     }
 
@@ -59,12 +59,12 @@ public final class SmokeServer {
             observed.put("port", server.getPort());
             observed.put("loadedMods", net.neoforged.fml.ModList.get().getMods().stream().map(mod -> mod.getModId() + "@" + mod.getVersion()).toList());
             if (mode.equals("negative")) check("intentional negative control", false, "Dedicated server completed 40 actual world ticks");
-            if (mode.equals("gather") || mode.equals("gather-synthesize")) {
+            if (mode.equals("gather") || mode.startsWith("gather-synthesize")) {
                 if (gather == null) gather = new GatherScenario(evidence, this::check);
                 if (!gatheringComplete) gatheringComplete = gather.tick(server, ticks, observed);
                 if (!gatheringComplete) return;
-                if (mode.equals("gather-synthesize")) {
-                    if (synthesize == null) synthesize = new SynthesizeScenario(evidence, gather.colonyId(), gather.worker(), this::check);
+                if (mode.startsWith("gather-synthesize")) {
+                    if (synthesize == null) synthesize = new SynthesizeScenario(evidence, gather.colonyId(), gather.worker(), this::check, mode.equals("gather-synthesize-shortage"));
                     if (!synthesize.tick(server, ticks, observed)) return;
                 }
             } else {
