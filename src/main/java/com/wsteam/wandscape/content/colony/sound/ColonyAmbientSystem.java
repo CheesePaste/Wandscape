@@ -9,8 +9,6 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 小镇昼夜环境音（客户端，包驱动）。
@@ -22,7 +20,6 @@ import net.neoforged.api.distmarker.OnlyIn;
  * <p>两个循环都是 2D 全局声（relative + AMBIENT 通道），由 {@link AmbientLoop} 淡入。
  * {@link #tick()} 仅做安全兜底：世界卸载或切换维度时停止循环。
  */
-@OnlyIn(Dist.CLIENT)
 public final class ColonyAmbientSystem {
 
     private static final String TAG = "ColonyAmbient";

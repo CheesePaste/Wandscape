@@ -66,3 +66,9 @@
 - `scripts/validate_26_1_item_resources.py <26.1.2 客户端解包 assets 目录>`：28 个注册物品、132 个可达模型、99 个指南针阈值通过，缺失模型/纹理 0。脚本验证静态资源引用与注册表定义覆盖，GPU效果尚未验证。
 
 <!-- ISSUE: BuildingPreviewGifCache 原 projectedFootprint 返回半幅，但 scaleForBuilding 使用 RES*0.78/maxProj，完整投影占1.56RES，造成边界裁剪。GUI迁移代理已定位并修正为 RES*0.78/(2*maxProj)，待整合数值证据与真实GPU画面验证后关闭。 -->
+
+### 真实专服资源装载观察（2026-10-08）
+
+<!-- ISSUE: 26.1.2专服实际启动时，guide_book与building_scanner配方因1.21 Ingredient对象语法加载失败；full_house advancement因minecraft:bed不存在加载失败。证据为隔离server run 20261008T063054Z-e458a8d8的SimpleJsonResourceReloadListener错误，导致这两配方/进度未进入实际注册表。当前按目标Ingredient.CODEC改为字符串物品引用，进度图标选现存white_bed；等待实际注册表读回验收。 -->
+
+<!-- ISSUE: 同一专服运行由OnlyInWarningsHandler报告ColonyAmbientSystem仍使用已无成员剥离语义的@OnlyIn，模组加载产生一项warning。其所有调用方已限定于Dist.CLIENT的WandscapeClient及其客户端payload回调。移除失效注解，客户端边界继续由入口隔离；等待专服真实装载复核。 -->

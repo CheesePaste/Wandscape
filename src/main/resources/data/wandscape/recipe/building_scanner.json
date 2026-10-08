@@ -6,9 +6,9 @@
     "GAG"
   ],
   "key": {
-    "G": { "item": "minecraft:gold_ingot" },
-    "A": { "item": "minecraft:amethyst_shard" },
-    "C": { "item": "minecraft:crafting_table" }
+    "G": "minecraft:gold_ingot",
+    "A": "minecraft:amethyst_shard",
+    "C": "minecraft:crafting_table"
   },
   "result": {
     "id": "wandscape:building_scanner",
