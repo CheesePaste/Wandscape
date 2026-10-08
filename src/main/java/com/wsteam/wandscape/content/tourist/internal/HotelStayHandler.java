@@ -365,7 +365,7 @@ public final class HotelStayHandler {
             ServerLevel level = getServerLevel();
             if (level == null) return;
 
-            long dayTime = level.getDayTime() % 24000;
+            long dayTime = level.getOverworldClockTime() % 24000;
             // Morning wake-up window: 1000-1200 (清晨起床，精力回满；住店客保留登记)
             boolean isMorning = dayTime >= 1000 && dayTime < 1200;
 

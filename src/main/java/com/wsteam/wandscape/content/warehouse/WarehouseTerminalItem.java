@@ -48,7 +48,7 @@ public class WarehouseTerminalItem extends Item {
     public static boolean openWarehouse(ServerPlayer player) {
         UUID colonyId = ownColony(player);
         if (colonyId == null) {
-            player.displayClientMessage(
+            player.sendSystemMessage(
                     Component.translatable("message.wandscape.warehouse_terminal.no_colony"), true);
             return false;
         }
@@ -71,7 +71,10 @@ public class WarehouseTerminalItem extends Item {
         if (player.getMainHandItem().is(terminal) || player.getOffhandItem().is(terminal)) {
             return true;
         }
-        for (ItemStack armor : player.getArmorSlots()) {
+        for (var slot : java.util.List.of(net.minecraft.world.entity.EquipmentSlot.HEAD,
+                net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.FEET)) {
+            ItemStack armor = player.getItemBySlot(slot);
             if (armor.is(terminal)) {
                 return true;
             }
@@ -81,9 +84,9 @@ public class WarehouseTerminalItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context,
-                                java.util.List<Component> tooltipComponents, net.minecraft.world.item.TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("item.wandscape.warehouse_terminal.tooltip"));
-        tooltipComponents.add(Component.translatable("item.wandscape.warehouse_terminal.tooltip_curios"));
+                                net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltipComponents, net.minecraft.world.item.TooltipFlag tooltipFlag) {
+        tooltipComponents.accept(Component.translatable("item.wandscape.warehouse_terminal.tooltip"));
+        tooltipComponents.accept(Component.translatable("item.wandscape.warehouse_terminal.tooltip_curios"));
     }
 
     /** 打开后推一帧仓库数据（物品 + 元素快照）供客户端渲染；与 {@code BuildingInteractHandler.openWarehouseMenu} 对齐。 */

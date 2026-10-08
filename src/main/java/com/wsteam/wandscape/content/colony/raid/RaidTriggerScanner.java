@@ -51,9 +51,7 @@ public final class RaidTriggerScanner {
     }
 
     private void scan(ServerLevel level) {
-        if (level.getGameRules().getBoolean(GameRules.RULE_DISABLE_RAIDS)) return;
-        DimensionType dimensionType = level.dimensionType();
-        if (!dimensionType.hasRaids()) return;
+        if (!level.getGameRules().get(GameRules.RAIDS)) return;
 
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()) continue;
@@ -67,6 +65,7 @@ public final class RaidTriggerScanner {
         for (UUID colonyId : WandscapeApis.getColonyApi().getAllColonyIds()) {
             BlockPos townHall = RaidTownHall.findTownHall(colonyId);
             if (townHall == null) continue;
+            if (!level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.CAN_START_RAID, townHall.getCenter())) continue;
             if (!isNearBuilding(colonyId, playerPos)) continue;
 
             int nearbyRadiusSq = RAID_NEARBY_RADIUS * RAID_NEARBY_RADIUS;
@@ -76,9 +75,9 @@ public final class RaidTriggerScanner {
             Raid raid = level.getRaids().createOrExtendRaid(player, townHall);
             if (raid == null) continue;
 
-            ColonyRaidTracker.INSTANCE.track(colonyId, raid);
+            ColonyRaidTracker.INSTANCE.track(level, colonyId, raid);
             NeoForge.EVENT_BUS.post(new ColonyRaidStartedEvent(
-                    colonyId, raid.getId(), townHall,
+                    colonyId, level.getRaids().getId(raid).orElseThrow(), townHall,
                     raid.getRaidOmenLevel(), raid.getNumGroups(level.getDifficulty())));
             // ── 袭击开始：市政厅包围盒中心上方橙色警报烟 ──
             Vec3 alarmPos = townHall.getCenter();
@@ -91,7 +90,7 @@ public final class RaidTriggerScanner {
             }
             ParticleService.burstAt(level, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, alarmPos, 40, 2.0, 0.15);
             Log.info(TAG, "[Raid] Colony {} raid started (id={}, omen={}, waves={}) at {}",
-                    colonyId.toString().substring(0, 8), raid.getId(),
+                    colonyId.toString().substring(0, 8), level.getRaids().getId(raid).orElseThrow(),
                     raid.getRaidOmenLevel(), raid.getNumGroups(level.getDifficulty()),
                     townHall.toShortString());
             return true;

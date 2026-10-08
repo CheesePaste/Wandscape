@@ -43,7 +43,7 @@ public record TownHallWarehouseRequestPacket(BlockPos buildingPos, UUID colonyId
     public static void handleServer(TownHallWarehouseRequestPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
-        sp.getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             var level = sp.level();
             BuildingSavedData data = BuildingSavedData.get(level);
             UUID buildingId = data.getBuildingIdAt(pkt.buildingPos());

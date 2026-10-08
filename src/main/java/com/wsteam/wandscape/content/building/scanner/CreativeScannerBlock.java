@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  */
 public class CreativeScannerBlock extends Block implements EntityBlock {
 
-    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<net.minecraft.core.Direction> FACING = HorizontalDirectionalBlock.FACING;
 
     protected final Supplier<? extends BlockEntityType<?>> beType;
 
@@ -66,11 +66,4 @@ public class CreativeScannerBlock extends Block implements EntityBlock {
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
     }
 
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())) {
-            // Block destroyed — BE automatically removed
-            super.onRemove(state, level, pos, newState, movedByPiston);
-        }
-    }
 }

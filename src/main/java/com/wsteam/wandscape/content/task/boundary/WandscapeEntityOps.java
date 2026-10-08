@@ -100,7 +100,7 @@ public class WandscapeEntityOps implements EntityOps {
         if (server == null) return;
         ServerLevel level = server.overworld();
         BlockPos bp = new BlockPos(pos.x(), pos.y(), pos.z());
-        ChunkPos chunkPos = new ChunkPos(bp);
+        ChunkPos chunkPos = ChunkPos.containing(bp);
         ChunkLoadManager.get().acquireChunk(chunkPos);
         try {
             // Remove any hanging decoration already occupying the cell — a rebuilt
@@ -132,7 +132,7 @@ public class WandscapeEntityOps implements EntityOps {
                 }
             }
 
-            EntityType.create(tag, level).ifPresent(level::addFreshEntity);
+            EntityType.create(com.wsteam.wandscape.foundation.util.NbtValues.input(tag, level.registryAccess()), level, net.minecraft.world.entity.EntitySpawnReason.LOAD).ifPresent(level::addFreshEntity);
         } catch (Exception e) {
             Log.warn(TAG, "spawnDecoration failed at {} ({}): {}", bp, entityType, e.toString());
         } finally {

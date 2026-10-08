@@ -41,18 +41,18 @@ public class MagicCompassItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context,
-                                List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("item.wandscape.compass.tooltip.points_to_town_hall"));
+                                net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        tooltipComponents.accept(Component.translatable("item.wandscape.compass.tooltip.points_to_town_hall"));
         if (tier.showsCoords()) {
             GlobalPos target = CompassTargetClientCache.get();
             if (target != null) {
                 BlockPos pos = target.pos();
-                tooltipComponents.add(Component.translatable("item.wandscape.compass.tooltip.coords",
+                tooltipComponents.accept(Component.translatable("item.wandscape.compass.tooltip.coords",
                         pos.getX(), pos.getY(), pos.getZ()));
             }
         }
         if (tier.canTeleport()) {
-            tooltipComponents.add(Component.translatable("item.wandscape.compass.tooltip.right_click_tp"));
+            tooltipComponents.accept(Component.translatable("item.wandscape.compass.tooltip.right_click_tp"));
         }
     }
 
@@ -83,7 +83,7 @@ public class MagicCompassItem extends Item {
 
     /** 服务端节流（每 100 tick）重同步市政厅，覆盖中途新建/重建市政厅的情形。 */
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int itemSlot, boolean isSelected) {
+    public void inventoryTick(ItemStack stack, net.minecraft.server.level.ServerLevel level, Entity entity, net.minecraft.world.entity.EquipmentSlot slot) {
         if (entity instanceof ServerPlayer player && level.getGameTime() % 100 == 0) {
             CompassService.syncFor(player);
         }

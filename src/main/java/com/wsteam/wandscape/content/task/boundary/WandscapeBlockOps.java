@@ -67,7 +67,7 @@ public class WandscapeBlockOps implements BlockOps {
         if (state == null) return;
 
         BlockPos bp = toBlockPos(pos);
-        ChunkPos cp = new ChunkPos(bp);
+        ChunkPos cp = ChunkPos.containing(bp);
         // Temporary lease: force-load the target chunk so the write lands even when
         // the area is otherwise unloaded (manual blueprints / road tasks that skip the
         // building lease). Refcounted — no-op on the construction path where the
@@ -114,7 +114,7 @@ public class WandscapeBlockOps implements BlockOps {
         Level level = getLevel();
         if (level == null) return;
         BlockPos bp = toBlockPos(pos);
-        ChunkPos cp = new ChunkPos(bp);
+        ChunkPos cp = ChunkPos.containing(bp);
         ChunkLoadManager.get().acquireChunk(cp);
         try {
             byte[] data = Base64.getDecoder().decode(nbtBase64);
@@ -125,7 +125,7 @@ public class WandscapeBlockOps implements BlockOps {
             BlockState state = level.getBlockState(bp);
             BlockEntity be = level.getBlockEntity(bp);
             if (be != null) {
-                be.loadWithComponents(tag, level.registryAccess());
+                be.loadWithComponents(com.wsteam.wandscape.foundation.util.NbtValues.input(tag, level.registryAccess()));
                 be.setChanged();
             } else {
                 be = BlockEntity.loadStatic(bp, state, tag, level.registryAccess());

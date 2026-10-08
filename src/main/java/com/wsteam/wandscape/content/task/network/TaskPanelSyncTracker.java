@@ -533,7 +533,7 @@ public final class TaskPanelSyncTracker {
         if (itemOrRecipeId.startsWith("minecraft:") || itemOrRecipeId.startsWith("wandscape:")) {
             var rl = Identifier.tryParse(itemOrRecipeId);
             if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) {
-                return BuiltInRegistries.ITEM.getValue(rl).getDescription().getString();
+                return new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.getValue(rl)).getHoverName().getString();
             }
         }
         return formatResourceName(itemOrRecipeId);

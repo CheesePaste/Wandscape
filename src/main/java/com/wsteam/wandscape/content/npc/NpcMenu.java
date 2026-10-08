@@ -244,14 +244,14 @@ public class NpcMenu extends AbstractContainerMenu {
 
         @Override
         @Nullable
-        public com.mojang.datafixers.util.Pair<net.minecraft.resources.Identifier, net.minecraft.resources.Identifier> getNoItemIcon() {
-            return com.mojang.datafixers.util.Pair.of(InventoryMenu.BLOCK_ATLAS, switch (equipmentSlot) {
+        public net.minecraft.resources.Identifier getNoItemIcon() {
+            return switch (equipmentSlot) {
                 case HEAD -> InventoryMenu.EMPTY_ARMOR_SLOT_HELMET;
                 case CHEST -> InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE;
                 case LEGS -> InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS;
                 case FEET -> InventoryMenu.EMPTY_ARMOR_SLOT_BOOTS;
                 default -> null;
-            });
+            };
         }
     }
 

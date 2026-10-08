@@ -56,7 +56,7 @@ public record RequestProductionTaskPacket(
     public static void handleServer(RequestProductionTaskPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
-        sp.getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             var level = sp.level();
             BuildingSavedData data = BuildingSavedData.get(level);
             UUID buildingId = data.getBuildingIdAt(pkt.stationPos);

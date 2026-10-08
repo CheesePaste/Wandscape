@@ -63,7 +63,7 @@ public record MageHutActionPacket(BlockPos buildingPos, String action)
                 return;
             }
         }
-        sp.getServer().execute(() ->
+        sp.level().getServer().execute(() ->
                 MageHutServerHandler.handleAction(sp, sp.level(), pkt));
     }
 }

@@ -61,45 +61,45 @@ public class SpellItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (!(player instanceof ServerPlayer sp) || !sp.getAbilities().instabuild) {
-            player.displayClientMessage(Component.translatable("item.wandscape.spell.creative_only"), true);
+            player.sendOverlayMessage(Component.translatable("item.wandscape.spell.creative_only"));
             return InteractionResult.FAIL;
         }
         String magicId = getMagicId(stack);
         if (magicId == null) {
-            sp.displayClientMessage(Component.translatable("item.wandscape.spell.not_bound"), true);
+            sp.sendSystemMessage(Component.translatable("item.wandscape.spell.not_bound"), true);
             return InteractionResult.FAIL;
         }
         MagicDef def = SpellbookLoader.getSpec(magicId);
         if (def == null || def.category() == MagicDef.Category.ALTAR
                 || "teleport".equals(magicId)) {
-            sp.displayClientMessage(Component.translatable("item.wandscape.spell.invalid"), true);
+            sp.sendSystemMessage(Component.translatable("item.wandscape.spell.invalid"), true);
             return InteractionResult.FAIL;
         }
         boolean ok = MagicSpellExecutors.castForPlayer(sp, def);
         if (!ok) {
-            sp.displayClientMessage(Component.translatable("item.wandscape.spell.cast_failed"), true);
+            sp.sendSystemMessage(Component.translatable("item.wandscape.spell.cast_failed"), true);
         }
         return ok ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context,
-                                List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+                                net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         String magicId = getMagicId(stack);
         if (magicId == null) {
-            tooltipComponents.add(Component.translatable("item.wandscape.spell.unbound"));
+            tooltipComponents.accept(Component.translatable("item.wandscape.spell.unbound"));
             return;
         }
         MagicDef def = SpellbookLoader.getSpec(magicId);
-        tooltipComponents.add(Component.translatable("item.wandscape.spell.name", magicName(magicId)));
+        tooltipComponents.accept(Component.translatable("item.wandscape.spell.name", magicName(magicId)));
         if (def == null) {
-            tooltipComponents.add(Component.translatable("item.wandscape.spell.unknown_data"));
+            tooltipComponents.accept(Component.translatable("item.wandscape.spell.unknown_data"));
             return;
         }
-        tooltipComponents.add(Component.translatable("item.wandscape.spell.mana_cost", def.manaCost()));
-        tooltipComponents.add(Component.translatable("item.wandscape.spell.cooldown", seconds(def.baseCooldown())));
-        tooltipComponents.add(Component.translatable("item.wandscape.spell.cast_time", seconds(def.castTime())));
-        tooltipComponents.add(Component.translatable("item.wandscape.spell.creative_hint"));
+        tooltipComponents.accept(Component.translatable("item.wandscape.spell.mana_cost", def.manaCost()));
+        tooltipComponents.accept(Component.translatable("item.wandscape.spell.cooldown", seconds(def.baseCooldown())));
+        tooltipComponents.accept(Component.translatable("item.wandscape.spell.cast_time", seconds(def.castTime())));
+        tooltipComponents.accept(Component.translatable("item.wandscape.spell.creative_hint"));
     }
 
     private static Component magicName(String magicId) {

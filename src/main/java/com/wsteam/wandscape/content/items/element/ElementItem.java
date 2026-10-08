@@ -32,7 +32,7 @@ public class ElementItem extends Item {
     private final ElementType elementType;
 
     public ElementItem(Properties properties, ElementType elementType) {
-        super(properties);
+        super(properties.overrideDescription("element.wandscape." + elementType.getId()));
         this.elementType = elementType;
     }
 
@@ -41,12 +41,7 @@ public class ElementItem extends Item {
     }
 
     @Override
-    public String getDescriptionId() {
-        return "element.wandscape." + elementType.getId();
-    }
-
-    @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
+    public void inventoryTick(ItemStack stack, net.minecraft.server.level.ServerLevel level, Entity entity, net.minecraft.world.entity.EquipmentSlot slot) {
         if (level.isClientSide()) return;
         if (!(entity instanceof ServerPlayer player)) return;
         convertToWarehouse(stack, player);
@@ -72,7 +67,7 @@ public class ElementItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context,
-                                List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("item.wandscape.element.tooltip"));
+                                net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        tooltipComponents.accept(Component.translatable("item.wandscape.element.tooltip"));
     }
 }

@@ -55,7 +55,7 @@ public class MagicBeamEntity extends Entity {
      */
     public static final EntityDataSerializer<Optional<Vec3>> OPTIONAL_VEC3 = EntityDataSerializer.forValueType(
             ByteBufCodecs.VECTOR3F
-                    .map(v -> new Vec3(v.x, v.y, v.z), v -> new Vector3f((float) v.x, (float) v.y, (float) v.z))
+                    .map(v -> new Vec3(v.x(), v.y(), v.z()), v -> new Vector3f((float) v.x, (float) v.y, (float) v.z))
                     .apply(ByteBufCodecs::optional));
     private static final EntityDataAccessor<Optional<Vec3>> DATA_TARGET =
             SynchedEntityData.defineId(MagicBeamEntity.class, OPTIONAL_VEC3);
@@ -65,8 +65,8 @@ public class MagicBeamEntity extends Entity {
     private static final EntityDataAccessor<Integer> DATA_LIFETIME =
             SynchedEntityData.defineId(MagicBeamEntity.class, EntityDataSerializers.INT);
     /** 施法 NPC 的 UUID（同步，客户端用它匹配法阵跟随）。 */
-    private static final EntityDataAccessor<Optional<UUID>> DATA_CASTER =
-            SynchedEntityData.defineId(MagicBeamEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Optional<net.minecraft.world.entity.EntityReference<LivingEntity>>> DATA_CASTER =
+            SynchedEntityData.defineId(MagicBeamEntity.class, EntityDataSerializers.OPTIONAL_LIVING_ENTITY_REFERENCE);
 
     /** 默认寿命（tick），同步数据到达前的兜底。 */
     public static final int DEFAULT_LIFETIME_TICKS = 220;
@@ -136,12 +136,12 @@ public class MagicBeamEntity extends Entity {
     }
 
     public Optional<UUID> getCasterUuid() {
-        return entityData.get(DATA_CASTER);
+        return entityData.get(DATA_CASTER).map(net.minecraft.world.entity.EntityReference::getUUID);
     }
 
     /** 记录施法者 UUID（同步，客户端法阵据此跟随本光束）。 */
     public void setCaster(UUID uuid) {
-        entityData.set(DATA_CASTER, Optional.ofNullable(uuid));
+        entityData.set(DATA_CASTER, Optional.ofNullable(uuid).map(net.minecraft.world.entity.EntityReference::of));
     }
 
     /** 绑定施法 NPC 实体引用（服务端跟踪）。 */
@@ -165,6 +165,12 @@ public class MagicBeamEntity extends Entity {
         builder.define(DATA_COLOR, 0xFFA8E0FF);
         builder.define(DATA_LIFETIME, DEFAULT_LIFETIME_TICKS);
         builder.define(DATA_CASTER, Optional.empty());
+    }
+
+    @Override
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
+                              net.minecraft.world.damagesource.DamageSource source, float amount) {
+        return false; // 光束是有时限的视觉/伤害载体，不接受外部伤害。
     }
 
     private boolean loggedSpawn;
@@ -315,13 +321,12 @@ public class MagicBeamEntity extends Entity {
     }
 
     /** 渲染剔除包围盒覆盖源点到目标整段，避免相机看向光束末端时被视锥剔除。 */
-    @Override
     public AABB getBoundingBoxForCulling() {
         Vec3 tgt = getTarget().orElse(null);
         if (tgt != null) {
             return new AABB(position(), tgt).inflate(1.0);
         }
-        return super.getBoundingBoxForCulling();
+        return getBoundingBox();
     }
 
     @Override

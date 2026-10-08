@@ -393,7 +393,7 @@ public final class GuardCombat {
         Set<String> ids = new HashSet<>();
         for (MobEffectInstance effect : npc.getActiveEffects()) {
             effect.getEffect().unwrapKey()
-                    .ifPresent(key -> ids.add(key.location().toString()));
+                    .ifPresent(key -> ids.add(key.identifier().toString()));
         }
         return ids;
     }

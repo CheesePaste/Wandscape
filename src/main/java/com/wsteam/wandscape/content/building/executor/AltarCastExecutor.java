@@ -199,7 +199,7 @@ public final class AltarCastExecutor implements OpExecutor<AtomicOp.AltarCastOp>
         }
         Vec3 axis = new Vec3(0, 1, 0);
         Vec3 origin = new Vec3(center.getX() + 0.5, center.getY() + spec.height, center.getZ() + 0.5);
-        PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(center),
+        PacketDistributor.sendToPlayersTrackingChunk(level, ChunkPos.containing(center),
                 new MagicCircleCastPacket(UUID.randomUUID(), origin, axis, circleId));
     }
 }

@@ -55,7 +55,7 @@ public final class NpcDeathHandler {
         DeathRecord rec = new DeathRecord(
                 npc.getUUID(),
                 npc.getNpcName(),
-                level.dimension().location().toString(),
+                level.dimension().identifier().toString(),
                 npc.getBlockX(), npc.getBlockY(), npc.getBlockZ(),
                 level.getGameTime(),
                 colony,
@@ -92,7 +92,7 @@ public final class NpcDeathHandler {
      * 关闭 → 仅发所属小镇创建者（同驯养宠物死亡只通知主人）。受 showDeathMessages 游戏规则门控。
      */
     private static void broadcastDeathMessage(ServerLevel level, WandscapeNpc npc, UUID colonyId) {
-        if (!level.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES)) return;
+        if (!level.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES)) return;
         Component message = npc.getCombatTracker().getDeathMessage();
         if (Config.NPC_DEATH_MESSAGE_GLOBAL.get()) {
             level.getServer().getPlayerList().broadcastSystemMessage(message, false);

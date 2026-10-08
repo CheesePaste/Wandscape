@@ -33,7 +33,7 @@ public record ProjectionExitPacket() implements CustomPacketPayload {
     public static void handleServer(ProjectionExitPacket packet, ServerPlayer player) {
         ProjectionNetwork.removeProjecting(player);
         Log.info(TAG, "[Projection] Player {} exited projection mode",
-                player.getGameProfile().getName());
+                player.getGameProfile().name());
     }
 
     // ── StreamCodec ──

@@ -220,7 +220,7 @@ public final class MagicEventHandler {
 
     private static final int SHOCKWAVE_TICKS = 12; // 扩散持续时间（tick）
     private static final ParticleOptions METEOR_SHOCKWAVE_PARTICLE =
-            new DustParticleOptions(new Vector3f(1.0f, 0.2f, 0.1f), 1.0f);
+            new DustParticleOptions(0xFF3319, 1.0f);
 
     private static synchronized void tickShockwaves() {
         if (SHOCKWAVES.isEmpty()) return;

@@ -45,7 +45,7 @@ public final class RoadCommand {
         return Commands.literal("road")
                 .then(Commands.literal("status")
                         .executes(RoadCommand::status))
-                .then(Commands.literal("cancel").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("cancel").requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                         .then(Commands.argument("edgeId", StringArgumentType.string())
                                 .executes(ctx -> cancel(ctx, StringArgumentType.getString(ctx, "edgeId")))))
                 .build();

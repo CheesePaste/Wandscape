@@ -174,7 +174,7 @@ public final class ChunkLoadManager {
     private boolean setForced(ChunkPos cp, boolean add) {
         ServerLevel lvl = level;
         if (lvl == null) return false;
-        return lvl.setChunkForced(cp.x, cp.z, add);
+        return lvl.setChunkForced(cp.x(), cp.z(), add);
     }
 
     // ---- Helpers ----

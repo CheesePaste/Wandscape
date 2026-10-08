@@ -41,13 +41,13 @@ public record BuildingDebugRequestPacket(BlockPos pos) implements CustomPacketPa
     public static void handleServer(BuildingDebugRequestPacket packet, ServerPlayer player) {
         var sd = BuildingSavedData.get(player.level());
         if (sd == null) {
-            Log.warn(TAG, "[Debug] No BuildingSavedData for player {}", player.getGameProfile().getName());
+            Log.warn(TAG, "[Debug] No BuildingSavedData for player {}", player.getGameProfile().name());
             return;
         }
 
         var state = sd.getBuildingAt(packet.pos());
         if (state == null) {
-            Log.info(TAG, "[Debug] No building at {} for player {}", packet.pos(), player.getGameProfile().getName());
+            Log.info(TAG, "[Debug] No building at {} for player {}", packet.pos(), player.getGameProfile().name());
             return;
         }
 
@@ -55,7 +55,7 @@ public record BuildingDebugRequestPacket(BlockPos pos) implements CustomPacketPa
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, response);
 
         Log.info(TAG, "[Debug] Sent debug data for '{}' at {} to {}",
-                state.getBuildingTypeId(), packet.pos(), player.getGameProfile().getName());
+                state.getBuildingTypeId(), packet.pos(), player.getGameProfile().name());
     }
 
     public static BuildingDebugResponsePacket buildResponse(net.minecraft.world.level.Level level, BuildingState state) {

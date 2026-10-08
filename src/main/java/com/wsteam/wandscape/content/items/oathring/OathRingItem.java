@@ -80,10 +80,10 @@ public class OathRingItem extends Item implements NpcSneakInteractHook {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context,
-                                List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+                                net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         // 已存 x/y：x = 本档位可存取槽内已占数，y = 档位容量（数值来自服务端同步的占用掩码）
         int stored = OathRingClientData.reachable(tier.capacity());
-        tooltipComponents.add(Component.translatable("item.wandscape.oath_ring.tooltip",
+        tooltipComponents.accept(Component.translatable("item.wandscape.oath_ring.tooltip",
                 stored, tier.capacity()));
     }
 }

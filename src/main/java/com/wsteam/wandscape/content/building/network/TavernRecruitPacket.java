@@ -58,7 +58,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
     public static void handleServer(TavernRecruitPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
-        sp.getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             ServerLevel level = sp.level();
 
             // 1. Validate building

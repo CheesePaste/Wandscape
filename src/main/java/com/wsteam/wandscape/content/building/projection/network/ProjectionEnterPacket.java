@@ -45,7 +45,7 @@ public record ProjectionEnterPacket() implements CustomPacketPayload {
         // Validate
         String error = ProjectionNetwork.validateEntry(player);
         if (error != null) {
-            player.displayClientMessage(I18n.name("message.wandscape.projection.enter_failed",
+            player.sendSystemMessage(I18n.name("message.wandscape.projection.enter_failed",
                     "[Projection] %s", error), false);
             return;
         }
@@ -80,7 +80,7 @@ public record ProjectionEnterPacket() implements CustomPacketPayload {
         BlockPos bodyAnchor = player.blockPosition();
 
         Log.info(TAG, "[Projection] Granting entry to {}: {} buildings available, body at {}",
-                player.getGameProfile().getName(), slots.size(), bodyAnchor);
+                player.getGameProfile().name(), slots.size(), bodyAnchor);
 
         List<BuildingPackage> pkgs = BuildingConfigLoader.getInstance().getAllPackages();
         var response = new ProjectionEnterResponsePacket(true, slots, pkgs, bodyAnchor);

@@ -25,7 +25,7 @@ public final class SplineEditorCommand {
 
     public static CommandNode<CommandSourceStack> node() {
         return Commands.literal("spline")
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.literal("edit")
                         .executes(SplineEditorCommand::edit))
                 .then(Commands.literal("done")

@@ -32,7 +32,7 @@ public final class BuildPlacement {
      * 可立足方块，返回其上方一格作为锚点。
      */
     public static BlockPos resolve(Level level, BlockPos hitPos, Direction hitDir) {
-        return resolve(hitPos, hitDir, pos -> isStandable(level, pos), level.getMinBuildHeight());
+        return resolve(hitPos, hitDir, pos -> isStandable(level, pos), level.getMinY());
     }
 
     /**

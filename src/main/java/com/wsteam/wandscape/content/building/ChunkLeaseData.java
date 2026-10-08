@@ -74,7 +74,7 @@ public final class ChunkLeaseData extends SavedData {
         for (var entry : leases.entrySet()) {
             CompoundTag b = new CompoundTag();
             b.store("id", net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
-            long[] chunks = entry.getValue().stream().mapToLong(ChunkPos::toLong).toArray();
+            long[] chunks = entry.getValue().stream().mapToLong(ChunkPos::pack).toArray();
             b.putLongArray("chunks", chunks);
             list.add(b);
         }
@@ -94,7 +94,7 @@ public final class ChunkLeaseData extends SavedData {
                 if (id == null) continue;
                 Set<ChunkPos> set = new HashSet<>();
                 for (long c : chunks) {
-                    set.add(new ChunkPos(c));
+                    set.add(ChunkPos.unpack(c));
                 }
                 if (!set.isEmpty()) {
                     data.leases.put(id, set);

@@ -66,10 +66,10 @@ public final class BuildingInteractHandler {
         if (colonyApi == null) return null;
         UUID founder = colonyApi.getFounder(colonyId);
         if (founder == null) return null;
-        var profileCache = player.server.getProfileCache();
+        var profileCache = player.level().getServer().services().nameToIdCache();
         if (profileCache == null) return null;
         return profileCache.get(founder)
-                .map(com.mojang.authlib.GameProfile::getName)
+                .map(net.minecraft.server.players.NameAndId::name)
                 .orElse(null);
     }
 

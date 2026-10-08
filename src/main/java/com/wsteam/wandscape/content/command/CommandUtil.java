@@ -38,7 +38,7 @@ final class CommandUtil {
             UUID owned = colonyApi.getColonyByFounder(p.getUUID());
             if (owned != null) return owned;
             UUID at = colonyApi.getColonyId(BlockPos.containing(src.getPosition()));
-            if (at != null && p.hasPermissions(2)) return at;
+            if (at != null && p.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) return at;
             return null;
         }
         UUID at = colonyApi.getColonyId(BlockPos.containing(src.getPosition()));

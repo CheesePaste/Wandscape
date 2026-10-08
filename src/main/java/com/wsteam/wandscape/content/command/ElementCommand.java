@@ -41,17 +41,17 @@ public final class ElementCommand {
     public static CommandNode<CommandSourceStack> node() {
         return Commands.literal("element")
                 .then(Commands.literal("view").executes(ElementCommand::view))
-                .then(Commands.literal("add").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("add").requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                         .then(Commands.argument("type", StringArgumentType.word())
                                 .suggests(SUGGEST_ELEMENTS)
                                 .then(Commands.argument("amount", LongArgumentType.longArg(0))
                                         .executes(ctx -> mutate(ctx, true)))))
-                .then(Commands.literal("remove").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("remove").requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                         .then(Commands.argument("type", StringArgumentType.word())
                                 .suggests(SUGGEST_ELEMENTS)
                                 .then(Commands.argument("amount", LongArgumentType.longArg(0))
                                         .executes(ctx -> mutate(ctx, false)))))
-                .then(Commands.literal("clear").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("clear").requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                         .executes(ElementCommand::clear))
                 .build();
     }

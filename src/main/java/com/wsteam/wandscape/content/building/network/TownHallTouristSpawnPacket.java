@@ -33,7 +33,7 @@ public record TownHallTouristSpawnPacket(UUID colonyId, boolean enabled) impleme
             com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "小镇");
             return;
         }
-        player.getServer().execute(() -> {
+        player.level().getServer().execute(() -> {
             ColonySavedData csd = ColonySavedData.getOrCreate(player.level());
             csd.setTouristSpawningEnabled(packet.colonyId, packet.enabled);
         });

@@ -69,7 +69,7 @@ public class OmniScepterItem extends Item implements NpcInteractHook, NpcSneakIn
         ScepterKind next = kinds[(getMode(stack).ordinal() + 1) % kinds.length];
         setMode(stack, next);
         player.setItemInHand(hand, stack);
-        player.displayClientMessage(modeInfo(next), false);
+        player.sendSystemMessage(modeInfo(next), false);
     }
 
     /** 模式显示名组件（lang {@code mode.wandscape.scepter.<name>}）。 */
@@ -109,8 +109,8 @@ public class OmniScepterItem extends Item implements NpcInteractHook, NpcSneakIn
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context,
-                                List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(modeInfo(getMode(stack)));
-        tooltipComponents.add(Component.translatable("item.wandscape.omni_scepter.tooltip"));
+                                net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        tooltipComponents.accept(modeInfo(getMode(stack)));
+        tooltipComponents.accept(Component.translatable("item.wandscape.omni_scepter.tooltip"));
     }
 }

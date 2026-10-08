@@ -268,11 +268,11 @@ public final class TouristTeleport {
     /** Scan from the world surface down; returns the first air-above-solid with two solid below. */
     @Nullable
     private static BlockPos findGround(ServerLevel level, int x, int baseY, int z) {
-        int topY = Math.max(level.getMinBuildHeight(),
-                Math.min(level.getMaxBuildHeight() - 1,
+        int topY = Math.max(level.getMinY(),
+                Math.min(level.getMaxY(),
                         level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)));
         BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos(x, topY, z);
-        while (mp.getY() > level.getMinBuildHeight()) {
+        while (mp.getY() > level.getMinY()) {
             if (level.getBlockState(mp).isAir()
                     && level.getBlockState(mp.below()).isSolid()
                     && level.getBlockState(mp.below(2)).isSolid()) {

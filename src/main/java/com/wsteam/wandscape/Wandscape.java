@@ -139,10 +139,10 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.common.DeferredSpawnEggItem;
+import net.minecraft.world.item.SpawnEggItem;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
-import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -173,12 +173,12 @@ public class Wandscape {
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     public static final DeferredHolder<EntityType<?>, EntityType<TransportItemEntity>> TRANSPORT_ITEM =
-            ENTITIES.register("transport_item", () ->
+            ENTITIES.register("transport_item", registryId ->
                     EntityType.Builder.<TransportItemEntity>of(TransportItemEntity::new, MobCategory.MISC)
                             .sized(0.25f, 0.25f)
                             .clientTrackingRange(10)
                             .updateInterval(20)
-                            .build("transport_item"));
+                            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, registryId)));
     public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES =
             DeferredRegister.create(Registries.PARTICLE_TYPE, MODID);
     public static final DeferredRegister<net.minecraft.world.effect.MobEffect> MOB_EFFECTS =
@@ -218,16 +218,16 @@ public class Wandscape {
 
     // ---- 02 wand-system ----
     public static final DeferredItem<Item> WAND = ITEMS.register("wand",
-            () -> new WandItem(new Item.Properties().stacksTo(1)));
+            registryId -> new WandItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1)));
     public static final WandPresetLoader WAND_PRESET_LOADER = new WandPresetLoader(DATA_LOADER);
     public static final WandApiImpl WAND_API = new WandApiImpl();
 
     // ---- 指南书（右键打开教程首页） ----
     public static final DeferredItem<Item> GUIDE_BOOK = ITEMS.register("guide_book",
-            () -> new GuideBookItem(new Item.Properties()));
+            registryId -> new GuideBookItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId))));
     /** 魔法物品（通用件，CUSTOM_DATA 存 magicId，见 magic/item/SpellItem.java）。 */
     public static final DeferredItem<Item> SPELL_SCROLL = ITEMS.register("spell_scroll",
-            () -> new SpellItem(new Item.Properties().stacksTo(1)));
+            registryId -> new SpellItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1)));
 
     // ---- 03 element-system ----
     public static final ElementMappingLoader ELEMENT_MAPPING_LOADER = new ElementMappingLoader(DATA_LOADER);
@@ -239,7 +239,7 @@ public class Wandscape {
         EnumMap<ElementType, DeferredItem<Item>> map = new EnumMap<>(ElementType.class);
         for (ElementType type : ElementType.values()) {
             map.put(type, ITEMS.register("element_" + type.getId(),
-                    () -> new ElementItem(new Item.Properties().stacksTo(1), type)));
+                    registryId -> new ElementItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1), type)));
         }
         return map;
     }
@@ -261,19 +261,19 @@ public class Wandscape {
 
     // ---- 07 npc-system: entity ----
     public static final DeferredHolder<EntityType<?>, EntityType<WandscapeNpc>> WANDSCAPE_NPC =
-            ENTITIES.register("wandscape_npc", () ->
+            ENTITIES.register("wandscape_npc", registryId ->
                     EntityType.Builder.of(WandscapeNpc::new, MobCategory.CREATURE)
                             .sized(0.6f, 1.8f)
                             .clientTrackingRange(10)
-                            .build("wandscape_npc"));
+                            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, registryId)));
 
     // ---- 敌对测试法师：与 NPC 法师同外观/属性/施法管线，索敌生存玩家 ----
     public static final DeferredHolder<EntityType<?>, EntityType<EvilMage>> EVIL_MAGE =
-            ENTITIES.register("evil_mage", () ->
+            ENTITIES.register("evil_mage", registryId ->
                     EntityType.Builder.of(EvilMage::new, MobCategory.MONSTER)
                             .sized(0.6f, 1.8f)
                             .clientTrackingRange(10)
-                            .build("evil_mage"));
+                            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, registryId)));
 
     // ---- 07 npc-system: particles ----
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CAST_BOLT =
@@ -283,108 +283,96 @@ public class Wandscape {
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MAGIC_GLOW =
             PARTICLE_TYPES.register("magic_glow", () -> new SimpleParticleType(false));
     public static final DeferredHolder<EntityType<?>, EntityType<MagicBeamEntity>> MAGIC_BEAM =
-            ENTITIES.register("magic_beam", () ->
+            ENTITIES.register("magic_beam", registryId ->
                     EntityType.Builder.<MagicBeamEntity>of(MagicBeamEntity::new, MobCategory.MISC)
                             .sized(0.1f, 0.1f)
                             .clientTrackingRange(16)
                             .updateInterval(2)
-                            .build("magic_beam"));
+                            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, registryId)));
 
     // ---- 07 npc-system: spawn egg ----
     public static final DeferredItem<Item> WANDSCAPE_NPC_EGG =
-            ITEMS.register("wandscape_npc_spawn_egg", () ->
-                    new DeferredSpawnEggItem(
-                            () -> WANDSCAPE_NPC.get(),
-                            0x4B0082,  // dark purple background
-                            0xFFD700,  // gold highlight
-                            new Item.Properties()));
+            ITEMS.register("wandscape_npc_spawn_egg", registryId ->
+                    new SpawnEggItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).spawnEgg(WANDSCAPE_NPC.get())));
 
     // ---- 敌对测试法师 spawn egg（深红/黑） ----
     public static final DeferredItem<Item> EVIL_MAGE_SPAWN_EGG =
-            ITEMS.register("evil_mage_spawn_egg", () ->
-                    new DeferredSpawnEggItem(
-                            () -> EVIL_MAGE.get(),
-                            0x8B0000,  // dark red background
-                            0x1A1A1A,  // black highlight
-                            new Item.Properties()));
+            ITEMS.register("evil_mage_spawn_egg", registryId ->
+                    new SpawnEggItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).spawnEgg(EVIL_MAGE.get())));
 
     // ---- tourist-system: entity ----
     public static final DeferredHolder<EntityType<?>, EntityType<TouristEntity>> TOURIST =
-            ENTITIES.register("tourist", () ->
+            ENTITIES.register("tourist", registryId ->
                     EntityType.Builder.of(TouristEntity::new, MobCategory.CREATURE)
                             // 1.95 比玩家(1.8)高，2 格高通道净空不足时游客会卡住；降到玩家身高即与玩家同通行能力
                             .sized(0.6f, 1.8f)
                             .clientTrackingRange(10)
-                            .build("tourist"));
+                            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, registryId)));
 
     // ---- tourist-system: spawn egg ----
     public static final DeferredItem<Item> TOURIST_SPAWN_EGG =
-            ITEMS.register("tourist_spawn_egg", () ->
-                    new DeferredSpawnEggItem(
-                            () -> TOURIST.get(),
-                            0xFFAA00,  // orange background
-                            0xFFFFFF,  // white highlight
-                            new Item.Properties()));
+            ITEMS.register("tourist_spawn_egg", registryId ->
+                    new SpawnEggItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).spawnEgg(TOURIST.get())));
 
     // ---- ring: 盟誓戒指（同玩家共享固定槽存储，见 ring/internal/）----
     public static final DeferredItem<Item> OATH_RING =
-            ITEMS.register("oath_ring", () ->
+            ITEMS.register("oath_ring", registryId ->
                     new OathRingItem(
-                            new Item.Properties().stacksTo(1),
+                            new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1),
                             RingTier.LOW));
     public static final DeferredItem<Item> OATH_RING_MID =
-            ITEMS.register("oath_ring_mid", () ->
+            ITEMS.register("oath_ring_mid", registryId ->
                     new OathRingItem(
-                            new Item.Properties().stacksTo(1),
+                            new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1),
                             RingTier.MID));
     public static final DeferredItem<Item> OATH_RING_HIGH =
-            ITEMS.register("oath_ring_high", () ->
+            ITEMS.register("oath_ring_high", registryId ->
                     new OathRingItem(
-                            new Item.Properties().stacksTo(1),
+                            new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1),
                             RingTier.HIGH));
 
     // ---- scepter: 玩家权杖（和平/跟随/庇护/敌对，合成站 1 级配方产出，见 scepter/）----
     public static final DeferredItem<Item> PEACE_WAND =
-            ITEMS.register("peace_wand", () ->
+            ITEMS.register("peace_wand", registryId ->
                     new ScepterItem(
-                            new Item.Properties().stacksTo(1),
+                            new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1),
                             ScepterKind.PEACE));
     public static final DeferredItem<Item> FOLLOW_WAND =
-            ITEMS.register("follow_wand", () ->
+            ITEMS.register("follow_wand", registryId ->
                     new ScepterItem(
-                            new Item.Properties().stacksTo(1),
+                            new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1),
                             ScepterKind.FOLLOW));
     public static final DeferredItem<Item> SHELTER_WAND =
-            ITEMS.register("shelter_wand", () ->
+            ITEMS.register("shelter_wand", registryId ->
                     new ScepterItem(
-                            new Item.Properties().stacksTo(1),
+                            new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1),
                             ScepterKind.SHELTER));
     public static final DeferredItem<Item> HOSTILE_WAND =
-            ITEMS.register("hostile_wand", () ->
+            ITEMS.register("hostile_wand", registryId ->
                     new ScepterItem(
-                            new Item.Properties().stacksTo(1),
+                            new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1),
                             ScepterKind.HOSTILE));
     public static final DeferredItem<Item> OMNI_SCEPTER =
-            ITEMS.register("omni_scepter", () ->
-                    new OmniScepterItem(new Item.Properties().stacksTo(1)));
+            ITEMS.register("omni_scepter", registryId ->
+                    new OmniScepterItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1)));
     public static final ScepterApiImpl SCEPTER_API =
             new ScepterApiImpl();
 
     // ---- compass: 魔法指南针（三档，指针指向玩家自己殖民地的市政厅，合成站 1/10/20 级配方产出）----
     public static final DeferredItem<Item> MAGIC_COMPASS =
-            ITEMS.register("magic_compass", () ->
-                    new MagicCompassItem(new Item.Properties().stacksTo(1), CompassTier.BASIC));
+            ITEMS.register("magic_compass", registryId ->
+                    new MagicCompassItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1), CompassTier.BASIC));
     public static final DeferredItem<Item> ADVANCED_MAGIC_COMPASS =
-            ITEMS.register("advanced_magic_compass", () ->
-                    new MagicCompassItem(new Item.Properties().stacksTo(1), CompassTier.ADVANCED));
+            ITEMS.register("advanced_magic_compass", registryId ->
+                    new MagicCompassItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1), CompassTier.ADVANCED));
     public static final DeferredItem<Item> ULTIMATE_MAGIC_COMPASS =
-            ITEMS.register("ultimate_magic_compass", () ->
-                    new MagicCompassItem(new Item.Properties().stacksTo(1), CompassTier.ULTIMATE));
+            ITEMS.register("ultimate_magic_compass", registryId ->
+                    new MagicCompassItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1), CompassTier.ULTIMATE));
 
     // ---- warehouse terminal: 仓库终端（右键打开本殖民地仓库面板，合成站 20 级配方产出；Curios 手饰槽待办）----
     public static final DeferredItem<Item> WAREHOUSE_TERMINAL =
-            ITEMS.register("warehouse_terminal", () ->
-                    new WarehouseTerminalItem(new Item.Properties().stacksTo(1)));
+            ITEMS.register("warehouse_terminal", registryId ->
+                    new WarehouseTerminalItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1)));
 
     // ---- building-scanner blocks ----
     // Creative Building Scanner (full-featured, for creators) — renamed from building_scanner to
@@ -394,36 +382,36 @@ public class Wandscape {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
 
     public static final DeferredHolder<Block, Block> CREATIVE_BUILDING_SCANNER = BLOCKS.register("creative_building_scanner",
-            () -> new CreativeScannerBlock(BlockBehaviour.Properties.of().strength(2.0f).noOcclusion(),
+            registryId -> new CreativeScannerBlock(BlockBehaviour.Properties.of().setId(net.minecraft.resources.ResourceKey.create(Registries.BLOCK, registryId)).strength(2.0f).noOcclusion(),
                     Wandscape.CREATIVE_BUILDING_SCANNER_BE::get));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CreativeScannerBlockEntity>> CREATIVE_BUILDING_SCANNER_BE =
             BLOCK_ENTITY_TYPES.register("creative_building_scanner",
-                    () -> BlockEntityType.Builder.of(
+                    () -> new BlockEntityType<>(
                             CreativeScannerBlockEntity::new,
-                            CREATIVE_BUILDING_SCANNER.get()).build(null));
+                            CREATIVE_BUILDING_SCANNER.get()));
 
     public static final DeferredItem<Item> CREATIVE_BUILDING_SCANNER_ITEM =
-            ITEMS.register("creative_building_scanner", () -> new BlockItem(CREATIVE_BUILDING_SCANNER.get(), new Item.Properties()));
+            ITEMS.register("creative_building_scanner", registryId -> new BlockItem(CREATIVE_BUILDING_SCANNER.get(), new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId))));
 
     public static final DeferredHolder<Block, Block> BUILDING_SCANNER = BLOCKS.register("building_scanner",
-            () -> new ScannerBlock(BlockBehaviour.Properties.of().strength(2.0f).noOcclusion(),
+            registryId -> new ScannerBlock(BlockBehaviour.Properties.of().setId(net.minecraft.resources.ResourceKey.create(Registries.BLOCK, registryId)).strength(2.0f).noOcclusion(),
                     Wandscape.BUILDING_SCANNER_BE::get));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ScannerBlockEntity>> BUILDING_SCANNER_BE =
             BLOCK_ENTITY_TYPES.register("building_scanner",
-                    () -> BlockEntityType.Builder.of(
+                    () -> new BlockEntityType<>(
                             ScannerBlockEntity::new,
-                            BUILDING_SCANNER.get()).build(null));
+                            BUILDING_SCANNER.get()));
 
     public static final DeferredItem<Item> BUILDING_SCANNER_ITEM =
-            ITEMS.register("building_scanner", () -> new BlockItem(BUILDING_SCANNER.get(), new Item.Properties()));
+            ITEMS.register("building_scanner", registryId -> new BlockItem(BUILDING_SCANNER.get(), new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId))));
 
     public static final DeferredHolder<Block, Block> INTERACT_SPOT_MARKER = BLOCKS.register("interact_spot_marker",
-            () -> new InteractSpotMarkerBlock(
-                    BlockBehaviour.Properties.of().strength(2.0f).noOcclusion()));
+            registryId -> new InteractSpotMarkerBlock(
+                    BlockBehaviour.Properties.of().setId(net.minecraft.resources.ResourceKey.create(Registries.BLOCK, registryId)).strength(2.0f).noOcclusion()));
     public static final DeferredItem<Item> INTERACT_SPOT_MARKER_ITEM =
-            ITEMS.register("interact_spot_marker", () -> new BlockItem(INTERACT_SPOT_MARKER.get(), new Item.Properties()));
+            ITEMS.register("interact_spot_marker", registryId -> new BlockItem(INTERACT_SPOT_MARKER.get(), new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId))));
 
     // ---- Creative tab ----
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> WANDSCAPE_TAB =
@@ -1014,9 +1002,9 @@ public class Wandscape {
     }
 
     @SubscribeEvent
-    public void onAddReloadListener(AddReloadListenerEvent event) {
-        event.addListener(DATA_LOADER);
-        event.addListener(BALANCE_LOADER);
+    public void onAddReloadListener(AddServerReloadListenersEvent event) {
+        event.addListener(net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, "content"), DATA_LOADER);
+        event.addListener(net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, "balance"), BALANCE_LOADER);
     }
 
     @SubscribeEvent
@@ -1170,7 +1158,7 @@ public class Wandscape {
 
         // ── 开发者/调试：一律藏到 /wandscape test（整棵 op-2，普通玩家补全里不可见） ──
         root.then(Commands.literal("test")
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .then(LogCommand.node())
                 .then(ProfileCommand.node())
                 .then(AuditElementsCommand.node())

@@ -45,7 +45,7 @@ public record SplineBuildPacket(String tilesJson, String splineJson) implements 
             ScreenFeedbackPacket.send(player, I18n.name("message.wandscape.road.place_failed_no_colony",
                     "§c[魔法小镇] 请先创建小镇（先放置市政厅并命名）"), true);
             Log.warn(TAG, "[Spline] Player {} tried to place spline road with no colony",
-                    player.getGameProfile().getName());
+                    player.getGameProfile().name());
             return;
         }
         

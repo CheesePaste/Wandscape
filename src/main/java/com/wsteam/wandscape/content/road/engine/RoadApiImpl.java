@@ -96,7 +96,7 @@ public class RoadApiImpl implements RoadApi {
         for (PathPoint p : edge.getPlacedBlocks()) {
             BlockPos pos = new BlockPos(p.x(), p.y(), p.z());
             if (roadMaterialPure.contains(stripBrackets(level.getBlockState(pos).getBlock()
-                    .builtInRegistryHolder().key().location().toString()))) {
+                    .builtInRegistryHolder().key().identifier().toString()))) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 placedTiles++;
             }

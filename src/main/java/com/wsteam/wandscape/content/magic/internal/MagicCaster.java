@@ -145,7 +145,7 @@ public final class MagicCaster {
         }
         CustomData data = held.get(DataComponents.CUSTOM_DATA);
         if (data != null && data.contains("wand_color")) {
-            String hex = data.copyTag().getString("wand_color");
+            String hex = data.copyTag().getStringOr("wand_color", "");
             if (hex.length() == 7 && hex.charAt(0) == '#') {
                 try {
                     return 0xFF000000 | Integer.parseInt(hex.substring(1), 16);

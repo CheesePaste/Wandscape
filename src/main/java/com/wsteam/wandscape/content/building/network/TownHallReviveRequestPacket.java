@@ -46,7 +46,7 @@ public record TownHallReviveRequestPacket(BlockPos buildingPos, UUID colonyId)
     public static void handleServer(TownHallReviveRequestPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
-        sp.getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             ServerLevel level = sp.level();
             BuildingSavedData data = BuildingSavedData.get(level);
             UUID buildingId = data.getBuildingIdAt(pkt.buildingPos());

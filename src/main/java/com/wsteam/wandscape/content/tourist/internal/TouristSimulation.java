@@ -492,7 +492,7 @@ public final class TouristSimulation {
         BlockPos touristPos = t.touristPos();
         if (touristPos == null) return null;
 
-        long dayTime = level.getDayTime() % 24000;
+        long dayTime = level.getOverworldClockTime() % 24000;
         boolean isNight = dayTime >= TOURIST_NIGHT_START;
         boolean energyEmpty = t.getEnergy() <= 0;
         boolean nightHotel = isNight && !t.isFullySatisfied();

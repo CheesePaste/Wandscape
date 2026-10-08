@@ -44,7 +44,7 @@ public final class TavernCommand {
                 .then(Commands.literal("list")
                         .executes(TavernCommand::listResumes))
                 .then(Commands.literal("recruit")
-                        .requires(src -> src.hasPermission(2))
+                        .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                         .executes(TavernCommand::recruit))
                 .build();
     }

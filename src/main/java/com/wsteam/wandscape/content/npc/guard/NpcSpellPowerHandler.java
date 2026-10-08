@@ -137,6 +137,6 @@ public final class NpcSpellPowerHandler {
             credited = server.getPlayerList().getPlayers().getFirst();
         }
         if (credited == null || target.getKillCredit() == credited) return;
-        target.setLastHurtByPlayer(credited);
+        target.setLastHurtByPlayer(credited, 100);
     }
 }

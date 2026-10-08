@@ -298,7 +298,7 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
                 .toList();
         PacketDistributor.sendToPlayer(player, new BuildingAreaSyncPacket(entries));
         Log.info(TAG, "[Area] Sent {} building areas to {}", entries.size(),
-                player.getGameProfile().getName());
+                player.getGameProfile().name());
     }
 
     /**

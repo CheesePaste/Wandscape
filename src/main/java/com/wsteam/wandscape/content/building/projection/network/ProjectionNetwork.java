@@ -28,13 +28,13 @@ public final class ProjectionNetwork {
     public static void addProjecting(ServerPlayer player) {
         projectingPlayers.add(player.getUUID());
         Log.info(TAG, "[Projection] Player {} entered projection mode. Total: {}",
-                player.getGameProfile().getName(), projectingPlayers.size());
+                player.getGameProfile().name(), projectingPlayers.size());
     }
 
     public static void removeProjecting(ServerPlayer player) {
         projectingPlayers.remove(player.getUUID());
         Log.info(TAG, "[Projection] Player {} exited projection mode. Total: {}",
-                player.getGameProfile().getName(), projectingPlayers.size());
+                player.getGameProfile().name(), projectingPlayers.size());
     }
 
     public static boolean isProjecting(ServerPlayer player) {

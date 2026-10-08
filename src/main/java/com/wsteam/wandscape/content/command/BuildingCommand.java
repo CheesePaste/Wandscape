@@ -47,10 +47,10 @@ public final class BuildingCommand {
                         .then(Commands.argument("category", StringArgumentType.word())
                                 .suggests(SUGGEST_CATEGORIES)
                                 .executes(ctx -> list(ctx, StringArgumentType.getString(ctx, "category")))))
-                .then(Commands.literal("cancel").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("cancel").requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                         .then(Commands.argument("buildingId", StringArgumentType.string())
                                 .executes(ctx -> cancel(ctx, StringArgumentType.getString(ctx, "buildingId")))))
-                .then(Commands.literal("demolish").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("demolish").requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                         .then(Commands.argument("buildingId", StringArgumentType.string())
                                 .executes(ctx -> demolish(ctx, StringArgumentType.getString(ctx, "buildingId")))))
                 .build();

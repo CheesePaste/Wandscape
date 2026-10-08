@@ -136,21 +136,14 @@ dependencies {
     // 需要本地调试 JEI 界面时，把 jar 放进 run/mods/ 由模组加载器按常规 mod 挂载。
     compileOnly "mezz.jei:jei-26.1.2-neoforge-api:${jei_version}"
 
-    // Iron's Spells 'n Spellbooks — 可选兼容依赖，compileOnly 不打包
-    compileOnly "io.redspace:irons_spellbooks:${irons_spells_version}"
 
     // Curios API — 可选兼容依赖，compileOnly 不打包；玩家自行装 Curios。未装时法师饰品功能自动隐藏。
     compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}"
 
-    // 诡厄巫法 (Goety) — 可选兼容依赖，compileOnly 不打包；玩家自行装 Goety。未装时相关功能自动隐藏。
-    compileOnly "curse.maven:goety-586095:${goety_version}"
 
     // 帕秋莉手册 (Patchouli) — 可选软依赖，compileOnly 不打包；提供文档指南 API
     compileOnly "vazkii.patchouli:patchouli-neoforge:${patchouli_version}:api"
 
-    // 车万女仆 (Touhou Little Maid) — 可选软依赖，compileOnly 不打包；玩家自行装 TLM。
-    // 仅编译期用其 api 包（ILittleMaid / IMaidTask），未装时 compat 层整体静默降级。
-    compileOnly "maven.modrinth:touhou-little-maid:${touhou_little_maid_version}"
     localRuntime "vazkii.patchouli:patchouli-neoforge:${patchouli_version}"
 
     // Example project dependency using a sister or child project:

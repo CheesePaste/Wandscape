@@ -262,7 +262,7 @@ public class TouristMoveGoal extends Goal {
                 return;
             }
 
-            long dayTime = tourist.level().getDayTime() % 24000;
+            long dayTime = tourist.level().getOverworldClockTime() % 24000;
             boolean isNight = dayTime >= TouristSimulation.TOURIST_NIGHT_START;
             UUID hotelId = tourist.getCheckedInBuildingId();
 
@@ -356,7 +356,7 @@ public class TouristMoveGoal extends Goal {
 
         // Emit arrival narrative event on first building visit (journey start), for stats only
         if (tourist.getRecentVisits().isEmpty()) {
-            long dayTime = tourist.level().getDayTime() % 24000;
+            long dayTime = tourist.level().getOverworldClockTime() % 24000;
             String dayPhase = dayTime < 6000 ? "morning"
                     : dayTime < TouristSimulation.TOURIST_NIGHT_START ? "afternoon" : "night";
             NarrativeEvent arrival = NarrativeGenerator.generateArrival(
@@ -427,7 +427,7 @@ public class TouristMoveGoal extends Goal {
                 }
                 // 夜晚 + 未满条：意图入住（到达即入，spot time = 0）。旅店满员 → 不排队当 service 逛，
                 // 直接放弃本次访问重新规划（去别的旅店/离场窗口兜底），避免排队拖到被清场。
-                long dayTime = tourist.level().getDayTime() % 24000;
+                long dayTime = tourist.level().getOverworldClockTime() % 24000;
                 if (dayTime >= TouristSimulation.TOURIST_NIGHT_START && !tourist.isFullySatisfied()) {
                     finishBuildingStop();
                     return;
@@ -530,7 +530,7 @@ public class TouristMoveGoal extends Goal {
         // 已进旅店（进入建筑 bbox）：入住即时完成，不占 spot、不等 interaction_duration。
         // 白天/满条/满员（tryHotelCheckIn 失败）→ 按普通 service 建筑继续。
         if (isHotelBuilding(buildingId) && isInsideBuilding(buildingId)) {
-            long dayTime = tourist.level().getDayTime() % 24000;
+            long dayTime = tourist.level().getOverworldClockTime() % 24000;
             if (dayTime >= TouristSimulation.TOURIST_NIGHT_START && !tourist.isFullySatisfied()) {
                 if (tryHotelCheckIn(buildingId, getBuildingTypeId(buildingId))) {
                     return;
@@ -1037,7 +1037,7 @@ public class TouristMoveGoal extends Goal {
     private boolean tryHotelCheckIn(UUID buildingId, @Nullable String bldType) {
         try (var span = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tourist.goal.try_hotel_checkin")) {
         if (!isHotelBuilding(buildingId)) return false;
-        long dayTime = tourist.level().getDayTime() % 24000;
+        long dayTime = tourist.level().getOverworldClockTime() % 24000;
         boolean isNight = dayTime >= TouristSimulation.TOURIST_NIGHT_START;
         // 夜晚 + 未满条 → 入住/回店睡（满条游客夜晚等离场，不入旅店）
         if (!(isNight && !tourist.isFullySatisfied())) return false;
@@ -1906,7 +1906,7 @@ public class TouristMoveGoal extends Goal {
         if (chosen == null) {
             Log.info(TAG, "[Tourist] {} | NO BUILDING | colony={} | night={} | visited={} | energy={} | bars={}/{}/{} (need {}/{}/{})",
                     tourist.getTouristName(), tourist.getColonyId(),
-                    (level.getDayTime() % 24000) >= TouristSimulation.TOURIST_NIGHT_START,
+                    (level.getOverworldClockTime() % 24000) >= TouristSimulation.TOURIST_NIGHT_START,
                     tourist.getVisitedBuildings().size(), tourist.getEnergy(),
                     tourist.getComfortSat(), tourist.getMagicSat(), tourist.getWonderSat(),
                     tourist.getComfortNeed(), tourist.getMagicNeed(), tourist.getWonderNeed());
@@ -2254,8 +2254,8 @@ public class TouristMoveGoal extends Goal {
     @Nullable
     private BlockPos findGround(int x, int baseY, int z) {
         var lvl = tourist.level();
-        int startY = Math.min(lvl.getMaxBuildHeight() - 1, baseY + 3);
-        int endY = Math.max(lvl.getMinBuildHeight(), baseY - 6);
+        int startY = Math.min(lvl.getMaxY(), baseY + 3);
+        int endY = Math.max(lvl.getMinY(), baseY - 6);
         BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos(x, startY, z);
         while (mp.getY() >= endY) {
             if (lvl.getBlockState(mp).isAir()

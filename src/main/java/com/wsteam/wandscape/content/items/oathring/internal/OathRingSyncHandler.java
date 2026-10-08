@@ -14,7 +14,7 @@ public final class OathRingSyncHandler {
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            byte mask = OathRingSavedData.get(player.getServer()).maskFor(player.getUUID());
+            byte mask = OathRingSavedData.get(player.level().getServer()).maskFor(player.getUUID());
             PacketDistributor.sendToPlayer(player, new OathRingDataPacket(mask));
         }
     }

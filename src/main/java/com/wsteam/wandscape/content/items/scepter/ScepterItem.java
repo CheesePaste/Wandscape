@@ -41,7 +41,7 @@ public class ScepterItem extends Item implements NpcInteractHook {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context,
-                                List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("item.wandscape." + kind.itemId() + ".tooltip"));
+                                net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        tooltipComponents.accept(Component.translatable("item.wandscape." + kind.itemId() + ".tooltip"));
     }
 }

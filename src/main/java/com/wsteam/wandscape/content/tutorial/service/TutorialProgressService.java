@@ -42,7 +42,7 @@ public final class TutorialProgressService implements TutorialApi {
         sd.set(player.getUUID(), step, saved.dismissed());
         PacketDistributor.sendToPlayer(player, new TutorialProgressSyncPacket(step, saved.dismissed()));
         Log.info(TAG, "[Guide] {} step={} dismissed={}",
-                player.getGameProfile().getName(), step, saved.dismissed());
+                player.getGameProfile().name(), step, saved.dismissed());
     }
 
     /**

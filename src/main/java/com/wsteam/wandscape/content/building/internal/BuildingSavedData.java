@@ -292,7 +292,7 @@ public class BuildingSavedData extends SavedData {
         // building's box but not on one of its pattern voxels). Prefer the exact
         // pattern-voxel owner; otherwise the innermost containing box wins, so a
         // position inside nested buildings resolves deterministically.
-        ChunkPos cp = new ChunkPos(pos);
+        ChunkPos cp = ChunkPos.containing(pos);
         Set<UUID> chunkIds = chunkIndex.get(cp);
         if (chunkIds == null) return null;
 
@@ -335,7 +335,7 @@ public class BuildingSavedData extends SavedData {
      */
     @Nullable
     public UUID getBuildingIdInInteractionZone(BlockPos pos) {
-        ChunkPos cp = new ChunkPos(pos);
+        ChunkPos cp = ChunkPos.containing(pos);
         Set<UUID> chunkIds = chunkIndex.get(cp);
         if (chunkIds == null) return null;
 
@@ -505,9 +505,9 @@ public class BuildingSavedData extends SavedData {
     @Nullable
     private static BlockPos findGroundAt(BlockPos pos, Level level) {
         BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
-        int topY = Math.min(level.getMaxBuildHeight() - 1, pos.getY() + 3);
+        int topY = Math.min(level.getMaxY(), pos.getY() + 3);
         mp.set(pos.getX(), topY, pos.getZ());
-        while (mp.getY() > level.getMinBuildHeight()) {
+        while (mp.getY() > level.getMinY()) {
             if (level.getBlockState(mp).isAir()
                     && level.getBlockState(mp.below()).isSolid()) {
                 return mp.immutable();

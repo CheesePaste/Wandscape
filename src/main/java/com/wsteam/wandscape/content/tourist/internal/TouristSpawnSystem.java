@@ -127,7 +127,7 @@ public final class TouristSpawnSystem {
                 continue;
             }
 
-            ChunkPos cp = new ChunkPos(ps.spawnPos);
+            ChunkPos cp = ChunkPos.containing(ps.spawnPos);
             ChunkLoadManager.get().acquireChunk(cp);
             try {
                 // 出生点固定在该目标建筑周边（≤8 格）的安全地面：就近路→建筑外围，绝不拉到远处/海里。
@@ -165,8 +165,8 @@ public final class TouristSpawnSystem {
         ServerLevel level = server.overworld();
         if (level == null) return;
 
-        long dayTime = level.getDayTime() % 24000;
-        long day = level.getDayTime() / 24000;
+        long dayTime = level.getOverworldClockTime() % 24000;
+        long day = level.getOverworldClockTime() / 24000;
 
         // ── Morning: reset schedule flag + count overnight stayers（每 tick 检查，便宜）──
         if (dayTime < 1000 && scheduleDay != day) {
@@ -329,7 +329,7 @@ public final class TouristSpawnSystem {
     private void flushPendingSpawns(ServerLevel level) {
         if (pendingSpawns.isEmpty()) return;
 
-        long dayTime = level.getDayTime() % 24000;
+        long dayTime = level.getOverworldClockTime() % 24000;
         BuildingApi buildingApi = getBuildingApi();
         if (buildingApi == null) return;
 
@@ -357,7 +357,7 @@ public final class TouristSpawnSystem {
                 // against real blocks (block reads on unloaded chunks return AIR) and to
                 // avoid addFreshEntity-on-unloaded-chunk edge cases. The tourist then sims
                 // from its shadow until the chunk is loaded again.
-                ChunkPos cp = new ChunkPos(ps.spawnPos);
+                ChunkPos cp = ChunkPos.containing(ps.spawnPos);
                 ChunkLoadManager.get().acquireChunk(cp);
                 try {
                     // 出生点固定在该目标建筑周边（≤8 格）的安全地面：就近路→建筑外围，绝不拉到远处/海里。

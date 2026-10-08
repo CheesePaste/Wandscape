@@ -40,8 +40,8 @@ public final class ColonyRaidTracker {
 
     private ColonyRaidTracker() {}
 
-    public void track(UUID colonyId, Raid raid) {
-        tracked.put(colonyId, new TrackedRaid(raid.getId()));
+    public void track(ServerLevel level, UUID colonyId, Raid raid) {
+        level.getRaids().getId(raid).ifPresent(id -> tracked.put(colonyId, new TrackedRaid(id)));
     }
 
     public void tick(ServerLevel level) {
@@ -86,9 +86,9 @@ public final class ColonyRaidTracker {
             if (townHall == null) continue;
             Raid raid = level.getRaids().getNearbyRaid(townHall, Raid.RAID_REMOVAL_THRESHOLD_SQR);
             if (raid != null && raid.isActive()) {
-                track(colonyId, raid);
+                track(level, colonyId, raid);
                 Log.info(TAG, "[Raid] Relinked colony {} to active raid #{}",
-                        colonyId.toString().substring(0, 8), raid.getId());
+                        colonyId.toString().substring(0, 8), level.getRaids().getId(raid).orElse(-1));
             }
         }
     }

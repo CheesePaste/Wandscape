@@ -58,13 +58,15 @@ public final class ColonyOwnership {
      */
     public static void deny(ServerPlayer player, String what) {
         Component msg = Component.literal("§c[魔法小镇] 你没有权限操作别人的小镇（" + what + "）");
-        player.displayClientMessage(msg, true);
+        player.sendSystemMessage(msg, true);
         ScreenFeedbackPacket.send(player, msg, true);
         try {
-            player.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0f, 1.0f);
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    net.minecraft.core.Holder.direct(SoundEvents.VILLAGER_NO), SoundSource.PLAYERS,
+                    player.getX(), player.getY(), player.getZ(), 1.0f, 1.0f, player.getRandom().nextLong()));
         } catch (Throwable ignored) {}
         Log.warn(TAG, "Player {} denied {} on colony",
-                player.getGameProfile().getName(), what);
+                player.getGameProfile().name(), what);
     }
 
     /** 目标小镇是否就是玩家自己的小镇（供无分支逻辑处使用）。 */

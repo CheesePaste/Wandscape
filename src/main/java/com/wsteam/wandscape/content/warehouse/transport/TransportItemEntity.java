@@ -159,7 +159,6 @@ public class TransportItemEntity extends ItemEntity {
         tickClientAnimation();
     }
 
-    @Override
     public float getSpin(float partialTicks) {
         return ((float) this.tickCount + partialTicks) / 20.0F + this.bobOffs;
     }
@@ -209,7 +208,7 @@ public class TransportItemEntity extends ItemEntity {
             double nz = nextPos.z();
 
             this.setDeltaMovement(nx - x, ny - y, nz - z);
-            this.hasImpulse = true;
+            this.needsSync = true;
             this.setPos(x, y, z);
 
             // Subtle particle trail when cruising along roads

@@ -73,14 +73,20 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
     // ── Skin variant detection ──
 
     private static int detectSkinCount(String subPath) {
+        java.util.Set<String> variants = new java.util.HashSet<>();
         try {
-            Path dir = ModList.get().getModFileById(Wandscape.MODID).getFile()
-                    .findResource("assets", "wandscape", subPath);
-            try (Stream<Path> files = Files.list(dir)) {
-                return (int) files.filter(p -> p.toString().endsWith(".png")).count();
+            for (Path root : ModList.get().getModFileById(Wandscape.MODID).getFile().getContents().getContentRoots()) {
+                Path dir = root.resolve("assets/wandscape/").resolve(subPath);
+                if (!Files.isDirectory(dir)) continue;
+                try (Stream<Path> files = Files.list(dir)) {
+                    files.filter(p -> p.toString().endsWith(".png"))
+                            .forEach(p -> variants.add(p.getFileName().toString()));
+                }
             }
-        } catch (IOException | RuntimeException ignored) {}
-        return 1;
+        } catch (IOException | RuntimeException error) {
+            com.wsteam.wandscape.foundation.log.Log.warn("SkinVariants", "Unable to enumerate skin resources: {}", error.toString());
+        }
+        return Math.max(1, variants.size());
     }
 
     public static final int TOURIST_SKIN_COUNT = detectSkinCount("textures/entity/tourist");
@@ -441,11 +447,11 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
 
     /** 预览假人免疫伤害（仅站桩演示，不能被炸死/打掉）；游客免疫摔落伤害（防坐标对齐/微操/半砖导致的异常摔死）与窒息伤害（卡墙时撑到防卡死传送触发，避免先窒息死亡）。 */
     @Override
-    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) {
         if (previewMode) return false;
         if (source.is(net.minecraft.world.damagesource.DamageTypes.FALL)) return false;
         if (source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)) return false;
-        return super.hurt(source, amount);
+        return super.hurtServer(level, source, amount);
     }
 
     @Override

@@ -37,7 +37,7 @@ public record BuildingActionPacket(UUID buildingId, String action) implements Cu
     public static void handleServer(BuildingActionPacket packet, ServerPlayer player) {
         var sd = BuildingSavedData.get(player.level());
         if (sd == null) {
-            Log.warn(TAG, "No BuildingSavedData for player {}", player.getGameProfile().getName());
+            Log.warn(TAG, "No BuildingSavedData for player {}", player.getGameProfile().name());
             return;
         }
 
@@ -60,55 +60,55 @@ public record BuildingActionPacket(UUID buildingId, String action) implements Cu
             case "destroy" -> {
                 var reason = api.demolishBlockReason(packet.buildingId());
                 if (reason != null) {
-                    player.displayClientMessage(
+                    player.sendSystemMessage(
                             net.minecraft.network.chat.Component.literal("§c[建筑] 无法拆除「" + name + "」：").append(reason), true);
                     Log.warn(TAG, "Player {} blocked demolition of {} ({}) — last {} building protected",
-                            player.getGameProfile().getName(), state.getBuildingTypeId(),
+                            player.getGameProfile().name(), state.getBuildingTypeId(),
                             packet.buildingId(), state.getCategory());
                 } else {
                     api.demolishBuilding(packet.buildingId());
-                    player.displayClientMessage(
+                    player.sendSystemMessage(
                             net.minecraft.network.chat.Component.literal("§c[建筑] 正在拆除「" + name + "」... 已下发拆除任务"), true);
                     Log.info(TAG, "Player {} initiated demolition of {} ({}) at {}",
-                            player.getGameProfile().getName(), state.getBuildingTypeId(),
+                            player.getGameProfile().name(), state.getBuildingTypeId(),
                             packet.buildingId(), state.getAnchor());
                 }
             }
             case "repair" -> {
                 boolean ok = BuildingRepairHandler.triggerRepair(player.level(), packet.buildingId());
                 if (ok) {
-                    player.displayClientMessage(
+                    player.sendSystemMessage(
                             net.minecraft.network.chat.Component.literal("§a[建筑] 正在维修「" + name + "」... 已下发修复任务"), true);
                     Log.info(TAG, "Player {} triggered repair for {} ({})",
-                            player.getGameProfile().getName(), state.getBuildingTypeId(), packet.buildingId());
+                            player.getGameProfile().name(), state.getBuildingTypeId(), packet.buildingId());
                 } else {
-                    player.displayClientMessage(
+                    player.sendSystemMessage(
                             net.minecraft.network.chat.Component.literal("§e[建筑]「" + name + "」当前无需维修"), true);
                     Log.warn(TAG, "Player {} tried to repair {} ({}) but repair failed",
-                            player.getGameProfile().getName(), state.getBuildingTypeId(), packet.buildingId());
+                            player.getGameProfile().name(), state.getBuildingTypeId(), packet.buildingId());
                 }
             }
             case "cancel" -> {
                 // Undo an under-construction building (waiting for materials / being built).
                 var reason = api.demolishBlockReason(packet.buildingId());
                 if (reason != null) {
-                    player.displayClientMessage(
+                    player.sendSystemMessage(
                             net.minecraft.network.chat.Component.literal("§c[建筑] 无法撤销「" + name + "」的建造：").append(reason), true);
                     Log.warn(TAG, "Player {} blocked cancel of {} ({}) — last {} building protected",
-                            player.getGameProfile().getName(), state.getBuildingTypeId(),
+                            player.getGameProfile().name(), state.getBuildingTypeId(),
                             packet.buildingId(), state.getCategory());
                 } else {
                     boolean ok = api.cancelBuilding(packet.buildingId());
                     if (ok) {
-                        player.displayClientMessage(
+                        player.sendSystemMessage(
                                 net.minecraft.network.chat.Component.literal("§e[建筑] 已撤销「" + name + "」的建造"), true);
                         Log.info(TAG, "Player {} cancelled under-construction building {} ({})",
-                                player.getGameProfile().getName(), state.getBuildingTypeId(), packet.buildingId());
+                                player.getGameProfile().name(), state.getBuildingTypeId(), packet.buildingId());
                     } else {
-                        player.displayClientMessage(
+                        player.sendSystemMessage(
                                 net.minecraft.network.chat.Component.literal("§c[建筑] 无法撤销「" + name + "」的建造"), true);
                         Log.warn(TAG, "Player {} tried to cancel {} ({}) but it cannot be cancelled",
-                                player.getGameProfile().getName(), state.getBuildingTypeId(), packet.buildingId());
+                                player.getGameProfile().name(), state.getBuildingTypeId(), packet.buildingId());
                     }
                 }
             }

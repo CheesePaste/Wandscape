@@ -108,7 +108,7 @@ public class WandscapeRitualOps implements RitualOps {
 
         PacketDistributor.sendToPlayersTrackingEntity(worker.entity(),
                 new MagicCircleCastPacket(UUID.randomUUID(), origin, axis, SELF_TELEPORT_CIRCLE));
-        PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(BlockPos.containing(dest)),
+        PacketDistributor.sendToPlayersTrackingChunk(level, ChunkPos.containing(BlockPos.containing(dest)),
                 new MagicCircleCastPacket(UUID.randomUUID(), dest, axis, SELF_TELEPORT_CIRCLE));
     }
 

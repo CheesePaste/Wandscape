@@ -70,7 +70,7 @@ public record WarehouseActionPacket(
     public static void handleServer(WarehouseActionPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
-        sp.getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             if (!(sp.containerMenu instanceof WarehouseMenu menu)
                     || menu.containerId != pkt.containerId) {
                 Log.warn(TAG, "[WarehouseAction] container mismatch (id={}, menu={})",

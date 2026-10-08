@@ -76,7 +76,7 @@ public final class ScepterService {
             fail(player, "message.wandscape.scepter.no_colony");
             return;
         }
-        ScepterMarksSavedData data = ScepterMarksSavedData.get(player.getServer());
+        ScepterMarksSavedData data = ScepterMarksSavedData.get(player.level().getServer());
         boolean now = data.marks().toggleShelter(colonyId, target.getUUID());
         data.setDirty();
         ok(player, now
@@ -99,7 +99,7 @@ public final class ScepterService {
             fail(player, "message.wandscape.scepter.hostile_ally", target.getDisplayName());
             return;
         }
-        ScepterMarksSavedData data = ScepterMarksSavedData.get(player.getServer());
+        ScepterMarksSavedData data = ScepterMarksSavedData.get(player.level().getServer());
         ScepterMarks marks = data.marks();
         UUID prev = marks.forcedHostile(colonyId);
         boolean now = marks.toggleForcedHostile(colonyId, target.getUUID());
@@ -149,11 +149,11 @@ public final class ScepterService {
     }
 
     private static void ok(ServerPlayer player, String key, Object... args) {
-        player.displayClientMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args), true);
     }
 
     private static void fail(ServerPlayer player, String key, Object... args) {
-        player.displayClientMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args), true);
     }
 
     private static void log(ServerPlayer player, String action, boolean value, WandscapeNpc npc) {

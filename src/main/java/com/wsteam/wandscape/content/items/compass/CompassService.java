@@ -35,7 +35,7 @@ public final class CompassService {
         if (colonyId == null) return null;
         BlockPos hall = RaidTownHall.findTownHall(colonyId);
         if (hall == null) return null;
-        ServerLevel overworld = player.getServer() != null ? player.getServer().overworld() : null;
+        ServerLevel overworld = player.level().getServer() != null ? player.level().getServer().overworld() : null;
         if (overworld == null) return null;
         return GlobalPos.of(overworld.dimension(), hall);
     }
@@ -58,7 +58,7 @@ public final class CompassService {
             fail(player, "message.wandscape.compass.no_town_hall");
             return;
         }
-        ServerLevel overworld = player.getServer() != null ? player.getServer().overworld() : null;
+        ServerLevel overworld = player.level().getServer() != null ? player.level().getServer().overworld() : null;
         if (overworld == null) {
             fail(player, "message.wandscape.compass.no_town_hall");
             return;
@@ -75,8 +75,8 @@ public final class CompassService {
             fail(player, "message.wandscape.compass.no_spot");
             return;
         }
-        player.teleportTo(overworld, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5,
-                player.getYRot(), player.getXRot());
+        player.teleportTo(overworld, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, java.util.Set.of(),
+                player.getYRot(), player.getXRot(), true);
         ok(player, "message.wandscape.compass.tp", spot.getX(), spot.getY(), spot.getZ());
         syncFor(player); // 传送后把最新市政厅坐标同步回客户端
         Log.info(TAG, "Player {} teleported to town hall at {}", shortId(player.getUUID()), spot);
@@ -135,11 +135,11 @@ public final class CompassService {
     }
 
     private static void ok(ServerPlayer player, String key, Object... args) {
-        player.displayClientMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args), true);
     }
 
     private static void fail(ServerPlayer player, String key) {
-        player.displayClientMessage(Component.translatable(key), true);
+        player.sendSystemMessage(Component.translatable(key), true);
     }
 
     private static String shortId(UUID id) {

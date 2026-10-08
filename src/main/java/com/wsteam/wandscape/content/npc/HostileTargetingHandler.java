@@ -109,12 +109,12 @@ public final class HostileTargetingHandler {
      */
     private static Goal playerLikeGoal(Mob mob) {
         return new NearestAttackableTargetGoal<>(mob, PathfinderMob.class, false,
-                e -> e instanceof PlayerLike && !(e instanceof Enemy));
+                (e, level) -> e instanceof PlayerLike && !(e instanceof Enemy));
     }
 
     private static Goal villagerLikeGoal(Mob mob) {
         return new NearestAttackableTargetGoal<>(mob, PathfinderMob.class, false,
-                e -> e instanceof VillagerLike && !(e instanceof Enemy));
+                (e, level) -> e instanceof VillagerLike && !(e instanceof Enemy));
     }
 
     /** 已存在本 handler 追加的宽类索敌 goal（唯一标记：目标类恰为 PathfinderMob.class，原版生物不会直接索敌该宽类）。 */

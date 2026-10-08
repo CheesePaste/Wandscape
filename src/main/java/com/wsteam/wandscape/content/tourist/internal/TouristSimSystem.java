@@ -161,6 +161,8 @@ public final class TouristSimSystem {
 
     // ── Server tick driver ──
 
+    private final SleepTimeAdvance pendingSleep = new SleepTimeAdvance();
+
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
         try (var span = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tourist.sim.on_server_tick")) {
@@ -172,6 +174,9 @@ public final class TouristSimSystem {
             return;
         }
         if (tickCounter == 0) Log.info(TAG, "[Tourist][diag] onServerTick firing, shadows={}", registry.getShadows().size());
+
+        long skipped = pendingSleep.consume(level.getOverworldClockTime());
+        if (skipped > 0) fastForwardNight(level, skipped);
 
         // 幽灵占位自愈保险：占用者已不在世界且无 shadow（sim 驱动中实体 detach 但 shadow 在场不算幽灵）
         // → 释放该 spot 并清其排队（兜底漏清理路径）。
@@ -193,11 +198,10 @@ public final class TouristSimSystem {
         if (registry == null) return;
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         if (level != level.getServer().overworld()) return; // 游客只在主世界
-        // ServerLevel.tick 里 setDayTime(EventHooks.onSleepFinished(...))：事件触发时 getDayTime() 仍是旧时刻，
-        // getNewTime() = 次晨 dawn 绝对时刻 → skipped = 被跳过的夜晚 tick 数。
-        long skipped = event.getNewTime() - level.getDayTime();
-        if (skipped <= 0) return;
-        fastForwardNight(level, skipped);
+        // 26.1 的睡眠事件给出可取消的时钟调整。tick 结束后按实际跳时结算，
+        // 自然时钟已在 MinecraftServer.tickChildren 的 clocks 阶段先行推进，
+        // 因此这里到 tick 结束的时钟差就是实际睡眠调整（不能再扣 gameTime）。
+        pendingSleep.capture(level.getOverworldClockTime());
     }
 
     private void runTick(ServerLevel level) {
@@ -434,7 +438,7 @@ public final class TouristSimSystem {
         s.advanceSimTick(SIM_INTERVAL);
         s.markUnhydrated();
 
-        long dayTime = level.getDayTime() % 24000;
+        long dayTime = level.getOverworldClockTime() % 24000;
         boolean isNight = dayTime >= TouristSimulation.TOURIST_NIGHT_START;
         UUID hotel = s.getCheckedInBuildingId();
 
@@ -583,7 +587,7 @@ public final class TouristSimSystem {
 
     /** Scan down a few blocks for the first solid-with-air-above surface; null if none nearby. */
     private static @Nullable BlockPos groundAt(ServerLevel level, double x, double y, double z) {
-        int startY = Math.clamp((int) y + 1, level.getMinBuildHeight() + 1, level.getMaxBuildHeight() - 1);
+        int startY = Math.clamp((int) y + 1, level.getMinY() + 1, level.getMaxY());
         BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos((int) x, startY, (int) z);
         for (int i = 0; i < 16; i++) {
             if (!level.getBlockState(mp).isAir() && level.getBlockState(mp.above()).isAir()) {
@@ -619,7 +623,7 @@ public final class TouristSimSystem {
 
         boolean isHotel = TouristSimulation.isHotelBuilding(level, buildingId);
         if (isHotel) {
-            long dayTime = level.getDayTime() % 24000;
+            long dayTime = level.getOverworldClockTime() % 24000;
             boolean isNight = dayTime >= TouristSimulation.TOURIST_NIGHT_START;
             boolean alreadyResident = buildingId.equals(s.getCheckedInBuildingId());
             if (isNight && !s.isFullySatisfied()) {
@@ -915,7 +919,7 @@ public final class TouristSimSystem {
     private void checkDeparture(ServerLevel level, TouristShadow s) {
         try (var span = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tourist.sim.check_departure")) {
         UUID hotel = s.getCheckedInBuildingId();
-        long dayTime = level.getDayTime() % 24000;
+        long dayTime = level.getOverworldClockTime() % 24000;
         // 离场/清场只在 18000-24000 窗口（与实体路径一致，sim 不再 14000 起提前清人）
         boolean inDepartureWindow = dayTime >= TouristSpawnSystem.TOURIST_DEPARTURE_WINDOW_START
                 && dayTime < TouristSpawnSystem.TOURIST_DEPARTURE_WINDOW_END;

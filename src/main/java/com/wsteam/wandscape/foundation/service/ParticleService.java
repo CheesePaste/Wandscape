@@ -98,7 +98,7 @@ public final class ParticleService {
         if (!active() || level == null || type == null) return;
         int c = scaled(count);
         for (ServerPlayer p : level.players()) {
-            level.sendParticles(p, type, true, pos.x, pos.y, pos.z, c, spread, spread, spread, speed);
+            level.sendParticles(p, type, true, false, pos.x, pos.y, pos.z, c, spread, spread, spread, speed);
         }
     }
 
@@ -122,7 +122,7 @@ public final class ParticleService {
                                     float r, float g, float b,
                                     int count, float size, int lifetime, boolean vertical) {
         if (!active() || level == null) return;
-        PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(BlockPos.containing(pos)),
+        PacketDistributor.sendToPlayersTrackingChunk(level, ChunkPos.containing(BlockPos.containing(pos)),
                 new ParticleBurstPacket(pos, r, g, b, scaled(count), size, lifetime, vertical));
     }
 

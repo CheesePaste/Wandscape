@@ -222,7 +222,7 @@ public final class BuildCompleteListener {
             }
         }
 
-        String actualId = actual.getBlock().builtInRegistryHolder().key().location().toString();
+        String actualId = actual.getBlock().builtInRegistryHolder().key().identifier().toString();
         if (!actualId.equals(expectedBlockId)) return false;
 
         for (var entry : expectedProps.entrySet()) {

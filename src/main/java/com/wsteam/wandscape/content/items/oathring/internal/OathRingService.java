@@ -50,7 +50,7 @@ public final class OathRingService {
             return;
         }
 
-        OathRingSavedData data = OathRingSavedData.get(player.getServer());
+        OathRingSavedData data = OathRingSavedData.get(player.level().getServer());
         OathRingStorage storage = data.storageFor(player.getUUID());
         int slot = storage.findStoreSlot(tier.capacity());
         if (slot < 0) {
@@ -58,13 +58,21 @@ public final class OathRingService {
             return;
         }
 
-        CompoundTag nbt = new CompoundTag();
-        if (!mage.save(nbt)) {
+        var output = com.wsteam.wandscape.foundation.util.NbtValues.output(player.registryAccess());
+        CompoundTag snapshot;
+        try {
+            if (!mage.save(output)) {
+                fail(player, "message.wandscape.ring.store_failed");
+                return;
+            }
+            snapshot = output.buildResult();
+        } catch (RuntimeException error) {
+            Log.warn(TAG, "Failed to store mage {}: {}", mage.getUUID(), error.toString());
             fail(player, "message.wandscape.ring.store_failed");
             return;
         }
         Component name = mage.getDisplayName();
-        storage.put(slot, nbt);
+        storage.put(slot, snapshot);
         data.setDirty();
         mage.discard();
 
@@ -88,7 +96,7 @@ public final class OathRingService {
             return;
         }
 
-        OathRingSavedData data = OathRingSavedData.get(player.getServer());
+        OathRingSavedData data = OathRingSavedData.get(player.level().getServer());
         OathRingStorage storage = data.storageFor(player.getUUID());
         int slot = storage.findReleaseSlot(tier.capacity());
         if (slot < 0) {
@@ -115,13 +123,13 @@ public final class OathRingService {
         }
 
         try {
-            WandscapeNpc npc = Wandscape.WANDSCAPE_NPC.get().create(level);
+            WandscapeNpc npc = Wandscape.WANDSCAPE_NPC.get().create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
             if (npc == null) {
                 fail(player, "message.wandscape.ring.release_failed");
                 return;
             }
-            npc.load(nbt);
-            npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot(), 0.0F);
+            npc.load(com.wsteam.wandscape.foundation.util.NbtValues.input(nbt, level.registryAccess()));
+            npc.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot(), 0.0F);
             if (!level.addFreshEntity(npc)) {
                 fail(player, "message.wandscape.ring.release_failed");
                 return;
@@ -188,16 +196,16 @@ public final class OathRingService {
     }
 
     private static void ok(ServerPlayer player, String key, Object... args) {
-        player.displayClientMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args), true);
     }
 
     private static void fail(ServerPlayer player, String key, Object... args) {
-        player.displayClientMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args), true);
     }
 
     /** 推送玩家当前占用掩码到客户端（tooltip 实时数量）。 */
     private static void syncToClient(ServerPlayer player) {
-        byte mask = OathRingSavedData.get(player.getServer()).maskFor(player.getUUID());
+        byte mask = OathRingSavedData.get(player.level().getServer()).maskFor(player.getUUID());
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
                 player, new OathRingDataPacket(mask));
     }

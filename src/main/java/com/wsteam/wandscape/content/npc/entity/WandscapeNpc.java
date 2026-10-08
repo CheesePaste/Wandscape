@@ -294,7 +294,8 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         if (!(target instanceof Enemy)) return false;
         if (!(target instanceof NeutralMob neutral) || !neutral.isAngry()) return true;
         if (neutral.isAngryAtAllPlayers(level)) return true;
-        UUID angerAt = neutral.getPersistentAngerTarget();
+        var angerReference = neutral.getPersistentAngerTarget();
+        UUID angerAt = angerReference == null ? null : angerReference.getUUID();
         if (angerAt == null) return false;
         Entity e = level.getEntity(angerAt);
         return e instanceof Player || e instanceof WandscapeNpc || e instanceof Villager;
@@ -356,8 +357,8 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
      * {@code isColonyNpc()==false}）不覆写 → 走父类原版判定，可被正常交战。
      */
     @Override
-    public boolean isAlliedTo(Entity other) {
-        if (!isColonyNpc()) return super.isAlliedTo(other);
+    protected boolean considersEntityAsAlly(Entity other) {
+        if (!isColonyNpc()) return super.considersEntityAsAlly(other);
         if (other instanceof LivingEntity le) {
             if (le instanceof Player player) {
                 return Config.NPC_FRIENDLY_FIRE_PROTECTION.get()
@@ -366,7 +367,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             // 非玩家：沿用 PvP 感知的 isFriendlyForce（同殖民地 NPC/其随从/游客/玩家侧宠物·守护召唤/外部注册友军）。
             return isFriendlyForce(le);
         }
-        return super.isAlliedTo(other);
+        return super.considersEntityAsAlly(other);
     }
 
     /** 本殖民地创建者玩家 UUID（null = 未归属真实殖民地 / 无创始人 / 缺省占位殖民地）。 */
@@ -416,8 +417,8 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         if (summoner instanceof WandscapeNpc ownerNpc) {
             return new FriendlyForce.Classified(FriendlyForce.AllyKind.MAGIC_SUMMON, ownerNpc.colonyId);
         }
-        if (summoner == null && !(e instanceof Enemy) && e instanceof OwnableEntity o && o.getOwnerUUID() != null) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.PET, pvpColony(o.getOwnerUUID()));
+        if (summoner == null && !(e instanceof Enemy) && e instanceof OwnableEntity o && o.getOwnerReference() != null) {
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.PET, pvpColony(o.getOwnerReference().getUUID()));
         }
         if (e instanceof ColonyVisitor visitor) {
             return new FriendlyForce.Classified(FriendlyForce.AllyKind.TOURIST, visitor.getColonyId());
@@ -753,17 +754,20 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     public static final int SKIN_VARIANT_COUNT = detectSkinVariants();
 
     private static int detectSkinVariants() {
+        java.util.Set<String> variants = new java.util.HashSet<>();
         try {
-            Path dir = ModList.get().getModFileById(Wandscape.MODID).getFile()
-                    .findResource("assets", "wandscape", "textures", "entity", "wizard");
-            try (Stream<Path> files = Files.list(dir)) {
-                int count = (int) files
-                        .filter(p -> p.toString().endsWith(".png"))
-                        .count();
-                if (count > 0) return count;
+            for (Path root : ModList.get().getModFileById(Wandscape.MODID).getFile().getContents().getContentRoots()) {
+                Path dir = root.resolve("assets/wandscape/").resolve("textures/entity/wizard");
+                if (!Files.isDirectory(dir)) continue;
+                try (Stream<Path> files = Files.list(dir)) {
+                    files.filter(p -> p.toString().endsWith(".png"))
+                            .forEach(p -> variants.add(p.getFileName().toString()));
+                }
             }
-        } catch (IOException | RuntimeException ignored) {}
-        return 1;
+        } catch (IOException | RuntimeException error) {
+            com.wsteam.wandscape.foundation.log.Log.warn("SkinVariants", "Unable to enumerate skin resources: {}", error.toString());
+        }
+        return Math.max(1, variants.size());
     }
 
     private static final EntityDataAccessor<Integer> DATA_SKIN_VARIANT =
@@ -1265,8 +1269,8 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     // ============================================================
 
     @Override
-    protected void dropEquipment() {
-        super.dropEquipment();
+    protected void dropEquipment(net.minecraft.server.level.ServerLevel serverLevel) {
+        super.dropEquipment(serverLevel);
         if (level().isClientSide()) return;
         if (!isColonyNpc()) return;
 
@@ -1274,7 +1278,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         if (!hasDefaultWand) {
             ItemStack wand = getItemInHand(InteractionHand.MAIN_HAND);
             if (!wand.isEmpty()) {
-                spawnAtLocation(wand.copy());
+                spawnAtLocation((net.minecraft.server.level.ServerLevel) level(), wand.copy());
                 setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             }
         }
@@ -1284,7 +1288,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         for (int i = 0; i < ARMOR_SLOT_COUNT; i++) {
             ItemStack armor = getItemBySlot(ARMOR_VANILLA_SLOTS[i]);
             if (!armor.isEmpty()) {
-                spawnAtLocation(armor.copy());
+                spawnAtLocation((net.minecraft.server.level.ServerLevel) level(), armor.copy());
                 setItemSlot(ARMOR_VANILLA_SLOTS[i], ItemStack.EMPTY);
             }
         }
@@ -1293,7 +1297,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack item = inventory.getItem(i);
             if (!item.isEmpty()) {
-                spawnAtLocation(item.copy());
+                spawnAtLocation((net.minecraft.server.level.ServerLevel) level(), item.copy());
                 inventory.setItem(i, ItemStack.EMPTY);
             }
         }
@@ -1309,20 +1313,20 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
      */
     public void dismissFromColony() {
         if (level().isClientSide()) return;
-        dropEquipment();
+        dropEquipment((net.minecraft.server.level.ServerLevel) level());
         if (isColonyNpc()) {
             for (EquippedMagicComponent.SpellEntry entry : equippedMagic.flattenedEntries()) {
                 if (entry == null || entry.id() == null || entry.id().isBlank()) continue;
                 if (com.wsteam.wandscape.compat.ironspellbooks.IronSpellsCompat.isLoaded()
                         && com.wsteam.wandscape.compat.ironspellbooks.IronSpellsHelper.isValidSpell(entry.id())) {
-                    spawnAtLocation(com.wsteam.wandscape.compat.ironspellbooks.IronSpellsHelper.createScroll(entry.id(), entry.level()));
+                    spawnAtLocation((net.minecraft.server.level.ServerLevel) level(), com.wsteam.wandscape.compat.ironspellbooks.IronSpellsHelper.createScroll(entry.id(), entry.level()));
                 } else if (com.wsteam.wandscape.compat.goety.GoetyCompat.isLoaded()
                         && com.wsteam.wandscape.compat.goety.GoetyHelper.isValidSpell(entry.id())) {
-                    spawnAtLocation(com.wsteam.wandscape.compat.goety.GoetyHelper.deserializeFocus(entry.id(), entry.customData()));
+                    spawnAtLocation((net.minecraft.server.level.ServerLevel) level(), com.wsteam.wandscape.compat.goety.GoetyHelper.deserializeFocus(entry.id(), entry.customData()));
                 } else {
                     ItemStack scroll = new ItemStack(Wandscape.SPELL_SCROLL.get());
                     SpellItem.setMagicId(scroll, entry.id());
-                    spawnAtLocation(scroll);
+                    spawnAtLocation((net.minecraft.server.level.ServerLevel) level(), scroll);
                 }
             }
             equippedMagic.clear();
@@ -2018,7 +2022,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
                 pendingArmorMigration.clear();
                 for (int i = 0; i < ARMOR_SLOT_COUNT && i < armorList.size(); i++) {
                     pendingArmorMigration.add(
-                            ItemStack.parseOptional(registryAccess(), armorList.getCompoundOrEmpty(i)));
+                            ItemStack.OPTIONAL_CODEC.parse(registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), armorList.getCompoundOrEmpty(i)).getOrThrow());
                 }
             }
         }

@@ -73,7 +73,7 @@ public class EvilMage extends WandscapeNpc implements Enemy {
         // Priority 1: 索敌最近生存玩家（mustSee=false → 隔墙也保持目标，追逐）
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, 10,
                 false, false,
-                e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()));
+                (e, serverLevel) -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()));
         // Priority 2: 施法战斗（光束，LOS 挡时寻路靠近）
         this.goalSelector.addGoal(2, new EvilMageCastGoal(this));
         // Priority 5: 空闲游荡（非 ECS NPC，无 suppressWandering 抑制）

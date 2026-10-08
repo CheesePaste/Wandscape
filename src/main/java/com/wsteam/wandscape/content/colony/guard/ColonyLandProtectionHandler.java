@@ -54,7 +54,7 @@ public final class ColonyLandProtectionHandler {
         if (colonyId != null && !ColonyOwnership.isOwn(colonyId, player)) {
             ColonyOwnership.deny(player, what);
             Log.warn(TAG, "Blocked player {} {} at {} in colony {}",
-                    player.getGameProfile().getName(), what, pos,
+                    player.getGameProfile().name(), what, pos,
                     colonyId.toString().substring(0, 8));
             return true;
         }

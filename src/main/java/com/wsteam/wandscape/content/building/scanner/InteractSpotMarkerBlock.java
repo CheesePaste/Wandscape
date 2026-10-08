@@ -86,7 +86,7 @@ public class InteractSpotMarkerBlock extends Block {
                 msgArgs = new Object[]{actionLabel(action)};
             }
             level.setBlock(pos, next, 3);
-            player.displayClientMessage(Component.translatable(msgKey, msgArgs), true);
+            player.sendOverlayMessage(Component.translatable(msgKey, msgArgs));
             // 通知预览假人即时更新（服务端）
             var preview = MarkerPreviewManager.getActive();
             if (preview != null) {

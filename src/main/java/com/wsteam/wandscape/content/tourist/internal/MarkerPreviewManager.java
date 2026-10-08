@@ -105,7 +105,7 @@ public final class MarkerPreviewManager {
     public void onChunkUnload(ChunkEvent.Unload event) {
         if (asServerLevel(event.getLevel()) == null) return;
         ChunkPos cp = event.getChunk().getPos();
-        previews.keySet().removeIf(pos -> new ChunkPos(pos).equals(cp));
+        previews.keySet().removeIf(pos -> ChunkPos.containing(pos).equals(cp));
     }
 
     @SubscribeEvent
@@ -178,7 +178,7 @@ public final class MarkerPreviewManager {
             LevelChunkSection section = sections[i];
             if (section.hasOnlyAir()) continue;
             if (!section.maybeHas(s -> s.is(marker))) continue;
-            int startY = chunk.getMinBuildHeight() + i * 16;
+            int startY = chunk.getMinY() + i * 16;
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
                     for (int y = 0; y < 16; y++) {

@@ -24,7 +24,7 @@ public final class RoadStudioCommand {
 
     public static CommandNode<CommandSourceStack> node() {
         return Commands.literal("roadstudio")
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .executes(RoadStudioCommand::enter)
                 .then(Commands.literal("edit").executes(RoadStudioCommand::enter))
                 .then(Commands.literal("done").executes(RoadStudioCommand::done))

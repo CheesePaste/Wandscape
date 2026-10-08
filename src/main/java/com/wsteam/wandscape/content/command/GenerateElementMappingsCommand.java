@@ -24,7 +24,7 @@ public final class GenerateElementMappingsCommand {
 
     public static CommandNode<CommandSourceStack> node() {
         return Commands.literal("generate_element_mappings")
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .executes(ctx -> execute(ctx, false, false))
                 .then(Commands.literal("--dry-run")
                         .executes(ctx -> execute(ctx, true, false))

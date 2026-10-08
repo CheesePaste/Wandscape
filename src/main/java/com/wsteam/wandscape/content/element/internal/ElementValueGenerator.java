@@ -116,8 +116,11 @@ public class ElementValueGenerator {
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
     void collectRecipes() {
-        RecipeManager rm = level.getRecipeManager();
-        HolderLookup.Provider registries = level.registryAccess();
+        if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
+            throw new IllegalStateException("Element recipe generation requires a server level");
+        }
+        RecipeManager rm = serverLevel.recipeAccess();
+        var displayContext = net.minecraft.world.item.crafting.display.SlotDisplayContext.fromLevel(level);
 
         List<RecipeType> types = List.of(
             RecipeType.CRAFTING,
@@ -130,35 +133,44 @@ public class ElementValueGenerator {
         );
 
         for (RecipeType type : types) {
-            Collection<?> holders = rm.getAllRecipesFor((RecipeType) type);
+            Collection<?> holders = rm.recipeMap().byType((RecipeType) type);
             for (Object obj : holders) {
                 RecipeHolder<?> holder = (RecipeHolder<?>) obj;
                 Recipe<?> recipe = holder.value();
                 if (recipe.isSpecial()) continue;
 
-                ItemStack result = recipe.getResultItem(registries);
+                // 显示接口现在负责静态结果。多个不同输出表示动态配方，不能任取一个估价。
+                List<ItemStack> outputs = recipe.display().stream()
+                        .flatMap(display -> display.result().resolveForStacks(displayContext).stream())
+                        .filter(stack -> !stack.isEmpty()).toList();
+                if (outputs.isEmpty()) continue;
+                ItemStack result = outputs.getFirst();
+                if (outputs.stream().anyMatch(stack -> stack.getItem() != result.getItem()
+                        || stack.getCount() != result.getCount())) {
+                    Log.debug(TAG, "Skipping variable-output recipe {}", holder.id().identifier());
+                    continue;
+                }
                 if (result.isEmpty()) continue;
 
                 String outputId = BuiltInRegistries.ITEM.getKey(result.getItem()).toString();
                 int outputCount = result.getCount();
 
-                NonNullList<Ingredient> ingredients = recipe.getIngredients();
+                List<Ingredient> ingredients = recipe.placementInfo().ingredients();
                 if (ingredients.isEmpty()) continue;
 
                 List<IngredientSlot> slots = new ArrayList<>();
                 boolean allKnown = true;
                 for (Ingredient ing : ingredients) {
-                    if (ing == Ingredient.EMPTY) continue;
-                    ItemStack[] items = ing.getItems();
+                    ItemStack[] items = ing.items().map(item -> new ItemStack(item)).toArray(ItemStack[]::new);
                     if (items.length == 0) { allKnown = false; break; }
                     List<String> itemOpts = new ArrayList<>();
                     List<String> remainOpts = new ArrayList<>();
                     for (ItemStack is : items) {
                         Item item = is.getItem();
                         itemOpts.add(BuiltInRegistries.ITEM.getKey(item).toString());
-                        Item remaining = item.getCraftingRemainingItem();
+                        var remaining = item.getCraftingRemainder(is);
                         if (remaining != null) {
-                            remainOpts.add(BuiltInRegistries.ITEM.getKey(remaining).toString());
+                            remainOpts.add(BuiltInRegistries.ITEM.getKey(remaining.item().value()).toString());
                         } else {
                             remainOpts.add("");
                         }

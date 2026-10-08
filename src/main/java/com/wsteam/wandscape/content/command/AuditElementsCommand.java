@@ -36,7 +36,7 @@ public final class AuditElementsCommand {
 
     public static CommandNode<CommandSourceStack> node() {
         return Commands.literal("audit_elements")
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .executes(AuditElementsCommand::execute)
                 .build();
     }

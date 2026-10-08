@@ -129,7 +129,7 @@ public final class TransportCommand {
         entity.setPickUpDelay(32767);
         entity.setUnlimitedLifetime();
         entity.noPhysics = true;
-        entity.hasImpulse = true;
+        entity.needsSync = true;
 
         player.level().addFreshEntity(entity);
         ctx.getSource().sendSuccess(() -> Component.literal(

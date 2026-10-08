@@ -71,7 +71,7 @@ public record DestroyFillPacket(BlockPos refPos, BlockPos endPos, boolean fillDe
             ScreenFeedbackPacket.send(player, I18n.name("message.wandscape.road.place_failed_no_colony",
                     "§c[魔法小镇] 请先创建小镇（先放置市政厅并命名）"), true);
             Log.warn(TAG, "[DestroyFill] Player {} tried to publish flatten task with no colony",
-                    player.getGameProfile().getName());
+                    player.getGameProfile().name());
             return;
         }
 
@@ -122,7 +122,7 @@ public record DestroyFillPacket(BlockPos refPos, BlockPos endPos, boolean fillDe
                 // ── Find topmost non-air block (grass, water, etc. above MOTION_BLOCKING) ──
                 int topY = motionY;
                 cursor.set(x, motionY + 1, z);
-                for (int y = motionY + 1; y < level.getMaxBuildHeight(); y++) {
+                for (int y = motionY + 1; y < (level.getMaxY() + 1); y++) {
                     cursor.setY(y);
                     BlockState bs = level.getBlockState(cursor);
                     if (bs.isAir()) break;
@@ -145,7 +145,7 @@ public record DestroyFillPacket(BlockPos refPos, BlockPos endPos, boolean fillDe
                     // ── Find true solid ground below fluids & replaceable blocks ──
                     int groundY = motionY;
                     cursor.set(x, motionY, z);
-                    for (int y = motionY; y > level.getMinBuildHeight(); y--) {
+                    for (int y = motionY; y > level.getMinY(); y--) {
                         cursor.setY(y);
                         BlockState bs = level.getBlockState(cursor);
                         if (bs.isAir()) continue;                       // skip air

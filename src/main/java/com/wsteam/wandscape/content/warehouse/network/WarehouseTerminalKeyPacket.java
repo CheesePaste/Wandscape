@@ -29,7 +29,7 @@ public record WarehouseTerminalKeyPacket() implements CustomPacketPayload {
     public static void handleServer(WarehouseTerminalKeyPacket packet, ServerPlayer player) {
         if (player == null) return;
         if (!WarehouseTerminalItem.isTerminalEquipped(player)) {
-            player.displayClientMessage(
+            player.sendSystemMessage(
                     net.minecraft.network.chat.Component.translatable("message.wandscape.warehouse_terminal.not_equipped"), true);
             return;
         }

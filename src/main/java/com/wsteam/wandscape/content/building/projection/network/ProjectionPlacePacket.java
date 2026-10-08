@@ -63,7 +63,7 @@ public record ProjectionPlacePacket(
             ScreenFeedbackPacket.send(player, I18n.name("message.wandscape.projection.unknown_type",
                     "[Projection] §cUnknown building type: %s", packet.buildingTypeId), true);
             Log.warn(TAG, "[Projection] Unknown building type '{}' from player {}",
-                    packet.buildingTypeId, player.getGameProfile().getName());
+                    packet.buildingTypeId, player.getGameProfile().name());
             return;
         }
 
@@ -84,7 +84,7 @@ public record ProjectionPlacePacket(
             ScreenFeedbackPacket.send(player, I18n.name("message.wandscape.projection.place_failed",
                     "[Projection] §c请先创建小镇（先放置市政厅并命名）"), true);
             Log.warn(TAG, "[Projection] Player {} tried to place '{}' with no colony",
-                    player.getGameProfile().getName(), packet.buildingTypeId);
+                    player.getGameProfile().name(), packet.buildingTypeId);
             return;
         }
 
@@ -101,7 +101,7 @@ public record ProjectionPlacePacket(
         // ghost on the client shows the result, and placement is its own confirmation.
         Log.info(TAG, "[Projection] '{}' placed at {} by {} firstFree={}",
                 config.displayName(), packet.anchorPos,
-                player.getGameProfile().getName(), result.firstFree());
+                player.getGameProfile().name(), result.firstFree());
 
         SoundService.playAt(player.level(), packet.anchorPos,
                 WandscapeSounds.BUILDING_PLACE, SoundSource.BLOCKS, 0.5f, 1.0f);

@@ -189,7 +189,9 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
 
                 // Trim entity NBT: strip UUID/Pos/Motion, rebase position to the
                 // relative offset so the export is independent of absolute coords.
-                CompoundTag tag = e.saveWithoutId(new CompoundTag());
+                var entityOutput = com.wsteam.wandscape.foundation.util.NbtValues.output(level.registryAccess());
+                e.saveWithoutId(entityOutput);
+                CompoundTag tag = entityOutput.buildResult();
                 tag.remove("UUID");
                 tag.remove("Pos");
                 tag.remove("Motion");
@@ -431,7 +433,7 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
                 String displayName = targetPkg.substring(0, 1).toUpperCase(Locale.ROOT) + targetPkg.substring(1);
                 pkgJson.addProperty("name", displayName);
                 pkgJson.addProperty("description", "Custom building package");
-                pkgJson.addProperty("author", player.getGameProfile().getName());
+                pkgJson.addProperty("author", player.getGameProfile().name());
                 pkgJson.addProperty("version", "1.0.0");
                 pkgJson.addProperty("icon", "minecraft:stone_bricks");
                 pkgJson.addProperty("priority", 100);
@@ -488,10 +490,15 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
         Path metaFile = packRoot.resolve("pack.mcmeta");
         if (Files.exists(metaFile)) return;
         Files.createDirectories(packRoot);
-        int format = net.minecraft.SharedConstants.getCurrentVersion()
-                .getPackVersion(net.minecraft.server.packs.PackType.SERVER_DATA);
-        String meta = "{\n  \"pack\": {\n    \"pack_format\": " + format
-                + ",\n    \"description\": \"Wandscape exported buildings & road presets\"\n  }\n}";
+        var format = net.minecraft.SharedConstants.getCurrentVersion()
+                .packVersion(net.minecraft.server.packs.PackType.SERVER_DATA);
+        var section = new net.minecraft.server.packs.metadata.pack.PackMetadataSection(
+                net.minecraft.network.chat.Component.literal("Wandscape exported buildings & road presets"),
+                new net.minecraft.util.InclusiveRange<>(format));
+        var metadata = new com.google.gson.JsonObject();
+        metadata.add("pack", net.minecraft.server.packs.metadata.pack.PackMetadataSection.SERVER_TYPE.codec()
+                .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, section).getOrThrow());
+        String meta = new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(metadata);
         Files.writeString(metaFile, meta);
     }
 

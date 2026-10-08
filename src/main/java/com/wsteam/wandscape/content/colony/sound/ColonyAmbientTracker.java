@@ -53,7 +53,7 @@ public final class ColonyAmbientTracker {
         BuildingSavedData sd = BuildingSavedData.get(level);
         if (sd == null) return;
 
-        long dayTime = level.getDayTime() % 24000L;
+        long dayTime = level.getOverworldClockTime() % 24000L;
         boolean day = dayTime >= DAY_START_TICK && dayTime < NIGHT_START_TICK;
         long now = level.getGameTime();
 

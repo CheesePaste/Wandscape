@@ -658,7 +658,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         if (tag == null || colonyId == null) return;
         String colonyIdStr = colonyId.toString();
         for (String key : tag.keySet()) {
-            byte type = tag.getTagType(key);
+            byte type = tag.get(key).getId();
             if (type == Tag.TAG_STRING) {
                 String val = tag.getStringOr(key, "");
                 if (val.contains("$colony_id")) {

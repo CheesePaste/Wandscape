@@ -49,21 +49,21 @@ public class WandItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context,
-                                List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
+                                net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        super.appendHoverText(stack, context, display, tooltipComponents, tooltipFlag);
         WandApi api = WandscapeApis.getWandApiSilently();
         if (api == null) return;
         String presetId = api.getWandPresetId(stack);
         if (presetId == null) return;
-        tooltipComponents.add(Component.translatable("craft_recipe.wandscape." + presetId));
+        tooltipComponents.accept(Component.translatable("craft_recipe.wandscape." + presetId));
 
         // 法杖属性只对 NPC 生效，玩家手持无加成——但属性值仍应可查阅：默认
         // getDefaultAttributeModifiers 返回空，MC 不会自动列出属性，故在此显式渲染主手属性块。
         List<NpcAttributeModifier> mods = api.getWandModifiers(presetId);
         if (mods == null || mods.isEmpty()) return;
 
-        tooltipComponents.add(CommonComponents.EMPTY);
-        tooltipComponents.add(Component.translatable("item.modifiers." + EquipmentSlotGroup.MAINHAND.getSerializedName())
+        tooltipComponents.accept(CommonComponents.EMPTY);
+        tooltipComponents.accept(Component.translatable("item.modifiers." + EquipmentSlotGroup.MAINHAND.getSerializedName())
                 .withStyle(ChatFormatting.GRAY));
         for (NpcAttributeModifier mod : mods) {
             Holder<Attribute> vanillaAttr = WandscapeAttributes.toVanilla(mod.type());
@@ -77,7 +77,7 @@ public class WandItem extends Item {
                     Wandscape.MODID, "wand_" + presetId + "_" + mod.type().name().toLowerCase(Locale.ROOT));
             net.minecraft.world.entity.ai.attributes.AttributeModifier mcMod =
                     new net.minecraft.world.entity.ai.attributes.AttributeModifier(modId, mod.amount(), op);
-            tooltipComponents.add(vanillaAttr.value().toComponent(mcMod, tooltipFlag));
+            tooltipComponents.accept(vanillaAttr.value().toComponent(mcMod, tooltipFlag));
         }
     }
 }

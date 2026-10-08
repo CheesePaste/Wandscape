@@ -19,7 +19,7 @@ public class WandApiImpl implements WandApi {
     public String getWandColor(ItemStack wand) {
         CustomData customData = wand.get(DataComponents.CUSTOM_DATA);
         if (customData == null) return "#FFFFFF";
-        String color = customData.copyTag().getString(TAG_COLOR);
+        String color = customData.copyTag().getStringOr(TAG_COLOR, "");
         return color.isEmpty() ? "#FFFFFF" : color;
     }
 
@@ -28,7 +28,7 @@ public class WandApiImpl implements WandApi {
     public String getWandPresetId(ItemStack stack) {
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
         if (customData == null) return null;
-        String preset = customData.copyTag().getString(TAG_PRESET);
+        String preset = customData.copyTag().getStringOr(TAG_PRESET, "");
         return preset.isEmpty() ? null : preset;
     }
 

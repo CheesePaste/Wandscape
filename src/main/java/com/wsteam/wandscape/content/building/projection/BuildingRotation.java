@@ -262,16 +262,16 @@ public final class BuildingRotation {
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private static String blockStateToString(BlockState state) {
         Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        var values = state.getValues();
+        var values = state.getValues().toList();
         if (values.isEmpty()) return id.toString();
 
         StringBuilder sb = new StringBuilder(id.toString());
         sb.append('[');
         boolean first = true;
-        for (var entry : values.entrySet()) {
+        for (var entry : values) {
             if (!first) sb.append(',');
-            Property prop = entry.getKey();
-            Comparable val = entry.getValue();
+            Property prop = entry.property();
+            Comparable val = entry.value();
             sb.append(prop.getName()).append('=');
             sb.append(prop.getName(val));
             first = false;

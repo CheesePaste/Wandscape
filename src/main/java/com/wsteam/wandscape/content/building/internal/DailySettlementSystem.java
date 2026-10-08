@@ -51,7 +51,7 @@ public final class DailySettlementSystem {
         ServerLevel level = server.overworld();
         if (level == null) return;
 
-        long dayTime = level.getDayTime();
+        long dayTime = level.getOverworldClockTime();
         long currentDay = dayTime / 24000;
 
         // Already settled this day

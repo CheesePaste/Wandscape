@@ -64,7 +64,7 @@ public record FillBoxPacket(String presetId, BlockPos startPos, BlockPos endPos)
             ScreenFeedbackPacket.send(player, I18n.name("message.wandscape.road.place_failed_no_colony",
                     "§c[魔法小镇] 请先创建小镇（先放置市政厅并命名）"), true);
             Log.warn(TAG, "[Fill] Player {} tried to publish fill task with no colony",
-                    player.getGameProfile().getName());
+                    player.getGameProfile().name());
             return;
         }
 
@@ -82,8 +82,8 @@ public record FillBoxPacket(String presetId, BlockPos startPos, BlockPos endPos)
         // 2. Compute cube bounds, clamped to the world build range
         int minX = Math.min(start.getX(), end.getX());
         int maxX = Math.max(start.getX(), end.getX());
-        int minY = Math.max(Math.min(start.getY(), end.getY()), level.getMinBuildHeight());
-        int maxY = Math.min(Math.max(start.getY(), end.getY()), level.getMaxBuildHeight() - 1);
+        int minY = Math.max(Math.min(start.getY(), end.getY()), level.getMinY());
+        int maxY = Math.min(Math.max(start.getY(), end.getY()), level.getMaxY());
         int minZ = Math.min(start.getZ(), end.getZ());
         int maxZ = Math.max(start.getZ(), end.getZ());
 

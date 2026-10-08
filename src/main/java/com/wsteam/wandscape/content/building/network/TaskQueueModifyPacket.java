@@ -62,7 +62,7 @@ public record TaskQueueModifyPacket(
     public static void handleServer(TaskQueueModifyPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
-        sp.getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             Log.info(TAG, "TaskQueueModify: received {} action index={} pos={} from player {}",
                     pkt.action, pkt.index, pkt.stationPos, sp.getName().getString());
 

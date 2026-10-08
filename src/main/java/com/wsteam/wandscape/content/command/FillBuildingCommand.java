@@ -38,7 +38,7 @@ public final class FillBuildingCommand {
         dispatcher.register(
                 net.minecraft.commands.Commands.literal(NAME)
                         .then(fillNode())
-                        .requires(src -> src.hasPermission(2)));
+                        .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)));
     }
 
     /** Build the "fill" subcommand node for central registration. */

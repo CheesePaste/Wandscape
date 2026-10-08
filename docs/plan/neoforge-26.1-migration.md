@@ -26,7 +26,7 @@
 
 ## 三、验证记录
 
-目标平台可选依赖已核对：JEI `mezz.jei:jei-26.1.2-neoforge-api:29.43.0.107`、Curios `top.theillusivec4.curios:curios-neoforge:15.0.0+26.1.2`、Patchouli `vazkii.patchouli:patchouli-neoforge:26.1-94:api`。坐标及制品来自各项目官方 Maven，均已成功解析。JEI 完整运行包还要求 MezzConfig。Iron's Spells、Goety、Touhou Little Maid 在 Modrinth 官方发布数据中没有 26.1.2 NeoForge 版本，尚待隔离旧兼容实现；其余主功能继续保留。
+目标平台可选依赖已核对：JEI `mezz.jei:jei-26.1.2-neoforge-api:29.43.0.107`、Curios `top.theillusivec4.curios:curios-neoforge:15.0.0+26.1.2`、Patchouli `vazkii.patchouli:patchouli-neoforge:26.1-94:api`。坐标及制品来自各项目官方 Maven，均已成功解析。JEI 完整运行包还要求 MezzConfig。Iron's Spells、Goety、Touhou Little Maid 在 Modrinth 官方发布数据中没有 26.1.2 NeoForge 版本，已隔离旧兼容实现并移出编译依赖，详见 [unsupported-26.1-integrations.md](unsupported-26.1-integrations.md)；其余主功能继续保留。
 
 统一命令前缀：`JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-25.jdk/Contents/Home ./gradlew`。
 
@@ -40,11 +40,15 @@
 
 26.1 的 SavedData 文件位置由命名空间标识符决定，本分支把模组存档放入 `wandscape` 命名空间。当前迁移验收使用全新隔离世界；1.21.1 世界文件搬迁与跨版本完整升级尚未承诺、尚未验证。NBT 字段的默认读取值沿用原有行为，属于 API 适配，并未增加旧格式推断分支。
 
+| 2026-10-08 | 同命令，服务端 API 与 GUI 第一批合并后 | 342 个编译错误、22 个警告 | 当前核心服务端文件无错误；剩余错误属于 3D 渲染、两处建筑预览、WandscapeClient 渲染注册及 Curios 槽位接口。全量构建仍未通过 |
+
+注册现在为物品、方块与实体绑定注册表键；NPC 保存/恢复、权限、袭击位置属性、扫描器数据包 metadata 和配方静态显示接口均按 26.1.2 源码迁移。睡眠快进在服务器 tick 后观察真实时钟差，因原版时钟在睡眠事件之前已推进，不重复扣减游戏 tick。扫描/戒指使用带路径错误报告的 ValueIO 边界，保存失败时保留实体或原槽位。
+
 ## 四、观察与待核对项
 
 <!-- ISSUE: 首次构建因全局 Gradle 缓存写入权限失败；证据为 wrapper 的 Could not create parent directory for lock file。2026-10-08 经执行器授权后，同一 wrapper 成功生成目标源码并执行 compileJava，环境问题已验证恢复。 -->
 
 <!-- ISSUE: 目标全量编译存在2343个API不兼容错误。证据：2026-10-08 compileJava -PmigrationDiagnostics 的编译诊断。当前处于逐域迁移阶段，保持核心源码参与编译。 -->
 
-- 第三方集成使用 1.21.1 坐标，目标版本可用性正在核对。该项保持实施中，避免把旧依赖的可解析性当作 26.1.2 兼容证据。
+- 三个尚无 26.1.2 发布的可选集成保留源码并明确标为未支持；JEI、Curios 与 Patchouli 的目标接口迁移继续进行。
 - 目前未完成 Java 编译、自动化行为测试或游戏运行，迁移分支尚未达到可发布状态。

@@ -298,7 +298,7 @@ public final class MagicSpellExecutors {
                         && (le instanceof Enemy || npc.canBeamHurt(le)))) {
             LivingEntity target = (LivingEntity) e;
             target.addEffect(new MobEffectInstance(
-                    MobEffects.MOVEMENT_SLOWDOWN,
+                    MobEffects.SLOWNESS,
                     ENFEEBLE_DEBUFF_TICKS, 0)); // 迟缓 I
             target.addEffect(new MobEffectInstance(
                     MobEffects.WEAKNESS,
@@ -343,7 +343,7 @@ public final class MagicSpellExecutors {
                 FORTIFICATION_BUFF_TICKS, 0));                     // 护甲 +4
         npc.addEffect(new MobEffectInstance(WandscapeEffects.MAGIC_ENHANCE,
                 FORTIFICATION_BUFF_TICKS, 0));                     // 魔力强化 I
-        npc.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+        npc.addEffect(new MobEffectInstance(MobEffects.SPEED,
                 FORTIFICATION_BUFF_TICKS, 0));                     // 迅捷 I
 
         level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.BELL_RESONATE,
@@ -537,7 +537,7 @@ public final class MagicSpellExecutors {
                                 && (le instanceof Enemy || le instanceof net.minecraft.world.entity.player.Player))) {
                     LivingEntity target = (LivingEntity) e;
                     target.addEffect(new MobEffectInstance(
-                            MobEffects.MOVEMENT_SLOWDOWN, 300, 0));
+                            MobEffects.SLOWNESS, 300, 0));
                     target.addEffect(new MobEffectInstance(
                             MobEffects.WEAKNESS, 300, 0));
                     target.addEffect(new MobEffectInstance(
@@ -556,7 +556,7 @@ public final class MagicSpellExecutors {
                         new MagicCircleCastPacket(effectId, pos, new Vec3(0, 1, 0), circleId));
                 player.addEffect(new MobEffectInstance(WandscapeEffects.FORTIFICATION, 300, 0));
                 player.addEffect(new MobEffectInstance(WandscapeEffects.MAGIC_ENHANCE, 300, 0)); // 魔力强化 I（玩家暂无施法入口，仅显示；不保留力量）
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 300, 0));
+                player.addEffect(new MobEffectInstance(MobEffects.SPEED, 300, 0));
                 level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.BELL_RESONATE,
                         SoundSource.NEUTRAL, 0.7f, 1.0f);
                 Log.info(TAG, "castFortification player");

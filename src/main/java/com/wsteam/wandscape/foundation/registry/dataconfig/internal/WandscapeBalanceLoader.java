@@ -24,13 +24,13 @@ import java.util.Map;
  * {@code _} are treated as human annotations (e.g. {@code _comment}) and ignored. An absent file =
  * pure defaults.
  */
-public class WandscapeBalanceLoader extends SimpleJsonResourceReloadListener {
+public class WandscapeBalanceLoader extends SimpleJsonResourceReloadListener<JsonElement> {
     private static final String TAG = "WandscapeBalanceLoader";
     private static final Gson GSON = new GsonBuilder().create();
     private static final String FILE_PATH = "wandscape_balance.json";
 
     public WandscapeBalanceLoader() {
-        super(GSON, "");
+        super(net.minecraft.util.ExtraCodecs.JSON, net.minecraft.resources.FileToIdConverter.json(""));
     }
 
     @Override
