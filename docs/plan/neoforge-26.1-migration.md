@@ -26,6 +26,8 @@
 
 ## 三、验证记录
 
+目标平台可选依赖已核对：JEI `mezz.jei:jei-26.1.2-neoforge-api:29.43.0.107`、Curios `top.theillusivec4.curios:curios-neoforge:15.0.0+26.1.2`、Patchouli `vazkii.patchouli:patchouli-neoforge:26.1-94:api`。坐标及制品来自各项目官方 Maven，均已成功解析。JEI 完整运行包还要求 MezzConfig。Iron's Spells、Goety、Touhou Little Maid 在 Modrinth 官方发布数据中没有 26.1.2 NeoForge 版本，尚待隔离旧兼容实现；其余主功能继续保留。
+
 统一命令前缀：`JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-25.jdk/Contents/Home ./gradlew`。
 
 | 日期 | 命令/检查 | 结果 | 覆盖与未覆盖 |
