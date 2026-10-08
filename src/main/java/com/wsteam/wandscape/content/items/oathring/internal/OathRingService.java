@@ -107,7 +107,7 @@ public final class OathRingService {
             return;
         }
 
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         BlockPos pos = findSpawnPos(level, start);
         if (pos == null) {
             fail(player, "message.wandscape.ring.no_spot");

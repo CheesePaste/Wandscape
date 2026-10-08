@@ -9,6 +9,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.*;
 
@@ -31,16 +32,17 @@ public final class StatisticsData extends SavedData {
 
     // ── Factory ──
 
-    public static final Factory<StatisticsData> FACTORY = new Factory<>(
-            StatisticsData::new,
-            StatisticsData::load,
-            null
-    );
+    public static final SavedDataType<StatisticsData> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new StatisticsData(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static StatisticsData get(Level level) {
         return level.getServer().overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     // ── Mutators ──
@@ -123,12 +125,11 @@ public final class StatisticsData extends SavedData {
 
     // ── NBT ──
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag colonyList = new ListTag();
         for (var entry : colonySnapshots.entrySet()) {
             CompoundTag colonyTag = new CompoundTag();
-            colonyTag.putUUID(TAG_COLONY_ID, entry.getKey());
+            colonyTag.store(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
 
             ListTag snapList = new ListTag();
             for (ColonyDailySnapshot snap : entry.getValue()) {
@@ -143,15 +144,15 @@ public final class StatisticsData extends SavedData {
 
     private static StatisticsData load(CompoundTag tag, HolderLookup.Provider registries) {
         StatisticsData data = new StatisticsData();
-        ListTag colonyList = tag.getList(TAG_COLONY_DATA, Tag.TAG_COMPOUND);
+        ListTag colonyList = tag.getListOrEmpty(TAG_COLONY_DATA);
         for (int i = 0; i < colonyList.size(); i++) {
-            CompoundTag colonyTag = colonyList.getCompound(i);
-            UUID colonyId = colonyTag.getUUID(TAG_COLONY_ID);
+            CompoundTag colonyTag = colonyList.getCompoundOrEmpty(i);
+            UUID colonyId = colonyTag.read(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
 
             LinkedList<ColonyDailySnapshot> snapshots = new LinkedList<>();
-            ListTag snapList = colonyTag.getList(TAG_SNAPSHOTS, Tag.TAG_COMPOUND);
+            ListTag snapList = colonyTag.getListOrEmpty(TAG_SNAPSHOTS);
             for (int j = 0; j < snapList.size(); j++) {
-                snapshots.addLast(ColonyDailySnapshot.fromNbt(snapList.getCompound(j)));
+                snapshots.addLast(ColonyDailySnapshot.fromNbt(snapList.getCompoundOrEmpty(j)));
             }
 
             if (!snapshots.isEmpty()) {

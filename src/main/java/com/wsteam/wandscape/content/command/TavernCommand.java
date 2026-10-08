@@ -112,9 +112,9 @@ public final class TavernCommand {
 
         int safeLevel = Math.clamp(level, 1, 10);
         RecruitmentCandidate candidate = NpcAttributes.roll(safeLevel,
-                new java.util.Random(serverLevel.random.nextLong()));
+                new java.util.Random(serverLevel.getRandom().nextLong()));
         String name = TouristSpawnSystem.generateRandomTouristName(colonyId);
-        int variant = serverLevel.random.nextInt(TouristEntity.WIZARD_SKIN_COUNT);
+        int variant = serverLevel.getRandom().nextInt(TouristEntity.WIZARD_SKIN_COUNT);
 
         var recruitStorage = com.wsteam.wandscape.content.tourist.internal.TavernRecruitStorage.getOrCreate(serverLevel);
         recruitStorage.addResume(colonyId, new com.wsteam.wandscape.content.npc.data.MageResume(

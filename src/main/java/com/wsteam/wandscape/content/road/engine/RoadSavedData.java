@@ -8,6 +8,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.*;
 
@@ -32,8 +33,12 @@ public final class RoadSavedData extends SavedData {
 
     public static RoadSavedData getOrCreate(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
-                new Factory<>(RoadSavedData::new, (tag, reg) -> load(tag)),
-                DATA_NAME);
+                new SavedDataType<>(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+                        dataLevel -> new RoadSavedData(),
+                        dataLevel -> CompoundTag.CODEC.xmap(
+                                tag -> load(tag),
+                                data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(dataLevel).registryAccess()))));
     }
 
     // ---- Accessors ----
@@ -47,18 +52,17 @@ public final class RoadSavedData extends SavedData {
 
     // ---- NBT save ----
 
-    @Override
     public CompoundTag save(CompoundTag tag,
                             net.minecraft.core.HolderLookup.Provider registries) {
         ListTag edgeList = new ListTag();
         for (RoadEdge edge : network.getEdges().values()) {
             CompoundTag e = new CompoundTag();
-            e.putUUID("edgeId", edge.getEdgeId());
+            e.store("edgeId", net.minecraft.core.UUIDUtil.CODEC, edge.getEdgeId());
             if (edge.getColonyId() != null) {
-                e.putUUID("colonyId", edge.getColonyId());
+                e.store("colonyId", net.minecraft.core.UUIDUtil.CODEC, edge.getColonyId());
             }
-            e.putUUID("fromNodeId", edge.getFromNodeId());
-            e.putUUID("toNodeId", edge.getToNodeId());
+            e.store("fromNodeId", net.minecraft.core.UUIDUtil.CODEC, edge.getFromNodeId());
+            e.store("toNodeId", net.minecraft.core.UUIDUtil.CODEC, edge.getToNodeId());
             e.putString("tier", edge.getTier());
             e.putString("status", edge.getStatus().name());
             e.putInt("width", edge.getWidth());
@@ -133,84 +137,84 @@ public final class RoadSavedData extends SavedData {
     private static RoadSavedData load(CompoundTag tag) {
         RoadSavedData data = new RoadSavedData();
 
-        ListTag edgeList = tag.getList("edges", Tag.TAG_COMPOUND);
+        ListTag edgeList = tag.getListOrEmpty("edges");
         for (int i = 0; i < edgeList.size(); i++) {
-            CompoundTag e = edgeList.getCompound(i);
-            UUID edgeId = e.getUUID("edgeId");
-            UUID fromNodeId = e.getUUID("fromNodeId");
-            UUID toNodeId = e.getUUID("toNodeId");
-            String tier = e.getString("tier");
+            CompoundTag e = edgeList.getCompoundOrEmpty(i);
+            UUID edgeId = e.read("edgeId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+            UUID fromNodeId = e.read("fromNodeId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+            UUID toNodeId = e.read("toNodeId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+            String tier = e.getStringOr("tier", "");
 
             RoadEdge.EdgeStatus status;
             try {
-                status = RoadEdge.EdgeStatus.valueOf(e.getString("status"));
+                status = RoadEdge.EdgeStatus.valueOf(e.getStringOr("status", ""));
             } catch (IllegalArgumentException ex) {
                 status = RoadEdge.EdgeStatus.PLANNED;
             }
 
             // SplineModel
             SplineModel model = new SplineModel();
-            if (e.contains("spline", Tag.TAG_LIST)) {
-                ListTag splineTag = e.getList("spline", Tag.TAG_COMPOUND);
+            if (e.getList("spline").isPresent()) {
+                ListTag splineTag = e.getListOrEmpty("spline");
                 for (int j = 0; j < splineTag.size(); j++) {
-                    CompoundTag spt = splineTag.getCompound(j);
-                    ListTag aTag = spt.getList("a", Tag.TAG_DOUBLE);
-                    ListTag pTag = spt.getList("p", Tag.TAG_DOUBLE);
-                    ListTag nTag = spt.getList("n", Tag.TAG_DOUBLE);
-                    boolean locked = spt.getBoolean("l");
+                    CompoundTag spt = splineTag.getCompoundOrEmpty(j);
+                    ListTag aTag = spt.getListOrEmpty("a");
+                    ListTag pTag = spt.getListOrEmpty("p");
+                    ListTag nTag = spt.getListOrEmpty("n");
+                    boolean locked = spt.getBooleanOr("l", false);
                     
-                    SplineVec3 a = new SplineVec3(aTag.getDouble(0), aTag.getDouble(1), aTag.getDouble(2));
-                    SplineVec3 p = new SplineVec3(pTag.getDouble(0), pTag.getDouble(1), pTag.getDouble(2));
-                    SplineVec3 n = new SplineVec3(nTag.getDouble(0), nTag.getDouble(1), nTag.getDouble(2));
+                    SplineVec3 a = new SplineVec3(aTag.getDoubleOr(0, 0.0D), aTag.getDoubleOr(1, 0.0D), aTag.getDoubleOr(2, 0.0D));
+                    SplineVec3 p = new SplineVec3(pTag.getDoubleOr(0, 0.0D), pTag.getDoubleOr(1, 0.0D), pTag.getDoubleOr(2, 0.0D));
+                    SplineVec3 n = new SplineVec3(nTag.getDoubleOr(0, 0.0D), nTag.getDoubleOr(1, 0.0D), nTag.getDoubleOr(2, 0.0D));
                     
                     model.getPoints().add(new SplinePoint(a, p, n, locked));
                 }
-            } else if (e.contains("path", Tag.TAG_LIST)) {
+            } else if (e.getList("path").isPresent()) {
                 // Fallback for legacy worlds (convert PathPoints to a linear spline)
-                ListTag pathTag = e.getList("path", Tag.TAG_COMPOUND);
+                ListTag pathTag = e.getListOrEmpty("path");
                 for (int j = 0; j < pathTag.size(); j++) {
-                    CompoundTag pt = pathTag.getCompound(j);
-                    double px = pt.getInt("x") + 0.5;
-                    double py = pt.getInt("y");
-                    double pz = pt.getInt("z") + 0.5;
+                    CompoundTag pt = pathTag.getCompoundOrEmpty(j);
+                    double px = pt.getIntOr("x", 0) + 0.5;
+                    double py = pt.getIntOr("y", 0);
+                    double pz = pt.getIntOr("z", 0) + 0.5;
                     SplineVec3 v = new SplineVec3(px, py, pz);
                     model.getPoints().add(new SplinePoint(v, v, v, true));
                 }
             }
 
             // Segment task IDs
-            long[] taskIdArr = e.getLongArray("segmentTaskIds");
+            long[] taskIdArr = e.getLongArray("segmentTaskIds").orElseGet(() -> new long[0]);
             List<Long> taskIds = new ArrayList<>();
             for (long tid : taskIdArr) {
                 taskIds.add(tid);
             }
 
-            UUID colonyId = e.hasUUID("colonyId") ? e.getUUID("colonyId") : null;
+            UUID colonyId = e.read("colonyId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? e.read("colonyId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
             RoadEdge edge = new RoadEdge(edgeId, colonyId, fromNodeId, toNodeId,
                     tier, model, taskIds, status);
 
             if (e.contains("width")) {
-                edge.setWidth(e.getInt("width"));
+                edge.setWidth(e.getIntOr("width", 0));
             }
 
             // Placed block positions (for clean demolition)
             if (e.contains("placedBlocks")) {
                 List<PathPoint> placed = new ArrayList<>();
-                ListTag placedTag = e.getList("placedBlocks", Tag.TAG_COMPOUND);
+                ListTag placedTag = e.getListOrEmpty("placedBlocks");
                 for (int j = 0; j < placedTag.size(); j++) {
-                    CompoundTag bpTag = placedTag.getCompound(j);
+                    CompoundTag bpTag = placedTag.getCompoundOrEmpty(j);
                     placed.add(new PathPoint(
-                            bpTag.getInt("x"), bpTag.getInt("y"), bpTag.getInt("z")));
+                            bpTag.getIntOr("x", 0), bpTag.getIntOr("y", 0), bpTag.getIntOr("z", 0)));
                 }
                 edge.setPlacedBlocks(placed);
             }
 
             // Per-material demand (for refund on withdraw)
-            if (e.contains("materialCounts", Tag.TAG_COMPOUND)) {
-                CompoundTag mats = e.getCompound("materialCounts");
+            if (e.getCompound("materialCounts").isPresent()) {
+                CompoundTag mats = e.getCompoundOrEmpty("materialCounts");
                 Map<String, Integer> m = new LinkedHashMap<>();
-                for (String k : mats.getAllKeys()) {
-                    m.put(k, mats.getInt(k));
+                for (String k : mats.keySet()) {
+                    m.put(k, mats.getIntOr(k, 0));
                 }
                 edge.setMaterialCounts(m);
             }

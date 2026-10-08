@@ -460,7 +460,7 @@ public final class MagicSpellExecutors {
 
     public static boolean castForPlayer(net.minecraft.server.level.ServerPlayer player, MagicDef def) {
         if (def == null || player == null) return false;
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         String circleId = def.effectCircleId() != null ? def.effectCircleId() : MagicCaster.DEFAULT_CIRCLE;
         int color = def.effectColor() != null ? def.effectColor() : MagicCaster.DEFAULT_COLOR;
 

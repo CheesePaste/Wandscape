@@ -64,18 +64,18 @@ public record BuildingInfoPacket(BlockPos pos, String buildingTypeId, String cat
             return new BuildingInfoPacket(BlockPos.ZERO, "", "", Map.of(), 0, 0, 0, "");
         }
         Map<String, Integer> elem = new HashMap<>();
-        CompoundTag elemTag = tag.getCompound("elementOutput");
-        for (String key : elemTag.getAllKeys()) {
-            elem.put(key, elemTag.getInt(key));
+        CompoundTag elemTag = tag.getCompoundOrEmpty("elementOutput");
+        for (String key : elemTag.keySet()) {
+            elem.put(key, elemTag.getIntOr(key, 0));
         }
         return new BuildingInfoPacket(
-                BlockPos.of(tag.getLong("pos")),
-                tag.getString("type"),
-                tag.getString("category"),
+                BlockPos.of(tag.getLongOr("pos", 0L)),
+                tag.getStringOr("type", ""),
+                tag.getStringOr("category", ""),
                 elem,
-                tag.getInt("energyPerUse"),
-                tag.getInt("energyRestore"),
-                tag.getInt("durationTicks"),
-                tag.getString("creator"));
+                tag.getIntOr("energyPerUse", 0),
+                tag.getIntOr("energyRestore", 0),
+                tag.getIntOr("durationTicks", 0),
+                tag.getStringOr("creator", ""));
     }
 }

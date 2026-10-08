@@ -8,6 +8,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.*;
 
@@ -34,8 +35,12 @@ public final class ChunkLeaseData extends SavedData {
 
     public static ChunkLeaseData getOrCreate(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
-                new Factory<>(ChunkLeaseData::new, ChunkLeaseData::load),
-                DATA_NAME);
+                new SavedDataType<>(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+                        dataLevel -> new ChunkLeaseData(),
+                        dataLevel -> CompoundTag.CODEC.xmap(
+                                tag -> load(tag, java.util.Objects.requireNonNull(dataLevel).registryAccess()),
+                                data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(dataLevel).registryAccess()))));
     }
 
     // ---- Registry accessors ----
@@ -64,12 +69,11 @@ public final class ChunkLeaseData extends SavedData {
 
     // ---- NBT save/load ----
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         for (var entry : leases.entrySet()) {
             CompoundTag b = new CompoundTag();
-            b.putUUID("id", entry.getKey());
+            b.store("id", net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             long[] chunks = entry.getValue().stream().mapToLong(ChunkPos::toLong).toArray();
             b.putLongArray("chunks", chunks);
             list.add(b);
@@ -81,12 +85,12 @@ public final class ChunkLeaseData extends SavedData {
 
     private static ChunkLeaseData load(CompoundTag tag, HolderLookup.Provider registries) {
         ChunkLeaseData data = new ChunkLeaseData();
-        if (tag.contains("leases", Tag.TAG_LIST)) {
-            ListTag list = tag.getList("leases", Tag.TAG_COMPOUND);
+        if (tag.getList("leases").isPresent()) {
+            ListTag list = tag.getListOrEmpty("leases");
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag b = list.getCompound(i);
-                UUID id = b.getUUID("id");
-                long[] chunks = b.getLongArray("chunks");
+                CompoundTag b = list.getCompoundOrEmpty(i);
+                UUID id = b.read("id", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+                long[] chunks = b.getLongArray("chunks").orElseGet(() -> new long[0]);
                 if (id == null) continue;
                 Set<ChunkPos> set = new HashSet<>();
                 for (long c : chunks) {

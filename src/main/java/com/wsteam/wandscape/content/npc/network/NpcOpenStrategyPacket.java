@@ -47,7 +47,7 @@ public record NpcOpenStrategyPacket(int entityId) implements CustomPacketPayload
     /** Server handler. */
     public static void handleServer(NpcOpenStrategyPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
-        var level = sp.serverLevel();
+        var level = sp.level();
         if (!(level.getEntity(pkt.entityId()) instanceof WandscapeNpc npc)) {
             Log.warn(TAG, "Strategy target entity {} is not a WandscapeNpc", pkt.entityId());
             return;
@@ -63,7 +63,7 @@ public record NpcOpenStrategyPacket(int entityId) implements CustomPacketPayload
                 (id, inv, p) -> new NpcStrategyMenu(id, inv, npc),
                 Component.literal("Cast Strategy")));
         // 下一 tick 补发数据（客户端屏幕就绪后刷新预设等）
-        sp.serverLevel().getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             if (!npc.isRemoved() && sp.containerMenu instanceof NpcStrategyMenu) {
                 PacketDistributor.sendToPlayer(sp, NpcDataPacket.from(npc));
             }

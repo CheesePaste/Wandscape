@@ -103,7 +103,7 @@ public record TaskManagementActionPacket(
             } catch (Exception ignored) {}
         }
         if (task.buildingId != null) {
-            var sd = com.wsteam.wandscape.content.building.internal.BuildingSavedData.get(player.serverLevel());
+            var sd = com.wsteam.wandscape.content.building.internal.BuildingSavedData.get(player.level());
             if (sd != null) {
                 var st = sd.getBuilding(task.buildingId);
                 if (st != null) return st.getColonyId();

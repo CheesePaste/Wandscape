@@ -298,7 +298,7 @@ public final class ReviveHandler {
         for (int i = 0; i < 8; i++) {
             double a = i / 8.0 * Math.PI * 2;
             ParticleService.burstColored(level,
-                    new Vec3(x + Math.cos(a) * 1.1, y + level.random.nextDouble() * 0.8, z + Math.sin(a) * 1.1),
+                    new Vec3(x + Math.cos(a) * 1.1, y + level.getRandom().nextDouble() * 0.8, z + Math.sin(a) * 1.1),
                     0.53f, 0.94f, 0.67f, 10, 0.16f, 34, false);
         }
     }

@@ -9,7 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -45,7 +45,7 @@ public class OmniScepterItem extends Item implements NpcInteractHook, NpcSneakIn
     public static ScepterKind getMode(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data != null && data.contains(MODE_KEY)) {
-            String name = data.copyTag().getString(MODE_KEY);
+            String name = data.copyTag().getStringOr(MODE_KEY, "");
             try {
                 return ScepterKind.valueOf(name);
             } catch (IllegalArgumentException ignored) {
@@ -96,15 +96,15 @@ public class OmniScepterItem extends Item implements NpcInteractHook, NpcSneakIn
 
     /** 右键空气/方块：潜行则循环模式，否则放行（执行需目标：法师/生物走各自交互 seam）。 */
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!player.isShiftKeyDown()) {
-            return InteractionResultHolder.pass(stack);
+            return InteractionResult.PASS;
         }
-        if (!level.isClientSide && player instanceof ServerPlayer sp) {
+        if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             cycleMode(sp, stack, hand);
         }
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override

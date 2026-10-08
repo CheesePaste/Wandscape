@@ -48,7 +48,7 @@ public record NpcOpenCuriosPacket(int entityId) implements CustomPacketPayload {
     /** Server handler. */
     public static void handleServer(NpcOpenCuriosPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
-        var level = sp.serverLevel();
+        var level = sp.level();
         if (!(level.getEntity(pkt.entityId()) instanceof WandscapeNpc npc) || npc.isRemoved()) {
             Log.warn(TAG, "Curios target entity {} is not a valid WandscapeNpc", pkt.entityId());
             return;

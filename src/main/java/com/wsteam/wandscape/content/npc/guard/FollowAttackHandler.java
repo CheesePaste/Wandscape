@@ -27,7 +27,7 @@ public final class FollowAttackHandler {
 
     @SubscribeEvent
     public static void onLivingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity().level().isClientSide) return;
+        if (event.getEntity().level().isClientSide()) return;
         if (!(event.getSource().getEntity() instanceof Player player)) return;
         if (player.isSpectator()) return;
         if (!(event.getEntity() instanceof LivingEntity victim)) return;
@@ -37,7 +37,7 @@ public final class FollowAttackHandler {
         // 遍历殖民地 NPC，找「跟随该玩家」的；有匹配则标记战斗目标（友军/和平/休息已过滤）。
         // 每次玩家攻击刷新过期，目标死亡/过期/出范围后由 resolveTarget 自然回落。
         for (WandscapeNpc npc : EntityComponentBridge.INSTANCE.allNpcs().values()) {
-            if (npc == null || npc.isRemoved() || npc.level().isClientSide) continue;
+            if (npc == null || npc.isRemoved() || npc.level().isClientSide()) continue;
             if (!npc.isFollowMode()) continue;
             if (!player.getUUID().equals(npc.getFollowerUuid())) continue;
             if (npc.isPeaceMode() || npc.isResting()) continue;

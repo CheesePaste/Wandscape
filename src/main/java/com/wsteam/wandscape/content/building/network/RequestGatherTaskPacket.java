@@ -51,7 +51,7 @@ public record RequestGatherTaskPacket(
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
         sp.getServer().execute(() -> {
-            var level = sp.serverLevel();
+            var level = sp.level();
             BuildingSavedData data = BuildingSavedData.get(level);
             UUID buildingId = data.getBuildingIdAt(pkt.nodePos);
             if (buildingId == null) {

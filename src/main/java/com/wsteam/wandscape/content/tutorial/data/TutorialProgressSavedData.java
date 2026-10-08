@@ -7,6 +7,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -30,15 +31,17 @@ public class TutorialProgressSavedData extends SavedData {
 
     private final Map<UUID, TutorialProgress> progress = new HashMap<>();
 
-    public static final Factory<TutorialProgressSavedData> FACTORY = new Factory<>(
-            TutorialProgressSavedData::new,
-            TutorialProgressSavedData::load,
-            null);
+    public static final SavedDataType<TutorialProgressSavedData> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new TutorialProgressSavedData(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static TutorialProgressSavedData get(Level level) {
         return level.getServer().overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     /** Saved progress for a player, or {@code (0, false)} if none recorded. */
@@ -51,12 +54,11 @@ public class TutorialProgressSavedData extends SavedData {
         setDirty();
     }
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         for (var e : progress.entrySet()) {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID(TAG_UUID, e.getKey());
+            entry.store(TAG_UUID, net.minecraft.core.UUIDUtil.CODEC, e.getKey());
             entry.putInt(TAG_STEP, e.getValue().stepIndex());
             entry.putBoolean(TAG_DISMISSED, e.getValue().dismissed());
             list.add(entry);
@@ -67,12 +69,12 @@ public class TutorialProgressSavedData extends SavedData {
 
     private static TutorialProgressSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         TutorialProgressSavedData data = new TutorialProgressSavedData();
-        ListTag list = tag.getList(TAG_PLAYERS, Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty(TAG_PLAYERS);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            if (!entry.hasUUID(TAG_UUID)) continue;
-            data.progress.put(entry.getUUID(TAG_UUID),
-                    new TutorialProgress(entry.getInt(TAG_STEP), entry.getBoolean(TAG_DISMISSED)));
+            CompoundTag entry = list.getCompoundOrEmpty(i);
+            if (!entry.read(TAG_UUID, net.minecraft.core.UUIDUtil.CODEC).isPresent()) continue;
+            data.progress.put(entry.read(TAG_UUID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                    new TutorialProgress(entry.getIntOr(TAG_STEP, 0), entry.getBooleanOr(TAG_DISMISSED, false)));
         }
         return data;
     }

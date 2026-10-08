@@ -45,8 +45,8 @@ public record ShopOpenPacket(BlockPos buildingPos, UUID colonyId, UUID buildingI
     static void write(RegistryFriendlyByteBuf buf, ShopOpenPacket pkt) {
         CompoundTag tag = new CompoundTag();
         tag.putLong("pos", pkt.buildingPos.asLong());
-        tag.putUUID("colony", pkt.colonyId);
-        tag.putUUID("building", pkt.buildingId);
+        tag.store("colony", net.minecraft.core.UUIDUtil.CODEC, pkt.colonyId);
+        tag.store("building", net.minecraft.core.UUIDUtil.CODEC, pkt.buildingId);
         tag.putString("creator", pkt.creator);
         CompoundTag stockTag = new CompoundTag();
         for (var entry : pkt.stock.entrySet()) {
@@ -68,20 +68,20 @@ public record ShopOpenPacket(BlockPos buildingPos, UUID colonyId, UUID buildingI
                     new UUID(0, 0), "", Map.of(), Map.of());
         }
         Map<String, Integer> stock = new HashMap<>();
-        CompoundTag stockTag = tag.getCompound("stock");
-        for (String key : stockTag.getAllKeys()) {
-            stock.put(key, stockTag.getInt(key));
+        CompoundTag stockTag = tag.getCompoundOrEmpty("stock");
+        for (String key : stockTag.keySet()) {
+            stock.put(key, stockTag.getIntOr(key, 0));
         }
         Map<String, Integer> maxStocks = new HashMap<>();
-        CompoundTag maxTag = tag.getCompound("max");
-        for (String key : maxTag.getAllKeys()) {
-            maxStocks.put(key, maxTag.getInt(key));
+        CompoundTag maxTag = tag.getCompoundOrEmpty("max");
+        for (String key : maxTag.keySet()) {
+            maxStocks.put(key, maxTag.getIntOr(key, 0));
         }
         return new ShopOpenPacket(
-                BlockPos.of(tag.getLong("pos")),
-                tag.getUUID("colony"),
-                tag.getUUID("building"),
-                tag.getString("creator"),
+                BlockPos.of(tag.getLongOr("pos", 0L)),
+                tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.read("building", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.getStringOr("creator", ""),
                 stock,
                 maxStocks);
     }

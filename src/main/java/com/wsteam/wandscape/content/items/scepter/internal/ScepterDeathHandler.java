@@ -19,7 +19,7 @@ public final class ScepterDeathHandler {
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         Entity entity = event.getEntity();
-        if (entity == null || entity.level().isClientSide) return;
+        if (entity == null || entity.level().isClientSide()) return;
         if (!(entity.level() instanceof ServerLevel level)) return;
 
         UUID uuid = entity.getUUID();

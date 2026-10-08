@@ -75,7 +75,7 @@ public class ElementMappingLoader {
     public Map<ElementType, Long> getItemElementValue(String itemId) {
         Identifier rl = Identifier.tryParse(itemId);
         if (rl == null) return Map.of();
-        Item item = BuiltInRegistries.ITEM.get(rl);
+        Item item = BuiltInRegistries.ITEM.getValue(rl);
         return getItemBuildCost(item);
     }
 

@@ -35,7 +35,7 @@ public record OverviewEntityInteractPacket(int entityId) implements CustomPacket
     // ── Server handler ──
 
     public static void handleServer(OverviewEntityInteractPacket packet, ServerPlayer player) {
-        Entity entity = player.serverLevel().getEntity(packet.entityId());
+        Entity entity = player.level().getEntity(packet.entityId());
         if (!(entity.isAlive())) return;
         // Cast to concrete types whose mobInteract() is public via override.
         // mobInteract() on Mob is protected, but TouristEntity and WandscapeNpc

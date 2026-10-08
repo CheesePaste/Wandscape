@@ -52,7 +52,7 @@ public record TavernOpenPacket(BlockPos buildingPos, UUID colonyId,
     static void write(RegistryFriendlyByteBuf buf, TavernOpenPacket pkt) {
         CompoundTag tag = new CompoundTag();
         tag.putLong("pos", pkt.buildingPos.asLong());
-        tag.putUUID("colony", pkt.colonyId);
+        tag.store("colony", net.minecraft.core.UUIDUtil.CODEC, pkt.colonyId);
         tag.putInt("recruitCount", pkt.recruitCount);
         ListTag resumesTag = new ListTag();
         for (MageResume r : pkt.mageResumes) {
@@ -81,27 +81,27 @@ public record TavernOpenPacket(BlockPos buildingPos, UUID colonyId,
             return new TavernOpenPacket(BlockPos.ZERO, new UUID(0, 0), 0, List.of(), "");
         }
         List<MageResume> resumes = new ArrayList<>();
-        ListTag list = tag.getList("resumes", ListTag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty("resumes");
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag rt = list.getCompound(i);
+            CompoundTag rt = list.getCompoundOrEmpty(i);
             resumes.add(new MageResume(
-                    rt.getString("name"),
-                    rt.getInt("level"),
-                    rt.getFloat("maxHp"),
-                    rt.getFloat("moveSpeed"),
-                    rt.getFloat("spellPower"),
-                    rt.getFloat("workSpeed"),
-                    rt.getFloat("spellSpeed"),
-                    rt.getFloat("armorValue"),
-                    rt.getFloat("maxMana"),
-                    rt.getInt("skinVariant"),
-                    rt.getLong("timestamp")));
+                    rt.getStringOr("name", ""),
+                    rt.getIntOr("level", 0),
+                    rt.getFloatOr("maxHp", 0.0F),
+                    rt.getFloatOr("moveSpeed", 0.0F),
+                    rt.getFloatOr("spellPower", 0.0F),
+                    rt.getFloatOr("workSpeed", 0.0F),
+                    rt.getFloatOr("spellSpeed", 0.0F),
+                    rt.getFloatOr("armorValue", 0.0F),
+                    rt.getFloatOr("maxMana", 0.0F),
+                    rt.getIntOr("skinVariant", 0),
+                    rt.getLongOr("timestamp", 0L)));
         }
         return new TavernOpenPacket(
-                BlockPos.of(tag.getLong("pos")),
-                tag.getUUID("colony"),
-                tag.getInt("recruitCount"),
+                BlockPos.of(tag.getLongOr("pos", 0L)),
+                tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.getIntOr("recruitCount", 0),
                 resumes,
-                tag.getString("creator"));
+                tag.getStringOr("creator", ""));
     }
 }

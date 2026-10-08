@@ -46,7 +46,7 @@ public record RoadInteractPacket(BlockPos pos) implements CustomPacketPayload {
 
     public static void handleServer(RoadInteractPacket packet, ServerPlayer player) {
         if (player == null || player.level() == null) return;
-        var level = player.serverLevel();
+        var level = player.level();
 
         RoadSavedData data = RoadSavedData.getOrCreate(level);
         var network = data.getNetwork();

@@ -718,7 +718,7 @@ public class TouristMoveGoal extends Goal {
     /** 游客用餐手持的食物栈（非法 id 回退面包）。 */
     private net.minecraft.world.item.ItemStack heldFoodStack() {
         Identifier rl = Identifier.tryParse(tourist.getHeldFoodItem());
-        var item = rl != null ? net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl) : null;
+        var item = rl != null ? net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(rl) : null;
         if (item == null || item == net.minecraft.world.item.Items.AIR) {
             item = net.minecraft.world.item.Items.BREAD;
         }
@@ -1981,7 +1981,7 @@ public class TouristMoveGoal extends Goal {
         var config = TouristSimulation.getConfig(level, buildingId);
         if (config != null && config.service() != null && !config.service().elementOutput().isEmpty()) {
             var entries = List.copyOf(config.service().elementOutput().entrySet());
-            var pick = entries.get(tourist.level().random.nextInt(entries.size()));
+            var pick = entries.get(tourist.level().getRandom().nextInt(entries.size()));
             var type = WandscapeApis.getElementApi().fromId(pick.getKey());
             if (type != null) {
                 String itemId = WandscapeApis.getElementApi().elementItemId(type);

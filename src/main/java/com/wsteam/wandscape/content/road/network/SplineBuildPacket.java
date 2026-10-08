@@ -103,7 +103,7 @@ public record SplineBuildPacket(String tilesJson, String splineJson) implements 
             }
 
             // --- Construct RoadEdge and insert into RoadNetwork ---
-            RoadSavedData savedData = RoadSavedData.getOrCreate(player.serverLevel());
+            RoadSavedData savedData = RoadSavedData.getOrCreate(player.level());
             RoadNetwork network = savedData.getNetwork();
 
             SplineVec3 sPos = model.evaluate(0.0).position();
@@ -182,13 +182,13 @@ public record SplineBuildPacket(String tilesJson, String splineJson) implements 
             // Capture demand + live task id on the edge so withdraw can cancel & refund.
             edge.setMaterialCounts(materials);
             edge.addSegmentTaskId(taskId);
-            SoundService.playAt(player.serverLevel(), player.getX(), player.getY(), player.getZ(),
+            SoundService.playAt(player.level(), player.getX(), player.getY(), player.getZ(),
                     WandscapeSounds.TASK_PUBLISH, SoundSource.PLAYERS, 0.4f, 1.0f);
             edge.incrementPendingSegments(1);
             savedData.setDirty();
 
             // Sync the new under-construction road edge to clients.
-            com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket.broadcastToServer(player.serverLevel().getServer());
+            com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket.broadcastToServer(player.level().getServer());
 
             Log.info(TAG, "[Spline] Published task #{} for RoadEdge {}: tiles={}, spline nodes={}", taskId, edgeId, tiles.size(), model.getPoints().size());
         } catch (Exception e) {

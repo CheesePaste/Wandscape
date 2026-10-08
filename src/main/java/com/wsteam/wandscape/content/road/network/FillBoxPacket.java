@@ -164,7 +164,7 @@ public record FillBoxPacket(String presetId, BlockPos startPos, BlockPos endPos)
 
         try {
             long taskId = world.taskPool.addTask(new TaskRequest("terrain:fill_box", params, 10, colonyId));
-            SoundService.playAt(player.serverLevel(), player.getX(), player.getY(), player.getZ(),
+            SoundService.playAt(player.level(), player.getX(), player.getY(), player.getZ(),
                     WandscapeSounds.TASK_PUBLISH, SoundSource.PLAYERS, 0.4f, 1.0f);
             Log.info(TAG, "[Fill] Published task #{}: preset={} box=({},{},{})→({},{},{}) tiles={}",
                     taskId, packet.presetId(), minX, minY, minZ, maxX, maxY, maxZ, tiles.size());

@@ -60,7 +60,7 @@ public final class ProjectileDodge {
         for (Map.Entry<Long, WandscapeNpc> entry : npcs.entrySet()) {
             long npcId = entry.getKey();
             WandscapeNpc npc = entry.getValue();
-            if (npc == null || npc.isRemoved() || npc.level().isClientSide) continue;
+            if (npc == null || npc.isRemoved() || npc.level().isClientSide()) continue;
             if (!(npc.level() instanceof ServerLevel level)) continue;
             if (!npc.isColonyNpc()) continue;
             // 传送引导中：定身等法阵展开，走不了（减伤 75% 由 SelfDefenseHandler 处理）

@@ -47,7 +47,7 @@ public record RoadWithdrawPacket(UUID edgeId) implements CustomPacketPayload {
             Log.warn(TAG, "RoadApi unavailable — cannot withdraw road");
             return;
         }
-        RoadSavedData data = RoadSavedData.getOrCreate(player.serverLevel());
+        RoadSavedData data = RoadSavedData.getOrCreate(player.level());
         RoadEdge edge = data.getNetwork().getEdge(packet.edgeId());
         if (edge == null) {
             Log.info(TAG, "[Withdraw] Road edge {} not found", packet.edgeId());

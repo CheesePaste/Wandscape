@@ -236,7 +236,7 @@ public final class MageHutServerHandler {
                     (id, inv, p) -> new NpcMenu(id, inv, npc),
                     Component.literal("NPC Info")));
         }
-        sp.serverLevel().getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             if (!npc.isRemoved() && (sp.containerMenu instanceof NpcMenu
                     || sp.containerMenu instanceof NpcStrategyMenu)) {
                 PacketDistributor.sendToPlayer(sp, NpcDataPacket.from(npc));

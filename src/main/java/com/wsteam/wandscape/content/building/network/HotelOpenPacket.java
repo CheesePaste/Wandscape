@@ -45,8 +45,8 @@ public record HotelOpenPacket(BlockPos buildingPos, UUID colonyId, UUID building
     static void write(RegistryFriendlyByteBuf buf, HotelOpenPacket pkt) {
         CompoundTag tag = new CompoundTag();
         tag.putLong("pos", pkt.buildingPos.asLong());
-        tag.putUUID("colony", pkt.colonyId);
-        tag.putUUID("building", pkt.buildingId);
+        tag.store("colony", net.minecraft.core.UUIDUtil.CODEC, pkt.colonyId);
+        tag.store("building", net.minecraft.core.UUIDUtil.CODEC, pkt.buildingId);
         tag.putString("creator", pkt.creator);
         tag.putInt("maxOcc", pkt.maxOccupancy);
         tag.putInt("curOcc", pkt.currentOccupancy);
@@ -65,17 +65,17 @@ public record HotelOpenPacket(BlockPos buildingPos, UUID colonyId, UUID building
                     new UUID(0, 0), "", 0, 0, List.of());
         }
         List<String> names = new ArrayList<>();
-        ListTag list = tag.getList("guests", ListTag.TAG_STRING);
+        ListTag list = tag.getListOrEmpty("guests");
         for (int i = 0; i < list.size(); i++) {
-            names.add(list.getString(i));
+            names.add(list.getStringOr(i, ""));
         }
         return new HotelOpenPacket(
-                BlockPos.of(tag.getLong("pos")),
-                tag.getUUID("colony"),
-                tag.getUUID("building"),
-                tag.getString("creator"),
-                tag.getInt("maxOcc"),
-                tag.getInt("curOcc"),
+                BlockPos.of(tag.getLongOr("pos", 0L)),
+                tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.read("building", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.getStringOr("creator", ""),
+                tag.getIntOr("maxOcc", 0),
+                tag.getIntOr("curOcc", 0),
                 names);
     }
 }

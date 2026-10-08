@@ -14,6 +14,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.HashSet;
@@ -117,16 +118,17 @@ public class ColonyItemBank extends SavedData {
     }
     // ── Factory ──
 
-    public static final Factory<ColonyItemBank> FACTORY = new Factory<>(
-            ColonyItemBank::new,
-            ColonyItemBank::load,
-            null
-    );
+    public static final SavedDataType<ColonyItemBank> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new ColonyItemBank(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static ColonyItemBank get(Level level) {
         return level.getServer().overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -418,7 +420,6 @@ public class ColonyItemBank extends SavedData {
     //  NBT persistence
     // ════════════════════════════════════════════════════════════
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag coloniesTag = new ListTag();
 
@@ -432,7 +433,7 @@ public class ColonyItemBank extends SavedData {
 
         for (UUID colonyId : allColonies) {
             CompoundTag colonyTag = new CompoundTag();
-            colonyTag.putUUID(TAG_COLONY_ID, colonyId);
+            colonyTag.store(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC, colonyId);
 
             // Items
             Map<ItemKey, Long> items = storage.get(colonyId);
@@ -488,7 +489,7 @@ public class ColonyItemBank extends SavedData {
             ListTag seededTag = new ListTag();
             for (UUID id : seededColonies) {
                 CompoundTag entry = new CompoundTag();
-                entry.putUUID(TAG_SEEDED_ID, id);
+                entry.store(TAG_SEEDED_ID, net.minecraft.core.UUIDUtil.CODEC, id);
                 seededTag.add(entry);
             }
             tag.put(TAG_SEEDED, seededTag);
@@ -498,21 +499,21 @@ public class ColonyItemBank extends SavedData {
 
     private static ColonyItemBank load(CompoundTag tag, HolderLookup.Provider registries) {
         ColonyItemBank bank = new ColonyItemBank();
-        ListTag coloniesTag = tag.getList(TAG_COLONIES, Tag.TAG_COMPOUND);
+        ListTag coloniesTag = tag.getListOrEmpty(TAG_COLONIES);
         for (int i = 0; i < coloniesTag.size(); i++) {
-            CompoundTag colonyTag = coloniesTag.getCompound(i);
-            UUID colonyId = colonyTag.getUUID(TAG_COLONY_ID);
+            CompoundTag colonyTag = coloniesTag.getCompoundOrEmpty(i);
+            UUID colonyId = colonyTag.read(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
 
             // Items
             Map<ItemKey, Long> items = new ConcurrentHashMap<>();
             if (colonyTag.contains(TAG_ITEMS)) {
-                ListTag itemsTag = colonyTag.getList(TAG_ITEMS, Tag.TAG_COMPOUND);
+                ListTag itemsTag = colonyTag.getListOrEmpty(TAG_ITEMS);
                 for (int j = 0; j < itemsTag.size(); j++) {
-                    CompoundTag itemTag = itemsTag.getCompound(j);
-                    String key = itemTag.getString(TAG_ENTRY_KEY);
+                    CompoundTag itemTag = itemsTag.getCompoundOrEmpty(j);
+                    String key = itemTag.getStringOr(TAG_ENTRY_KEY, "");
                     CompoundTag nbt = itemTag.contains(TAG_ENTRY_NBT)
-                            ? itemTag.getCompound(TAG_ENTRY_NBT) : null;
-                    long count = itemTag.getLong(TAG_ENTRY_COUNT);
+                            ? itemTag.getCompoundOrEmpty(TAG_ENTRY_NBT) : null;
+                    long count = itemTag.getLongOr(TAG_ENTRY_COUNT, 0L);
                     items.put(ItemKey.of(key, nbt), count);
                 }
                 bank.storage.put(colonyId, items);
@@ -522,11 +523,11 @@ public class ColonyItemBank extends SavedData {
             // Elements
             if (colonyTag.contains(TAG_ELEMENTS)) {
                 Map<ElementType, Long> elements = new ConcurrentHashMap<>();
-                ListTag elementsTag = colonyTag.getList(TAG_ELEMENTS, Tag.TAG_COMPOUND);
+                ListTag elementsTag = colonyTag.getListOrEmpty(TAG_ELEMENTS);
                 for (int j = 0; j < elementsTag.size(); j++) {
-                    CompoundTag elemTag = elementsTag.getCompound(j);
-                    ElementType type = ElementType.valueOf(elemTag.getString(TAG_ELEMENT_TYPE));
-                    long amount = elemTag.getLong(TAG_ELEMENT_AMOUNT);
+                    CompoundTag elemTag = elementsTag.getCompoundOrEmpty(j);
+                    ElementType type = ElementType.valueOf(elemTag.getStringOr(TAG_ELEMENT_TYPE, ""));
+                    long amount = elemTag.getLongOr(TAG_ELEMENT_AMOUNT, 0L);
                     elements.put(type, amount);
                 }
                 bank.elementStorage.put(colonyId, elements);
@@ -534,21 +535,21 @@ public class ColonyItemBank extends SavedData {
 
             // Cumulative tourist purchases (absent on legacy saves → 0)
             if (colonyTag.contains(TAG_PURCHASE_COUNT)) {
-                bank.purchaseCounts.put(colonyId, colonyTag.getLong(TAG_PURCHASE_COUNT));
+                bank.purchaseCounts.put(colonyId, colonyTag.getLongOr(TAG_PURCHASE_COUNT, 0L));
             }
 
             // Onboarding player-action counters (absent on legacy saves → 0)
             if (colonyTag.contains(TAG_PLAYER_DEPOSITS)) {
-                bank.playerDepositCounts.put(colonyId, colonyTag.getLong(TAG_PLAYER_DEPOSITS));
+                bank.playerDepositCounts.put(colonyId, colonyTag.getLongOr(TAG_PLAYER_DEPOSITS, 0L));
             }
             if (colonyTag.contains(TAG_PLAYER_SYNTHESIZES)) {
-                bank.playerSynthesizeCounts.put(colonyId, colonyTag.getLong(TAG_PLAYER_SYNTHESIZES));
+                bank.playerSynthesizeCounts.put(colonyId, colonyTag.getLongOr(TAG_PLAYER_SYNTHESIZES, 0L));
             }
             if (colonyTag.contains(TAG_GATHER_PUBLISHES)) {
-                bank.gatherPublishedCounts.put(colonyId, colonyTag.getLong(TAG_GATHER_PUBLISHES));
+                bank.gatherPublishedCounts.put(colonyId, colonyTag.getLongOr(TAG_GATHER_PUBLISHES, 0L));
             }
             if (colonyTag.contains(TAG_PLAYER_ROAD_PLACES)) {
-                bank.playerRoadPlaceCounts.put(colonyId, colonyTag.getLong(TAG_PLAYER_ROAD_PLACES));
+                bank.playerRoadPlaceCounts.put(colonyId, colonyTag.getLongOr(TAG_PLAYER_ROAD_PLACES, 0L));
             }
         }
 
@@ -556,11 +557,11 @@ public class ColonyItemBank extends SavedData {
         // migrates colonies seeded by the old session flag (avoids a one-off double seed)
         // and keeps spent-to-zero colonies seeded (the colonyId ledger key is never removed).
         if (tag.contains(TAG_SEEDED)) {
-            ListTag seededTag = tag.getList(TAG_SEEDED, Tag.TAG_COMPOUND);
+            ListTag seededTag = tag.getListOrEmpty(TAG_SEEDED);
             for (int i = 0; i < seededTag.size(); i++) {
-                CompoundTag entry = seededTag.getCompound(i);
-                if (entry.hasUUID(TAG_SEEDED_ID)) {
-                    bank.seededColonies.add(entry.getUUID(TAG_SEEDED_ID));
+                CompoundTag entry = seededTag.getCompoundOrEmpty(i);
+                if (entry.read(TAG_SEEDED_ID, net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                    bank.seededColonies.add(entry.read(TAG_SEEDED_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
                 }
             }
         }

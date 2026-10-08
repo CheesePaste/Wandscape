@@ -48,7 +48,7 @@ public record NpcOpenEquipPacket(int entityId) implements CustomPacketPayload {
     /** Server handler. */
     public static void handleServer(NpcOpenEquipPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
-        var level = sp.serverLevel();
+        var level = sp.level();
         if (!(level.getEntity(pkt.entityId()) instanceof WandscapeNpc npc) || npc.isRemoved()) {
             Log.warn(TAG, "Equip target entity {} is not a valid WandscapeNpc", pkt.entityId());
             return;
@@ -64,7 +64,7 @@ public record NpcOpenEquipPacket(int entityId) implements CustomPacketPayload {
                 (id, inv, p) -> new NpcMenu(id, inv, npc),
                 Component.literal("NPC Info")));
         // 下一 tick 补发数据（客户端屏幕就绪后刷新名字/属性等），与 mobInteract 打开路径一致
-        sp.serverLevel().getServer().execute(() -> {
+        sp.level().getServer().execute(() -> {
             if (!npc.isRemoved() && sp.containerMenu instanceof NpcMenu) {
                 PacketDistributor.sendToPlayer(sp, NpcDataPacket.from(npc));
             }

@@ -66,7 +66,7 @@ public record TaskQueueModifyPacket(
             Log.info(TAG, "TaskQueueModify: received {} action index={} pos={} from player {}",
                     pkt.action, pkt.index, pkt.stationPos, sp.getName().getString());
 
-            BuildingSavedData data = BuildingSavedData.get(sp.serverLevel());
+            BuildingSavedData data = BuildingSavedData.get(sp.level());
             if (data == null) {
                 Log.warn(TAG, "TaskQueueModify: no BuildingSavedData — action={} index={} pos={}",
                         pkt.action, pkt.index, pkt.stationPos);
@@ -117,7 +117,7 @@ public record TaskQueueModifyPacket(
             List<WorkItem> queue = api.getQueue(buildingId);
             BuildingState bState = data.getBuilding(buildingId);
             UUID colonyId = bState != null ? bState.getColonyId() : null;
-            ColonyItemBank bank = ColonyItemBank.get(sp.serverLevel());
+            ColonyItemBank bank = ColonyItemBank.get(sp.level());
             Map<ElementType, Long> elementSnapshot = colonyId != null
                     ? bank.getElementSnapshot(colonyId) : Map.of();
             List<TaskQueueDataPacket.QueueEntry> entries = new ArrayList<>();

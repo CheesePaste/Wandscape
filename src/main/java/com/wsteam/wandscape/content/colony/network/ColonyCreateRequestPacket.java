@@ -51,7 +51,7 @@ public record ColonyCreateRequestPacket(BlockPos townHallAnchor, String name)
         String name = packet.name.trim().length() > 30
                 ? packet.name.trim().substring(0, 30) : packet.name.trim();
 
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         ColonyApi colonyApi = WandscapeApis.getColonyApi();
 
         // 命名即归属/建镇，且归属跟玩家，不再按空间自动并入最近小镇：

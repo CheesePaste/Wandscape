@@ -157,7 +157,7 @@ public class WarehouseMenu extends AbstractContainerMenu {
         ItemStack stack = WarehouseManager.toItemStack(key, take);
         if (stack.isEmpty()) return;
 
-        var bank = ColonyItemBank.get(player.serverLevel());
+        var bank = ColonyItemBank.get(player.level());
         if (bank == null || !bank.consume(colonyId, key, take)) return;
         setCarried(stack);
         Log.debug(LogCategory.WAREHOUSE, "menu", "{}x {} to cursor (colony={})", take, key.itemId(),
@@ -229,7 +229,7 @@ public class WarehouseMenu extends AbstractContainerMenu {
         List<Integer> foundSlots = new ArrayList<>();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
-            if (!s.isEmpty() && matches(s, key, player.serverLevel().registryAccess())) {
+            if (!s.isEmpty() && matches(s, key, player.level().registryAccess())) {
                 found.add(s.copy());
                 foundSlots.add(i);
             }
@@ -261,7 +261,7 @@ public class WarehouseMenu extends AbstractContainerMenu {
         if (colonyId == null) return;
         Inventory inv = player.getInventory();
         if (slotIndex < 0 || slotIndex >= inv.getContainerSize()) return;
-        var bank = ColonyItemBank.get(player.serverLevel());
+        var bank = ColonyItemBank.get(player.level());
         if (bank == null) return;
         ItemStack sample = WarehouseManager.toItemStack(key, 1);
         if (sample.isEmpty()) return;
@@ -322,7 +322,7 @@ public class WarehouseMenu extends AbstractContainerMenu {
     /** Push a fresh data packet so the client refreshes elements and the item list. */
     public void sendRefresh(ServerPlayer player) {
         if (colonyId == null) return;
-        var bank = ColonyItemBank.get(player.serverLevel());
+        var bank = ColonyItemBank.get(player.level());
         if (bank == null) return;
         Map<ItemKey, Long> itemSnapshot = bank.getSnapshot(colonyId);
         Map<ElementType, Long> elemSnapshot = bank.getElementSnapshot(colonyId);
@@ -334,13 +334,13 @@ public class WarehouseMenu extends AbstractContainerMenu {
 
     private long available(ServerPlayer player, ItemKey key) {
         if (colonyId == null) return 0;
-        var bank = ColonyItemBank.get(player.serverLevel());
+        var bank = ColonyItemBank.get(player.level());
         return bank != null ? bank.available(colonyId, key) : 0;
     }
 
     private void recordDeposit(ServerPlayer player) {
         if (colonyId == null) return;
-        var bank = ColonyItemBank.get(player.serverLevel());
+        var bank = ColonyItemBank.get(player.level());
         if (bank != null) bank.recordPlayerDeposit(colonyId);
         var tutorialApi = WandscapeApis.getTutorialApiSilently();
         if (tutorialApi != null) tutorialApi.sendToPlayer(player, colonyId);
@@ -348,7 +348,7 @@ public class WarehouseMenu extends AbstractContainerMenu {
 
     private void playSound(ServerPlayer player) {
         if (buildingPos == null) return;
-        SoundService.playAt(player.serverLevel(), buildingPos,
+        SoundService.playAt(player.level(), buildingPos,
                 WandscapeSounds.WAREHOUSE, SoundSource.BLOCKS, 0.5f, 1.0f);
     }
 }

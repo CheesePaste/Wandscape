@@ -63,7 +63,7 @@ public final class AltarCastHandler {
 
     /** 玩家在 AltarScreen 点选魔法 → 校验 + 发布祭坛施法任务。 */
     public static void onCastRequest(ServerPlayer player, UUID buildingId, String magicId) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         MagicDef def = SpellbookLoader.getSpec(magicId);
         if (def == null || !def.altarOnly()) {
             ScreenFeedbackPacket.send(player, I18n.name("message.wandscape.altar.not_altar_only",

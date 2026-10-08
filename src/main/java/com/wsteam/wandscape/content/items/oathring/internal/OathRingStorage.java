@@ -98,13 +98,13 @@ public final class OathRingStorage {
 
     public static OathRingStorage fromNbt(CompoundTag tag) {
         OathRingStorage storage = new OathRingStorage();
-        if (tag == null || !tag.contains(TAG_SLOTS, Tag.TAG_LIST)) {
+        if (tag == null || !tag.getList(TAG_SLOTS).isPresent()) {
             return storage;
         }
-        ListTag list = tag.getList(TAG_SLOTS, Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty(TAG_SLOTS);
         int bound = Math.min(list.size(), MAX_SLOTS);
         for (int i = 0; i < bound; i++) {
-            CompoundTag entry = list.getCompound(i);
+            CompoundTag entry = list.getCompoundOrEmpty(i);
             if (!entry.isEmpty()) {
                 storage.put(i, entry);
             }

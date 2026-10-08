@@ -72,7 +72,7 @@ public final class SelfDefenseExecutor implements OpExecutor<AtomicOp.SelfDefens
     @Override
     public CompletableFuture<Void> execute(AtomicOp.SelfDefenseOp op, World world, long npcId) {
         WandscapeNpc npc = EntityComponentBridge.INSTANCE.getNpc(npcId);
-        if (npc == null || npc.level().isClientSide) {
+        if (npc == null || npc.level().isClientSide()) {
             return CompletableFuture.completedFuture(null);
         }
         CompletableFuture<Void> future = world.startAsyncOp("self_defense");
@@ -94,7 +94,7 @@ public final class SelfDefenseExecutor implements OpExecutor<AtomicOp.SelfDefens
         for (Map.Entry<Long, WandscapeNpc> entry : EntityComponentBridge.INSTANCE.allNpcs().entrySet()) {
             long npcId = entry.getKey();
             WandscapeNpc npc = entry.getValue();
-            if (npc == null || npc.isRemoved() || npc.level().isClientSide) continue;
+            if (npc == null || npc.isRemoved() || npc.level().isClientSide()) continue;
 
             TaskExecutor exec = world.get(npcId, TaskExecutor.class);
             if (exec == null) continue;

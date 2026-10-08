@@ -82,21 +82,21 @@ public record MagicStationPacket(BlockPos stationPos, ListTag recipes, String cr
     public List<SpellEntry> entries() {
         List<SpellEntry> result = new ArrayList<>();
         for (int i = 0; i < recipes.size(); i++) {
-            CompoundTag tag = recipes.getCompound(i);
-            String id = tag.getString("id");
-            String output = tag.getString("output");
-            String magicId = tag.getString("magic_id");
+            CompoundTag tag = recipes.getCompoundOrEmpty(i);
+            String id = tag.getStringOr("id", "");
+            String output = tag.getStringOr("output", "");
+            String magicId = tag.getStringOr("magic_id", "");
             Map<ElementType, Long> cost = new LinkedHashMap<>();
-            CompoundTag costTag = tag.getCompound("cost");
-            for (String key : costTag.getAllKeys()) {
-                cost.put(ElementType.valueOf(key.toUpperCase()), costTag.getLong(key));
+            CompoundTag costTag = tag.getCompoundOrEmpty("cost");
+            for (String key : costTag.keySet()) {
+                cost.put(ElementType.valueOf(key.toUpperCase()), costTag.getLongOr(key, 0L));
             }
-            int maxAffordable = tag.getInt("max_affordable");
-            String lockedReason = tag.getString("locked_reason");
+            int maxAffordable = tag.getIntOr("max_affordable", 0);
+            String lockedReason = tag.getStringOr("locked_reason", "");
             RecipeUnlockRequirement unlockReq = RecipeUnlockRequirement.NONE;
             if (tag.contains("unlock_requirement")) {
-                CompoundTag urTag = tag.getCompound("unlock_requirement");
-                int level = urTag.contains("min_colony_level") ? urTag.getInt("min_colony_level") : 1;
+                CompoundTag urTag = tag.getCompoundOrEmpty("unlock_requirement");
+                int level = urTag.contains("min_colony_level") ? urTag.getIntOr("min_colony_level", 0) : 1;
                 unlockReq = new RecipeUnlockRequirement(level);
             }
             result.add(new SpellEntry(id, output, magicId, cost, maxAffordable, lockedReason, unlockReq));
@@ -146,8 +146,8 @@ public record MagicStationPacket(BlockPos stationPos, ListTag recipes, String cr
     static MagicStationPacket read(RegistryFriendlyByteBuf buf) {
         CompoundTag wrapper = buf.readNbt();
         if (wrapper == null) return new MagicStationPacket(BlockPos.ZERO, new ListTag(), "");
-        BlockPos pos = BlockPos.of(wrapper.getLong("pos"));
-        String creator = wrapper.getString("creator");
-        return new MagicStationPacket(pos, wrapper.getList("recipes", Tag.TAG_COMPOUND), creator);
+        BlockPos pos = BlockPos.of(wrapper.getLongOr("pos", 0L));
+        String creator = wrapper.getStringOr("creator", "");
+        return new MagicStationPacket(pos, wrapper.getListOrEmpty("recipes"), creator);
     }
 }

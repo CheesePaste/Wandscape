@@ -47,7 +47,7 @@ public class ElementItem extends Item {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
-        if (level.isClientSide) return;
+        if (level.isClientSide()) return;
         if (!(entity instanceof ServerPlayer player)) return;
         convertToWarehouse(stack, player);
     }
@@ -64,7 +64,7 @@ public class ElementItem extends Item {
         if (count <= 0) return;
         warehouseApi.addElement(ownColonyId, elementType, count);
         stack.shrink(count);
-        SoundService.playAt(player.serverLevel(), player.blockPosition(),
+        SoundService.playAt(player.level(), player.blockPosition(),
                 WandscapeSounds.WAREHOUSE, SoundSource.PLAYERS, 0.6f, 1.0f);
         Log.info(TAG, "{} x{} -> warehouse {}", elementType.getId(), count,
                 ownColonyId.toString().substring(0, 8));

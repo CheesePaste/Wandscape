@@ -13,6 +13,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -31,16 +32,17 @@ public class ColonyDeathRegistry extends SavedData {
 
     private final List<DeathRecord> records = new ArrayList<>();
 
-    public static final Factory<ColonyDeathRegistry> FACTORY = new Factory<>(
-            ColonyDeathRegistry::new,
-            ColonyDeathRegistry::load,
-            null
-    );
+    public static final SavedDataType<ColonyDeathRegistry> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new ColonyDeathRegistry(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static ColonyDeathRegistry get(Level level) {
         return level.getServer().overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     private ColonyDeathRegistry() {}
@@ -91,7 +93,6 @@ public class ColonyDeathRegistry extends SavedData {
 
     // ── NBT ──
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         for (DeathRecord r : records) {
@@ -103,9 +104,9 @@ public class ColonyDeathRegistry extends SavedData {
 
     private static ColonyDeathRegistry load(CompoundTag tag, HolderLookup.Provider registries) {
         ColonyDeathRegistry reg = new ColonyDeathRegistry();
-        ListTag list = tag.getList(TAG_RECORDS, Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty(TAG_RECORDS);
         for (int i = 0; i < list.size(); i++) {
-            DeathRecord r = fromNbt(list.getCompound(i));
+            DeathRecord r = fromNbt(list.getCompoundOrEmpty(i));
             if (r != null) reg.records.add(r);
         }
         return reg;
@@ -113,14 +114,14 @@ public class ColonyDeathRegistry extends SavedData {
 
     private static CompoundTag toNbt(DeathRecord r) {
         CompoundTag t = new CompoundTag();
-        t.putUUID("npcId", r.npcId());
+        t.store("npcId", net.minecraft.core.UUIDUtil.CODEC, r.npcId());
         t.putString("name", r.name());
         t.putString("dimension", r.dimension());
         t.putInt("x", r.x());
         t.putInt("y", r.y());
         t.putInt("z", r.z());
         t.putLong("deathTime", r.deathTime());
-        t.putUUID("colonyId", r.colonyId());
+        t.store("colonyId", net.minecraft.core.UUIDUtil.CODEC, r.colonyId());
         t.putInt("skinVariant", r.skinVariant());
         t.putInt("hatColor", r.hatColor());
         t.putBoolean("hasDefaultWand", r.hasDefaultWand());
@@ -153,14 +154,14 @@ public class ColonyDeathRegistry extends SavedData {
 
     @Nullable
     private static DeathRecord fromNbt(CompoundTag t) {
-        if (!t.hasUUID("npcId")) return null;
+        if (!t.read("npcId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) return null;
         List<ResourceStack> inv = new ArrayList<>();
         if (t.contains("inventory")) {
-            ListTag list = t.getList("inventory", Tag.TAG_COMPOUND);
+            ListTag list = t.getListOrEmpty("inventory");
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag item = list.getCompound(i);
-                String id = item.getString("id");
-                int amount = item.getInt("amount");
+                CompoundTag item = list.getCompoundOrEmpty(i);
+                String id = item.getStringOr("id", "");
+                int amount = item.getIntOr("amount", 0);
                 if (id.isEmpty() || amount <= 0) continue;
                 inv.add(new ResourceStack(new ResourceId(id), amount));
             }
@@ -168,25 +169,25 @@ public class ColonyDeathRegistry extends SavedData {
         // 已装备魔法卷轴：旧存档无此字段 → 空（复活不恢复卷轴，行为同旧版）。默认空保证 NBT 兼容。
         List<String> equippedMagic = new ArrayList<>();
         if (t.contains("equippedMagic")) {
-            ListTag list = t.getList("equippedMagic", Tag.TAG_STRING);
+            ListTag list = t.getListOrEmpty("equippedMagic");
             for (int i = 0; i < list.size(); i++) {
-                String id = list.getString(i);
+                String id = list.getStringOr(i, "");
                 if (!id.isEmpty()) equippedMagic.add(id);
             }
         }
         return new DeathRecord(
-                t.getUUID("npcId"),
-                t.getString("name"),
-                t.getString("dimension"),
-                t.getInt("x"), t.getInt("y"), t.getInt("z"),
-                t.getLong("deathTime"),
-                t.getUUID("colonyId"),
-                t.getInt("skinVariant"),
-                t.getInt("hatColor"),
-                t.getBoolean("hasDefaultWand"),
-                t.getFloat("maxHp"), t.getFloat("moveSpeed"), t.getFloat("spellPower"),
-                t.getFloat("workSpeed"), t.getFloat("spellSpeed"), t.getFloat("armorValue"),
-                t.getFloat("maxMana"),
+                t.read("npcId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                t.getStringOr("name", ""),
+                t.getStringOr("dimension", ""),
+                t.getIntOr("x", 0), t.getIntOr("y", 0), t.getIntOr("z", 0),
+                t.getLongOr("deathTime", 0L),
+                t.read("colonyId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                t.getIntOr("skinVariant", 0),
+                t.getIntOr("hatColor", 0),
+                t.getBooleanOr("hasDefaultWand", false),
+                t.getFloatOr("maxHp", 0.0F), t.getFloatOr("moveSpeed", 0.0F), t.getFloatOr("spellPower", 0.0F),
+                t.getFloatOr("workSpeed", 0.0F), t.getFloatOr("spellSpeed", 0.0F), t.getFloatOr("armorValue", 0.0F),
+                t.getFloatOr("maxMana", 0.0F),
                 inv,
                 equippedMagic);
     }

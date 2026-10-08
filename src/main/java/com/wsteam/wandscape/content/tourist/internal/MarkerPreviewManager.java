@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  *   <li>放置（{@link BlockEvent.EntityPlaceEvent}）→ 生成</li>
  *   <li>右键改动作/潜行右键改朝向（marker {@code useWithoutItem} 里 setBlock 后回调）→ 更新</li>
- *   <li>敲掉（{@link BlockEvent.BreakEvent}）→ 移除</li>
+ *   <li>敲掉（{@link net.neoforged.neoforge.event.level.block.BreakBlockEvent}）→ 移除</li>
  *   <li>chunk 加载（{@link ChunkEvent.Load}）→ 用 palette maybeHas 发现 marker 并生成</li>
  *   <li>周期 reconcile → 兜底：marker 变化/预览丢失时补同步</li>
  * </ul>
@@ -86,7 +86,7 @@ public final class MarkerPreviewManager {
     }
 
     @SubscribeEvent
-    public void onBlockBroken(BlockEvent.BreakEvent event) {
+    public void onBlockBroken(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
         ServerLevel level = asServerLevel(event.getLevel());
         if (level == null) return;
         removePreview(level, event.getPos());

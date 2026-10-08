@@ -9,7 +9,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -60,7 +59,7 @@ public class OathRingItem extends Item implements NpcSneakInteractHook {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
-        if (!level.isClientSide && context.getPlayer() instanceof ServerPlayer sp) {
+        if (!level.isClientSide() && context.getPlayer() instanceof ServerPlayer sp) {
             BlockPos start = context.getClickedPos().relative(context.getClickedFace());
             OathRingService.tryRelease(sp, start, tier);
             return InteractionResult.CONSUME;
@@ -69,14 +68,14 @@ public class OathRingItem extends Item implements NpcSneakInteractHook {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        if (!level.isClientSide && player instanceof ServerPlayer sp) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             // 空气右键：以玩家面朝方向前一格为锚点搜索安全落点，避免法师刷在玩家身上
             BlockPos anchor = sp.blockPosition().relative(sp.getDirection());
             OathRingService.tryRelease(sp, anchor, tier);
-            return InteractionResultHolder.consume(player.getItemInHand(hand));
+            return InteractionResult.CONSUME;
         }
-        return InteractionResultHolder.success(player.getItemInHand(hand));
+        return InteractionResult.SUCCESS;
     }
 
     @Override

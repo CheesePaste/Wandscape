@@ -34,7 +34,7 @@ public final class SelfDefenseHandler {
     @SubscribeEvent
     public static void onLivingDamage(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof WandscapeNpc npc)) return;
-        if (npc.level().isClientSide) return;
+        if (npc.level().isClientSide()) return;
 
         // 任何伤害都重置脱战回血计时（回血仅在脱战后生效）
         npc.markRecentlyDamaged();

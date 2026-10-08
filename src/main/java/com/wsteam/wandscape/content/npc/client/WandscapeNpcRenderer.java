@@ -184,7 +184,7 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
      * @param ritualId the ritual type (e.g. "self_teleport", "warding", "portal_gate")
      */
     private void spawnRitualCircle(WandscapeNpc entity, String ritualId) {
-        if (!entity.level().isClientSide) return;
+        if (!entity.level().isClientSide()) return;
 
         ClientLevel level = (ClientLevel) entity.level();
         Optional<BlockPos> target = entity.getDebugTarget();
@@ -239,7 +239,7 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
     }
 
     private void spawnCastRay(WandscapeNpc entity) {
-        if (!entity.level().isClientSide) return;
+        if (!entity.level().isClientSide()) return;
 
         ClientLevel level = (ClientLevel) entity.level();
         float[] color = getWandColor(entity);

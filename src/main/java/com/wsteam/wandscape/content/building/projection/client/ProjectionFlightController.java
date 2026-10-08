@@ -260,7 +260,7 @@ public final class ProjectionFlightController {
     // ── Exit ──
 
     private static void doExit() {
-        PacketDistributor.sendToServer(new ProjectionExitPacket());
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new ProjectionExitPacket());
         ProjectionClientState.exitProjection();
     }
 

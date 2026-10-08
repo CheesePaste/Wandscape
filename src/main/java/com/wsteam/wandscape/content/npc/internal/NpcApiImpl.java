@@ -149,7 +149,7 @@ public class NpcApiImpl implements NpcApi {
         // 按小镇等级掷点默认属性；spec 未覆盖的键用此兜底。
         var colonyApi = com.wsteam.wandscape.api.WandscapeApis.getColonyApiSilently();
         int colonyLevel = colonyApi != null ? colonyApi.getColonyLevel(colonyId) : 1;
-        var candidate = NpcAttributes.roll(colonyLevel, new Random(level.random.nextLong()));
+        var candidate = NpcAttributes.roll(colonyLevel, new Random(level.getRandom().nextLong()));
 
         var npc = Wandscape.WANDSCAPE_NPC.get().spawn(level, spawnPos, EntitySpawnReason.COMMAND);
         if (npc == null) {

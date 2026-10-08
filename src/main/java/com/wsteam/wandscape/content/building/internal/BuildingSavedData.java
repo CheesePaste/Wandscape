@@ -23,6 +23,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.neoforged.bus.api.IEventBus;
 
 import javax.annotation.Nullable;
@@ -239,16 +240,17 @@ public class BuildingSavedData extends SavedData {
 
     // ── Factory ──
 
-    public static final Factory<BuildingSavedData> FACTORY = new Factory<>(
-            BuildingSavedData::new,
-            BuildingSavedData::load,
-            null
-    );
+    public static final SavedDataType<BuildingSavedData> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new BuildingSavedData(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static BuildingSavedData get(Level level) {
         return level.getServer().overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     // ── Query ──
@@ -625,12 +627,11 @@ public class BuildingSavedData extends SavedData {
 
     // ── NBT persistence ──
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         for (BuildingState state : buildings.values()) {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID(TAG_ID, state.getBuildingId());
+            entry.store(TAG_ID, net.minecraft.core.UUIDUtil.CODEC, state.getBuildingId());
             entry.putString(TAG_TYPE, state.getBuildingTypeId());
             entry.putString(TAG_CATEGORY, state.getCategory());
             entry.putIntArray(TAG_ANCHOR, new int[]{
@@ -640,7 +641,7 @@ public class BuildingSavedData extends SavedData {
             entry.putIntArray(TAG_BOUNDS_MAX, new int[]{
                     state.getBounds().maxX(), state.getBounds().maxY(), state.getBounds().maxZ()});
             if (state.getColonyId() != null) {
-                entry.putUUID(TAG_COLONY, state.getColonyId());
+                entry.store(TAG_COLONY, net.minecraft.core.UUIDUtil.CODEC, state.getColonyId());
             }
             entry.putBoolean(TAG_INTACT, state.isStructureIntact());
             entry.putBoolean(TAG_EVER_COMPLETED, state.hasEverCompleted());
@@ -650,7 +651,7 @@ public class BuildingSavedData extends SavedData {
             entry.putInt(TAG_WONDER, state.getWonder());
             entry.putInt(TAG_ROTATION, state.getRotationSteps());
             if (state.getCurrentTaskId() != null) {
-                entry.putUUID(TAG_CURRENT_TASK, state.getCurrentTaskId());
+                entry.store(TAG_CURRENT_TASK, net.minecraft.core.UUIDUtil.CODEC, state.getCurrentTaskId());
             }
 
             // Task queue
@@ -713,9 +714,9 @@ public class BuildingSavedData extends SavedData {
             MageHutResident r = entry.getValue();
             CompoundTag residentTag = new CompoundTag();
             if (r.npcId() != null) {
-                residentTag.putUUID("npc_id", r.npcId());
+                residentTag.store("npc_id", net.minecraft.core.UUIDUtil.CODEC, r.npcId());
             }
-            residentTag.putUUID("colony_id", r.colonyId());
+            residentTag.store("colony_id", net.minecraft.core.UUIDUtil.CODEC, r.colonyId());
             residentTag.putString("name", r.mageName());
             residentTag.putInt("level", r.level());
             residentTag.putIntArray("base", floatBits(r.base()));
@@ -729,7 +730,7 @@ public class BuildingSavedData extends SavedData {
             if (entry.getValue().isEmpty()) continue;
             SharedGroup grp = entry.getKey();
             CompoundTag grpTag = new CompoundTag();
-            grpTag.putUUID("colony", grp.colonyId());
+            grpTag.store("colony", net.minecraft.core.UUIDUtil.CODEC, grp.colonyId());
             grpTag.putString("group_key", grp.groupKey());
             ListTag itemsTag = new ListTag();
             for (WorkItem item : entry.getValue()) {
@@ -755,12 +756,12 @@ public class BuildingSavedData extends SavedData {
     /** Deserialize a WorkItem from a CompoundTag, or null on malformed data. */
     @Nullable
     private static WorkItem workItemFromTag(CompoundTag itemTag) {
-        String blueprint = itemTag.getString(TAG_QUEUE_ITEM_BLUEPRINT);
+        String blueprint = itemTag.getStringOr(TAG_QUEUE_ITEM_BLUEPRINT, "");
         if (blueprint.isEmpty()) return null;
-        int priority = itemTag.getInt(TAG_QUEUE_ITEM_PRIORITY);
+        int priority = itemTag.getIntOr(TAG_QUEUE_ITEM_PRIORITY, 0);
         Map<String, JsonElement> params = Collections.emptyMap();
         if (itemTag.contains(TAG_QUEUE_ITEM_PARAMS)) {
-            String json = itemTag.getString(TAG_QUEUE_ITEM_PARAMS);
+            String json = itemTag.getStringOr(TAG_QUEUE_ITEM_PARAMS, "");
             params = PARAMS_GSON.fromJson(json, PARAMS_TYPE);
             if (params == null) params = Collections.emptyMap();
         }
@@ -770,59 +771,59 @@ public class BuildingSavedData extends SavedData {
     private static BuildingSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         BuildingSavedData data = new BuildingSavedData();
 
-        ListTag list = tag.getList(TAG_BUILDINGS, Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty(TAG_BUILDINGS);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
+            CompoundTag entry = list.getCompoundOrEmpty(i);
 
-            UUID id = entry.getUUID(TAG_ID);
-            String type = entry.getString(TAG_TYPE);
+            UUID id = entry.read(TAG_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+            String type = entry.getStringOr(TAG_TYPE, "");
             // category 是建筑类型的派生属性：从当前 BuildingConfig 重取，使类别改名
             //（如 potion_station → magic_station）能自动迁移旧存档；类型已移除时回退存档值。
             BuildingConfig typeConfig = BuildingConfigLoader.getInstance().get(type);
-            String category = typeConfig != null ? typeConfig.category() : entry.getString(TAG_CATEGORY);
+            String category = typeConfig != null ? typeConfig.category() : entry.getStringOr(TAG_CATEGORY, "");
 
-            int[] anchorArr = entry.getIntArray(TAG_ANCHOR);
+            int[] anchorArr = entry.getIntArray(TAG_ANCHOR).orElseGet(() -> new int[0]);
             BlockPos anchor = new BlockPos(anchorArr[0], anchorArr[1], anchorArr[2]);
 
-            int[] boundsMin = entry.getIntArray(TAG_BOUNDS_MIN);
-            int[] boundsMax = entry.getIntArray(TAG_BOUNDS_MAX);
+            int[] boundsMin = entry.getIntArray(TAG_BOUNDS_MIN).orElseGet(() -> new int[0]);
+            int[] boundsMax = entry.getIntArray(TAG_BOUNDS_MAX).orElseGet(() -> new int[0]);
             BoundingBox bounds = new BoundingBox(
                     boundsMin[0], boundsMin[1], boundsMin[2],
                     boundsMax[0], boundsMax[1], boundsMax[2]);
 
-            int comfort = entry.getInt(TAG_COMFORT);
-            int magic = entry.getInt(TAG_MAGIC);
-            int wonder = entry.getInt(TAG_WONDER);
-            int rotationSteps = entry.getInt(TAG_ROTATION);
+            int comfort = entry.getIntOr(TAG_COMFORT, 0);
+            int magic = entry.getIntOr(TAG_MAGIC, 0);
+            int wonder = entry.getIntOr(TAG_WONDER, 0);
+            int rotationSteps = entry.getIntOr(TAG_ROTATION, 0);
 
             BuildingState state = new BuildingState(id, type, category, anchor, bounds,
                     comfort, magic, wonder);
             state.setRotationSteps(rotationSteps);
 
-            if (entry.hasUUID(TAG_COLONY)) {
-                state.setColonyId(entry.getUUID(TAG_COLONY));
+            if (entry.read(TAG_COLONY, net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                state.setColonyId(entry.read(TAG_COLONY, net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
             }
-            state.setStructureIntact(entry.getBoolean(TAG_INTACT));
+            state.setStructureIntact(entry.getBooleanOr(TAG_INTACT, false));
             // Migration: older saves lack the flag; a currently-intact building
             // was necessarily built, so infer it completed construction.
             state.setHasEverCompleted(entry.contains(TAG_EVER_COMPLETED)
-                    ? entry.getBoolean(TAG_EVER_COMPLETED)
+                    ? entry.getBooleanOr(TAG_EVER_COMPLETED, false)
                     : state.isStructureIntact());
-            state.setConstructionStarted(entry.getBoolean(TAG_CONSTRUCTION_STARTED));
-            if (entry.hasUUID(TAG_CURRENT_TASK)) {
-                state.setCurrentTaskId(entry.getUUID(TAG_CURRENT_TASK));
+            state.setConstructionStarted(entry.getBooleanOr(TAG_CONSTRUCTION_STARTED, false));
+            if (entry.read(TAG_CURRENT_TASK, net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                state.setCurrentTaskId(entry.read(TAG_CURRENT_TASK, net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
             }
 
             // Task queue
-            ListTag queueTag = entry.getList(TAG_QUEUE, Tag.TAG_COMPOUND);
+            ListTag queueTag = entry.getListOrEmpty(TAG_QUEUE);
             for (int j = 0; j < queueTag.size(); j++) {
-                CompoundTag itemTag = queueTag.getCompound(j);
-                String blueprint = itemTag.getString(TAG_QUEUE_ITEM_BLUEPRINT);
-                int priority = itemTag.getInt(TAG_QUEUE_ITEM_PRIORITY);
+                CompoundTag itemTag = queueTag.getCompoundOrEmpty(j);
+                String blueprint = itemTag.getStringOr(TAG_QUEUE_ITEM_BLUEPRINT, "");
+                int priority = itemTag.getIntOr(TAG_QUEUE_ITEM_PRIORITY, 0);
 
                 Map<String, JsonElement> params = Collections.emptyMap();
                 if (itemTag.contains(TAG_QUEUE_ITEM_PARAMS)) {
-                    String json = itemTag.getString(TAG_QUEUE_ITEM_PARAMS);
+                    String json = itemTag.getStringOr(TAG_QUEUE_ITEM_PARAMS, "");
                     params = PARAMS_GSON.fromJson(json, PARAMS_TYPE);
                     if (params == null) params = Collections.emptyMap();
                 }
@@ -834,7 +835,7 @@ public class BuildingSavedData extends SavedData {
 
             // Pattern positions (precise overlap detection)
             if (entry.contains(TAG_PATTERN_POSITIONS)) {
-                long[] arr = entry.getLongArray(TAG_PATTERN_POSITIONS);
+                long[] arr = entry.getLongArray(TAG_PATTERN_POSITIONS).orElseGet(() -> new long[0]);
                 if (arr != null && arr.length > 0) {
                     Set<BlockPos> positions = new HashSet<>(arr.length);
                     for (long l : arr) {
@@ -859,14 +860,14 @@ public class BuildingSavedData extends SavedData {
 
         // ── Load shop inventory persistence ──
         if (tag.contains(TAG_SHOP_STOCK)) {
-            CompoundTag stockTag = tag.getCompound(TAG_SHOP_STOCK);
-            for (String key : stockTag.getAllKeys()) {
+            CompoundTag stockTag = tag.getCompoundOrEmpty(TAG_SHOP_STOCK);
+            for (String key : stockTag.keySet()) {
                 try {
                     UUID buildingId = UUID.fromString(key);
-                    CompoundTag itemsTag = stockTag.getCompound(key);
+                    CompoundTag itemsTag = stockTag.getCompoundOrEmpty(key);
                     Map<String, Integer> items = new HashMap<>();
-                    for (String itemId : itemsTag.getAllKeys()) {
-                        items.put(itemId, itemsTag.getInt(itemId));
+                    for (String itemId : itemsTag.keySet()) {
+                        items.put(itemId, itemsTag.getIntOr(itemId, 0));
                     }
                     data.shopStock.put(buildingId, items);
                 } catch (IllegalArgumentException e) {
@@ -875,14 +876,14 @@ public class BuildingSavedData extends SavedData {
             }
         }
         if (tag.contains(TAG_SHOP_MAX_STOCK)) {
-            CompoundTag maxStockTag = tag.getCompound(TAG_SHOP_MAX_STOCK);
-            for (String key : maxStockTag.getAllKeys()) {
+            CompoundTag maxStockTag = tag.getCompoundOrEmpty(TAG_SHOP_MAX_STOCK);
+            for (String key : maxStockTag.keySet()) {
                 try {
                     UUID buildingId = UUID.fromString(key);
-                    CompoundTag itemsTag = maxStockTag.getCompound(key);
+                    CompoundTag itemsTag = maxStockTag.getCompoundOrEmpty(key);
                     Map<String, Integer> items = new HashMap<>();
-                    for (String itemId : itemsTag.getAllKeys()) {
-                        items.put(itemId, itemsTag.getInt(itemId));
+                    for (String itemId : itemsTag.keySet()) {
+                        items.put(itemId, itemsTag.getIntOr(itemId, 0));
                     }
                     data.shopMaxStock.put(buildingId, items);
                 } catch (IllegalArgumentException e) {
@@ -893,14 +894,14 @@ public class BuildingSavedData extends SavedData {
 
         // ── Load claimed first-free builds ──
         if (tag.contains(TAG_CLAIMED_FREE)) {
-            CompoundTag freeTag = tag.getCompound(TAG_CLAIMED_FREE);
-            for (String key : freeTag.getAllKeys()) {
+            CompoundTag freeTag = tag.getCompoundOrEmpty(TAG_CLAIMED_FREE);
+            for (String key : freeTag.keySet()) {
                 try {
                     UUID colonyId = UUID.fromString(key);
-                    ListTag typesTag = freeTag.getList(key, Tag.TAG_STRING);
+                    ListTag typesTag = freeTag.getListOrEmpty(key);
                     Set<String> types = ConcurrentHashMap.newKeySet();
                     for (int i = 0; i < typesTag.size(); i++) {
-                        types.add(typesTag.getString(i));
+                        types.add(typesTag.getStringOr(i, ""));
                     }
                     data.claimedFreeBuilds.put(colonyId, types);
                 } catch (IllegalArgumentException e) {
@@ -911,16 +912,16 @@ public class BuildingSavedData extends SavedData {
 
         // ── Load mage hut residents ──
         if (tag.contains(TAG_MAGE_HUT_RESIDENTS)) {
-            CompoundTag hutTag = tag.getCompound(TAG_MAGE_HUT_RESIDENTS);
-            for (String key : hutTag.getAllKeys()) {
+            CompoundTag hutTag = tag.getCompoundOrEmpty(TAG_MAGE_HUT_RESIDENTS);
+            for (String key : hutTag.keySet()) {
                 try {
                     UUID buildingId = UUID.fromString(key);
-                    CompoundTag rt = hutTag.getCompound(key);
-                    UUID npcId = rt.hasUUID("npc_id") ? rt.getUUID("npc_id") : null;
-                    UUID colonyId = rt.hasUUID("colony_id") ? rt.getUUID("colony_id") : new UUID(0, 0);
-                    String name = rt.getString("name");
-                    int level = rt.getInt("level");
-                    float[] base = floatFromBits(rt.getIntArray("base"));
+                    CompoundTag rt = hutTag.getCompoundOrEmpty(key);
+                    UUID npcId = rt.read("npc_id", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? rt.read("npc_id", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+                    UUID colonyId = rt.read("colony_id", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? rt.read("colony_id", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : new UUID(0, 0);
+                    String name = rt.getStringOr("name", "");
+                    int level = rt.getIntOr("level", 0);
+                    float[] base = floatFromBits(rt.getIntArray("base").orElseGet(() -> new int[0]));
                     data.mageHutResidents.put(buildingId,
                             new MageHutResident(npcId, colonyId, name, level, base));
                 } catch (IllegalArgumentException e) {
@@ -931,17 +932,17 @@ public class BuildingSavedData extends SavedData {
 
         // ── Load shared production queues ──
         if (tag.contains(TAG_SHARED_QUEUES)) {
-            ListTag sqTag = tag.getList(TAG_SHARED_QUEUES, Tag.TAG_COMPOUND);
+            ListTag sqTag = tag.getListOrEmpty(TAG_SHARED_QUEUES);
             for (int i = 0; i < sqTag.size(); i++) {
-                CompoundTag grpTag = sqTag.getCompound(i);
+                CompoundTag grpTag = sqTag.getCompoundOrEmpty(i);
                 try {
-                    UUID colonyId = grpTag.getUUID("colony");
-                    String groupKey = grpTag.getString("group_key");
+                    UUID colonyId = grpTag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+                    String groupKey = grpTag.getStringOr("group_key", "");
                     Deque<WorkItem> queue = data.sharedQueues.computeIfAbsent(
                             new SharedGroup(colonyId, groupKey), k -> new ArrayDeque<>());
-                    ListTag itemsTag = grpTag.getList("items", Tag.TAG_COMPOUND);
+                    ListTag itemsTag = grpTag.getListOrEmpty("items");
                     for (int j = 0; j < itemsTag.size(); j++) {
-                        WorkItem item = workItemFromTag(itemsTag.getCompound(j));
+                        WorkItem item = workItemFromTag(itemsTag.getCompoundOrEmpty(j));
                         if (item != null) queue.addLast(item);
                     }
                 } catch (IllegalArgumentException e) {

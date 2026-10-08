@@ -8,7 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -41,7 +41,7 @@ public class SpellItem extends Item {
     public static String getMagicId(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data != null && data.contains(MAGIC_ID_KEY)) {
-            return data.copyTag().getString(MAGIC_ID_KEY);
+            return data.copyTag().getStringOr(MAGIC_ID_KEY, "");
         }
         return null;
     }
@@ -55,31 +55,31 @@ public class SpellItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide) {
-            return InteractionResultHolder.success(stack);
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
         }
         if (!(player instanceof ServerPlayer sp) || !sp.getAbilities().instabuild) {
             player.displayClientMessage(Component.translatable("item.wandscape.spell.creative_only"), true);
-            return InteractionResultHolder.fail(stack);
+            return InteractionResult.FAIL;
         }
         String magicId = getMagicId(stack);
         if (magicId == null) {
             sp.displayClientMessage(Component.translatable("item.wandscape.spell.not_bound"), true);
-            return InteractionResultHolder.fail(stack);
+            return InteractionResult.FAIL;
         }
         MagicDef def = SpellbookLoader.getSpec(magicId);
         if (def == null || def.category() == MagicDef.Category.ALTAR
                 || "teleport".equals(magicId)) {
             sp.displayClientMessage(Component.translatable("item.wandscape.spell.invalid"), true);
-            return InteractionResultHolder.fail(stack);
+            return InteractionResult.FAIL;
         }
         boolean ok = MagicSpellExecutors.castForPlayer(sp, def);
         if (!ok) {
             sp.displayClientMessage(Component.translatable("item.wandscape.spell.cast_failed"), true);
         }
-        return ok ? InteractionResultHolder.success(stack) : InteractionResultHolder.fail(stack);
+        return ok ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
     @Override

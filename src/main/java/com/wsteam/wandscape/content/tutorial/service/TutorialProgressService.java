@@ -32,7 +32,7 @@ public final class TutorialProgressService implements TutorialApi {
 
     @Override
     public void sendToPlayer(ServerPlayer player, @Nullable UUID colonyId) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         TutorialProgressSavedData sd = TutorialProgressSavedData.get(level);
         TutorialProgressSavedData.TutorialProgress saved = sd.get(player.getUUID());
         int step = saved.stepIndex();

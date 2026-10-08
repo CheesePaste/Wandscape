@@ -5,6 +5,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * 玩家权杖庇护/敌对标记的全局持久化（存档于 overworld SavedData）。
@@ -19,23 +20,23 @@ public class ScepterMarksSavedData extends SavedData {
 
     private final ScepterMarks marks = new ScepterMarks();
 
-    public static final Factory<ScepterMarksSavedData> FACTORY = new Factory<>(
-            ScepterMarksSavedData::new,
-            ScepterMarksSavedData::load,
-            null
-    );
+    public static final SavedDataType<ScepterMarksSavedData> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new ScepterMarksSavedData(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static ScepterMarksSavedData get(MinecraftServer server) {
         return server.overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     public ScepterMarks marks() {
         return marks;
     }
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         return marks.toNbt();
     }

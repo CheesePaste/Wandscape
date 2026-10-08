@@ -44,7 +44,7 @@ public record TownHallWarehouseRequestPacket(BlockPos buildingPos, UUID colonyId
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
         sp.getServer().execute(() -> {
-            var level = sp.serverLevel();
+            var level = sp.level();
             BuildingSavedData data = BuildingSavedData.get(level);
             UUID buildingId = data.getBuildingIdAt(pkt.buildingPos());
             if (buildingId == null) {

@@ -72,7 +72,7 @@ public record NpcStrategyPacket(int entityId, String preset, List<String> equipp
     public static void handleServer(NpcStrategyPacket packet, ServerPlayer player) {
         if (player == null || player.isRemoved()) return;
 
-        var level = player.serverLevel();
+        var level = player.level();
         if (!(level.getEntity(packet.entityId()) instanceof WandscapeNpc npc)) {
             Log.warn(TAG, "Strategy target entity {} is not a WandscapeNpc", packet.entityId());
             return;

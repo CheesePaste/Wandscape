@@ -47,7 +47,7 @@ public record ItemKey(String itemId, @Nullable CompoundTag nbt) {
      */
     public static ItemKey fromLegacy(String itemId, @Nullable CompoundTag customTag,
                                      HolderLookup.Provider registries) {
-        Item item = BuiltInRegistries.ITEM.get(Identifier.tryParse(itemId));
+        Item item = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(itemId));
         if (item == null || item == Items.AIR) {
             return ItemKey.of(itemId, null);
         }
@@ -87,7 +87,7 @@ public record ItemKey(String itemId, @Nullable CompoundTag nbt) {
 
     /** 重建该键对应的物理栈（count 任意；解析失败时返回 EMPTY 并告警，由调用方兜底）。 */
     public ItemStack toStack(int count, HolderLookup.Provider registries) {
-        Item item = BuiltInRegistries.ITEM.get(Identifier.tryParse(itemId));
+        Item item = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(itemId));
         if (item == null || item == Items.AIR) return ItemStack.EMPTY;
         if (nbt == null) return new ItemStack(item, count);
         try {

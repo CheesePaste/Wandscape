@@ -54,7 +54,7 @@ public record MageModeActionPacket(
     public static void handleServer(MageModeActionPacket packet, ServerPlayer player) {
         if (player == null || player.isRemoved()) return;
 
-        var level = player.serverLevel();
+        var level = player.level();
         var entity = level.getEntity(packet.entityId);
         if (!(entity instanceof WandscapeNpc npc)) {
             Log.warn(TAG, "Target entity {} is not WandscapeNpc", packet.entityId);

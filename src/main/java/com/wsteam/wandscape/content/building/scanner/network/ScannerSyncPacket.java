@@ -35,7 +35,7 @@ public record ScannerSyncPacket(BlockPos pos, CompoundTag data) implements Custo
 
     public static void handleServer(ScannerSyncPacket packet, ServerPlayer player) {
         if (player == null) return;
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         BlockEntity be = level.getBlockEntity(packet.pos);
         if (!(be instanceof CreativeScannerBlockEntity scanner)) {
             Log.warn(TAG, "No scanner BE at {}", packet.pos);

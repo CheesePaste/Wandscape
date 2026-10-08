@@ -40,7 +40,7 @@ public record OverviewInteractPacket(BlockPos buildingBlockPos) implements Custo
     // ── Server handler ──
 
     public static void handleServer(OverviewInteractPacket packet, ServerPlayer player) {
-        Level level = player.serverLevel();
+        Level level = player.level();
         BlockPos pos = packet.buildingBlockPos();
 
         // Look up building at position

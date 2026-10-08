@@ -44,7 +44,7 @@ public record NpcOpenInventoryPacket(int entityId) implements CustomPacketPayloa
     /** Server handler. */
     public static void handleServer(NpcOpenInventoryPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
-        var level = sp.serverLevel();
+        var level = sp.level();
         if (!(level.getEntity(pkt.entityId()) instanceof WandscapeNpc npc) || npc.isRemoved()) {
             Log.warn(TAG, "Inventory target entity {} is not a valid WandscapeNpc", pkt.entityId());
             return;

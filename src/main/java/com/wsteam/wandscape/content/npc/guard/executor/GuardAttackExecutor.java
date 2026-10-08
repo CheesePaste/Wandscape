@@ -71,7 +71,7 @@ public final class GuardAttackExecutor implements OpExecutor<AtomicOp.AttackMons
             Log.warn(TAG, "guard_attack: worker {} is not a colony mage — task completes without effect", npcId);
             return CompletableFuture.completedFuture(null);
         }
-        if (npc.level().isClientSide) {
+        if (npc.level().isClientSide()) {
             return CompletableFuture.completedFuture(null);
         }
         CompletableFuture<Void> future = world.startAsyncOp("guard_attack");

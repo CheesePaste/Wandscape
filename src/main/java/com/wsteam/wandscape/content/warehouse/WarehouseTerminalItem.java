@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -36,12 +36,12 @@ public class WarehouseTerminalItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        if (!level.isClientSide && player instanceof ServerPlayer sp) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             openWarehouse(sp);
-            return InteractionResultHolder.consume(player.getItemInHand(hand));
+            return InteractionResult.CONSUME;
         }
-        return InteractionResultHolder.success(player.getItemInHand(hand));
+        return InteractionResult.SUCCESS;
     }
 
     /** 打开玩家自己殖民地的仓库菜单；无殖民地给出提示并返回 false。 */
@@ -88,7 +88,7 @@ public class WarehouseTerminalItem extends Item {
 
     /** 打开后推一帧仓库数据（物品 + 元素快照）供客户端渲染；与 {@code BuildingInteractHandler.openWarehouseMenu} 对齐。 */
     private static void pushInitialData(ServerPlayer player, UUID colonyId, BlockPos pos) {
-        ColonyItemBank bank = ColonyItemBank.get(player.serverLevel());
+        ColonyItemBank bank = ColonyItemBank.get(player.level());
         if (bank == null) return;
         PacketDistributor.sendToPlayer(player,
                 WarehouseDataPacket.from(pos, colonyId,

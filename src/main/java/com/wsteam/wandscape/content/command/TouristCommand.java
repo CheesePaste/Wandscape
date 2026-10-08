@@ -303,7 +303,7 @@ public final class TouristCommand {
         // 2. Roll candidate stats
         int safeLevel = Math.clamp(level, 1, 10);
         RecruitmentCandidate candidate = NpcAttributes.roll(safeLevel,
-                new java.util.Random(serverLevel.random.nextLong()));
+                new java.util.Random(serverLevel.getRandom().nextLong()));
 
         // 3. Create TouristEntity
         TouristEntity tourist = new TouristEntity(Wandscape.TOURIST.get(), serverLevel);
@@ -312,7 +312,7 @@ public final class TouristCommand {
         tourist.setTouristName(name);
         tourist.setLevel(safeLevel);
         tourist.setAppearance(TouristEntity.Appearance.MAGE);
-        tourist.setSkinVariant(serverLevel.random.nextInt(TouristEntity.WIZARD_SKIN_COUNT));
+        tourist.setSkinVariant(serverLevel.getRandom().nextInt(TouristEntity.WIZARD_SKIN_COUNT));
         tourist.setColonyId(colonyId);
         tourist.setArrivalTime(serverLevel.getGameTime());
         tourist.setDepartureDeadline(serverLevel.getGameTime() + 72000L);

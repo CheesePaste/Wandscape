@@ -6,6 +6,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -29,16 +30,17 @@ public class AltarCastState extends SavedData {
     /** buildingId → magicId → 剩余冷却 tick。 */
     private final Map<UUID, Map<String, Integer>> cooldowns = new HashMap<>();
 
-    public static final Factory<AltarCastState> FACTORY = new Factory<>(
-            AltarCastState::new,
-            AltarCastState::load,
-            null
-    );
+    public static final SavedDataType<AltarCastState> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new AltarCastState(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static AltarCastState get(Level level) {
         return level.getServer().overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     private AltarCastState() {}
@@ -94,12 +96,11 @@ public class AltarCastState extends SavedData {
 
     // ── NBT ──
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag altars = new ListTag();
         for (Map.Entry<UUID, Map<String, Integer>> e : cooldowns.entrySet()) {
             CompoundTag at = new CompoundTag();
-            at.putUUID(TAG_ALTAR, e.getKey());
+            at.store(TAG_ALTAR, net.minecraft.core.UUIDUtil.CODEC, e.getKey());
             CompoundTag cds = new CompoundTag();
             for (Map.Entry<String, Integer> me : e.getValue().entrySet()) {
                 cds.putInt(me.getKey(), me.getValue());
@@ -113,16 +114,16 @@ public class AltarCastState extends SavedData {
 
     private static AltarCastState load(CompoundTag tag, HolderLookup.Provider registries) {
         AltarCastState st = new AltarCastState();
-        ListTag altars = tag.getList(TAG_ALTARS, Tag.TAG_COMPOUND);
+        ListTag altars = tag.getListOrEmpty(TAG_ALTARS);
         for (int i = 0; i < altars.size(); i++) {
-            CompoundTag at = altars.getCompound(i);
-            if (!at.hasUUID(TAG_ALTAR)) continue;
-            CompoundTag cds = at.getCompound(TAG_CDS);
+            CompoundTag at = altars.getCompoundOrEmpty(i);
+            if (!at.read(TAG_ALTAR, net.minecraft.core.UUIDUtil.CODEC).isPresent()) continue;
+            CompoundTag cds = at.getCompoundOrEmpty(TAG_CDS);
             Map<String, Integer> m = new HashMap<>();
-            for (String key : cds.getAllKeys()) {
-                m.put(key, cds.getInt(key));
+            for (String key : cds.keySet()) {
+                m.put(key, cds.getIntOr(key, 0));
             }
-            if (!m.isEmpty()) st.cooldowns.put(at.getUUID(TAG_ALTAR), m);
+            if (!m.isEmpty()) st.cooldowns.put(at.read(TAG_ALTAR, net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), m);
         }
         return st;
     }

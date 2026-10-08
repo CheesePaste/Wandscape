@@ -172,19 +172,19 @@ public class MagicBeamEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             trackTarget();
             damageTargets();
         }
         if (!loggedSpawn && tickCount >= 5) {
             loggedSpawn = true;
             Log.info("MagicBeam", "beam tick id={} client={} pos={} targetPresent={} target={} life={}",
-                    getId(), level().isClientSide, position(), getTarget().isPresent(), getTarget().orElse(null),
+                    getId(), level().isClientSide(), position(), getTarget().isPresent(), getTarget().orElse(null),
                     getLifetimeTicks());
         }
         if (tickCount == getLifetimeTicks() - 1) {
             Log.info("MagicBeam", "beam expire id={} client={} tickCount={}",
-                    getId(), level().isClientSide, tickCount);
+                    getId(), level().isClientSide(), tickCount);
         }
         // 两端都用 tickCount（客户端实体也自增），避免依赖未同步的字段导致客户端立即自毁
         if (tickCount >= getLifetimeTicks()) discard();
@@ -330,10 +330,13 @@ public class MagicBeamEntity extends Entity {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput input) {
+        CompoundTag tag = input.read(com.mojang.serialization.MapCodec.assumeMapUnsafe(CompoundTag.CODEC)).orElseThrow();
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
+    protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
+        CompoundTag tag = new CompoundTag();
+            output.store(tag);
     }
 }

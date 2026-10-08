@@ -28,7 +28,7 @@ public record TutorialProgressUpdatePacket(boolean dismissed) implements CustomP
     }
 
     public static void handleServer(TutorialProgressUpdatePacket packet, ServerPlayer player) {
-        TutorialProgressSavedData sd = TutorialProgressSavedData.get(player.serverLevel());
+        TutorialProgressSavedData sd = TutorialProgressSavedData.get(player.level());
         TutorialProgressSavedData.TutorialProgress saved = sd.get(player.getUUID());
         sd.set(player.getUUID(), saved.stepIndex(), packet.dismissed());
     }

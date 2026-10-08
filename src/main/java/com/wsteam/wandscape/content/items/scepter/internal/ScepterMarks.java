@@ -175,16 +175,16 @@ public final class ScepterMarks {
             ColonyMarks cm = entry.getValue();
             if (cm.sheltered.isEmpty() && cm.forcedHostile == null) continue;
             CompoundTag colonyTag = new CompoundTag();
-            colonyTag.putUUID(TAG_COLONY_ID, entry.getKey());
+            colonyTag.store(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             ListTag shelteredTag = new ListTag();
             for (UUID entityId : cm.sheltered) {
                 CompoundTag e = new CompoundTag();
-                e.putUUID(TAG_ENTITY_ID, entityId);
+                e.store(TAG_ENTITY_ID, net.minecraft.core.UUIDUtil.CODEC, entityId);
                 shelteredTag.add(e);
             }
             colonyTag.put(TAG_SHELTERED, shelteredTag);
             if (cm.forcedHostile != null) {
-                colonyTag.putUUID(TAG_FORCED_HOSTILE, cm.forcedHostile);
+                colonyTag.store(TAG_FORCED_HOSTILE, net.minecraft.core.UUIDUtil.CODEC, cm.forcedHostile);
             }
             coloniesTag.add(colonyTag);
         }
@@ -195,24 +195,24 @@ public final class ScepterMarks {
     /** 覆盖加载（SavedData 读档）：清空后按 NBT 重填。 */
     public void loadFromNbt(@Nullable CompoundTag tag) {
         byColony.clear();
-        if (tag == null || !tag.contains(TAG_COLONIES, Tag.TAG_LIST)) return;
-        ListTag coloniesTag = tag.getList(TAG_COLONIES, Tag.TAG_COMPOUND);
+        if (tag == null || !tag.getList(TAG_COLONIES).isPresent()) return;
+        ListTag coloniesTag = tag.getListOrEmpty(TAG_COLONIES);
         for (int i = 0; i < coloniesTag.size(); i++) {
-            CompoundTag colonyTag = coloniesTag.getCompound(i);
-            if (!colonyTag.hasUUID(TAG_COLONY_ID)) continue;
-            UUID colonyId = colonyTag.getUUID(TAG_COLONY_ID);
+            CompoundTag colonyTag = coloniesTag.getCompoundOrEmpty(i);
+            if (!colonyTag.read(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC).isPresent()) continue;
+            UUID colonyId = colonyTag.read(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
             ColonyMarks cm = new ColonyMarks();
-            if (colonyTag.contains(TAG_SHELTERED, Tag.TAG_LIST)) {
-                ListTag shelteredTag = colonyTag.getList(TAG_SHELTERED, Tag.TAG_COMPOUND);
+            if (colonyTag.getList(TAG_SHELTERED).isPresent()) {
+                ListTag shelteredTag = colonyTag.getListOrEmpty(TAG_SHELTERED);
                 for (int j = 0; j < shelteredTag.size(); j++) {
-                    CompoundTag e = shelteredTag.getCompound(j);
-                    if (e.hasUUID(TAG_ENTITY_ID)) {
-                        cm.sheltered.add(e.getUUID(TAG_ENTITY_ID));
+                    CompoundTag e = shelteredTag.getCompoundOrEmpty(j);
+                    if (e.read(TAG_ENTITY_ID, net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                        cm.sheltered.add(e.read(TAG_ENTITY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
                     }
                 }
             }
-            if (colonyTag.hasUUID(TAG_FORCED_HOSTILE)) {
-                cm.forcedHostile = colonyTag.getUUID(TAG_FORCED_HOSTILE);
+            if (colonyTag.read(TAG_FORCED_HOSTILE, net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                cm.forcedHostile = colonyTag.read(TAG_FORCED_HOSTILE, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
             }
             if (!cm.sheltered.isEmpty() || cm.forcedHostile != null) {
                 byColony.put(colonyId, cm);

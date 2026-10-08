@@ -59,7 +59,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
         sp.getServer().execute(() -> {
-            ServerLevel level = sp.serverLevel();
+            ServerLevel level = sp.level();
 
             // 1. Validate building
             BuildingSavedData data = BuildingSavedData.get(level);
@@ -141,7 +141,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
                     new TavernOpenPacket(pkt.buildingPos, colonyId,
                             tavernApi.getRecruitCount(colonyId),
                             tavernApi.getMageResumes(colonyId),
-                            BuildingInteractHandler.resolveCreator(sp.serverLevel(), pkt.buildingPos)));
+                            BuildingInteractHandler.resolveCreator(sp.level(), pkt.buildingPos)));
         });
     }
 
@@ -190,7 +190,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
                         new TavernOpenPacket(pkt.buildingPos, colonyId,
                                 tavernApi.getRecruitCount(colonyId),
                                 tavernApi.getMageResumes(colonyId),
-                                BuildingInteractHandler.resolveCreator(sp.serverLevel(), pkt.buildingPos)));
+                                BuildingInteractHandler.resolveCreator(sp.level(), pkt.buildingPos)));
             }
         } catch (Exception ignored) {}
     }
@@ -226,7 +226,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
                     new TavernOpenPacket(pkt.buildingPos, colonyId,
                             tavernApi.getRecruitCount(colonyId),
                             tavernApi.getMageResumes(colonyId),
-                            BuildingInteractHandler.resolveCreator(sp.serverLevel(), pkt.buildingPos)));
+                            BuildingInteractHandler.resolveCreator(sp.level(), pkt.buildingPos)));
         } catch (IllegalStateException e) {
             ScreenFeedbackPacket.send(sp, I18n.name("message.wandscape.tavern.system_unavailable",
                     "[Wandscape] Tavern system not available."), true);

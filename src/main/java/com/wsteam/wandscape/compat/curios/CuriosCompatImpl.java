@@ -176,7 +176,7 @@ public final class CuriosCompatImpl {
      * 广播 {@link CurioChangeEvent}，{@link ServerHooks#onCurioChange} 收到即全量重建，无空窗。
      */
     public static void syncIronCurioAttributes(WandscapeNpc npc) {
-        if (npc == null || npc.level() == null || npc.level().isClientSide) {
+        if (npc == null || npc.level() == null || npc.level().isClientSide()) {
             return;
         }
         // 1) 清掉旧的铁魔法饰品桥修饰符

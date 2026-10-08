@@ -341,7 +341,7 @@ public class ElementValueGenerator {
             String itemId = entry.getKey();
             Identifier rl = Identifier.tryParse(itemId);
             if (rl == null) continue;
-            Item item = BuiltInRegistries.ITEM.get(rl);
+            Item item = BuiltInRegistries.ITEM.getValue(rl);
             boolean isBlock = BuiltInRegistries.BLOCK.containsKey(rl);
             results.add(new ItemWithValues(itemId, entry.getValue(), isBlock));
         }

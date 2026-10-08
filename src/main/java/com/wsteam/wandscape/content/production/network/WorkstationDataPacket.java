@@ -112,10 +112,10 @@ public record WorkstationDataPacket(BlockPos stationPos, ListTag items, ListTag 
     public List<DecomposableEntry> decomposableEntries() {
         List<DecomposableEntry> result = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
-            CompoundTag tag = items.getCompound(i);
-            String key = tag.getString("key");
-            CompoundTag nbt = tag.contains("nbt") ? tag.getCompound("nbt") : null;
-            long count = tag.getLong("count");
+            CompoundTag tag = items.getCompoundOrEmpty(i);
+            String key = tag.getStringOr("key", "");
+            CompoundTag nbt = tag.contains("nbt") ? tag.getCompoundOrEmpty("nbt") : null;
+            long count = tag.getLongOr("count", 0L);
             if (!key.isEmpty() && count > 0) {
                 result.add(new DecomposableEntry(key, nbt, count, readElementMap(tag, "yield")));
             }
@@ -126,10 +126,10 @@ public record WorkstationDataPacket(BlockPos stationPos, ListTag items, ListTag 
     private static Map<ElementType, Long> readElementMap(CompoundTag tag, String keyName) {
         Map<ElementType, Long> result = new LinkedHashMap<>();
         if (tag.contains(keyName)) {
-            CompoundTag mapTag = tag.getCompound(keyName);
-            for (String key : mapTag.getAllKeys()) {
+            CompoundTag mapTag = tag.getCompoundOrEmpty(keyName);
+            for (String key : mapTag.keySet()) {
                 ElementType type = ElementType.valueOf(key.toUpperCase());
-                result.put(type, mapTag.getLong(key));
+                result.put(type, mapTag.getLongOr(key, 0L));
             }
         }
         return result;
@@ -138,22 +138,22 @@ public record WorkstationDataPacket(BlockPos stationPos, ListTag items, ListTag 
     public List<SynthesizeEntry> synthesizeEntries() {
         List<SynthesizeEntry> result = new ArrayList<>();
         for (int i = 0; i < recipes.size(); i++) {
-            CompoundTag tag = recipes.getCompound(i);
-            String id = tag.getString("id");
-            String output = tag.getString("output");
+            CompoundTag tag = recipes.getCompoundOrEmpty(i);
+            String id = tag.getStringOr("id", "");
+            String output = tag.getStringOr("output", "");
             Map<ElementType, Long> cost = new LinkedHashMap<>();
-            CompoundTag costTag = tag.getCompound("cost");
-            for (String key : costTag.getAllKeys()) {
+            CompoundTag costTag = tag.getCompoundOrEmpty("cost");
+            for (String key : costTag.keySet()) {
                 ElementType type = ElementType.valueOf(key.toUpperCase());
-                cost.put(type, costTag.getLong(key));
+                cost.put(type, costTag.getLongOr(key, 0L));
             }
-            int maxAffordable = tag.getInt("max_affordable");
-            String lockedReason = tag.getString("locked_reason");
+            int maxAffordable = tag.getIntOr("max_affordable", 0);
+            String lockedReason = tag.getStringOr("locked_reason", "");
             // Read unlock requirement from NBT (serialised by from() on the server)
             RecipeUnlockRequirement unlockReq = RecipeUnlockRequirement.NONE;
             if (tag.contains("unlock_requirement")) {
-                CompoundTag urTag = tag.getCompound("unlock_requirement");
-                int level = urTag.contains("min_colony_level") ? urTag.getInt("min_colony_level") : 1;
+                CompoundTag urTag = tag.getCompoundOrEmpty("unlock_requirement");
+                int level = urTag.contains("min_colony_level") ? urTag.getIntOr("min_colony_level", 0) : 1;
                 unlockReq = new RecipeUnlockRequirement(level);
             }
             result.add(new SynthesizeEntry(id, output, cost, maxAffordable, lockedReason, unlockReq));
@@ -205,10 +205,10 @@ public record WorkstationDataPacket(BlockPos stationPos, ListTag items, ListTag 
     static WorkstationDataPacket read(RegistryFriendlyByteBuf buf) {
         CompoundTag wrapper = buf.readNbt();
         if (wrapper == null) return new WorkstationDataPacket(BlockPos.ZERO, new ListTag(), new ListTag(), "");
-        BlockPos pos = BlockPos.of(wrapper.getLong("pos"));
-        ListTag items = wrapper.getList("items", Tag.TAG_COMPOUND);
-        ListTag recipes = wrapper.getList("recipes", Tag.TAG_COMPOUND);
-        String creator = wrapper.getString("creator");
+        BlockPos pos = BlockPos.of(wrapper.getLongOr("pos", 0L));
+        ListTag items = wrapper.getListOrEmpty("items");
+        ListTag recipes = wrapper.getListOrEmpty("recipes");
+        String creator = wrapper.getStringOr("creator", "");
         return new WorkstationDataPacket(pos, items, recipes, creator);
     }
 }

@@ -44,15 +44,15 @@ public record ColonyDailySnapshot(
     }
 
     public static ColonyDailySnapshot fromNbt(CompoundTag tag) {
-        long day = tag.getLong(TAG_DAY);
-        int touristsArrived = tag.getInt(TAG_TOURISTS_ARRIVED);
-        int touristsDeparted = tag.getInt(TAG_TOURISTS_DEPARTED);
-        int touristComfortTotal = tag.getInt(TAG_TOURIST_COMFORT_TOTAL);
-        int touristMagicTotal = tag.getInt(TAG_TOURIST_MAGIC_TOTAL);
-        int touristWonderTotal = tag.getInt(TAG_TOURIST_WONDER_TOTAL);
-        int comfort = tag.getInt(TAG_COMFORT);
-        int magic = tag.getInt(TAG_MAGIC);
-        int wonder = tag.getInt(TAG_WONDER);
+        long day = tag.getLongOr(TAG_DAY, 0L);
+        int touristsArrived = tag.getIntOr(TAG_TOURISTS_ARRIVED, 0);
+        int touristsDeparted = tag.getIntOr(TAG_TOURISTS_DEPARTED, 0);
+        int touristComfortTotal = tag.getIntOr(TAG_TOURIST_COMFORT_TOTAL, 0);
+        int touristMagicTotal = tag.getIntOr(TAG_TOURIST_MAGIC_TOTAL, 0);
+        int touristWonderTotal = tag.getIntOr(TAG_TOURIST_WONDER_TOTAL, 0);
+        int comfort = tag.getIntOr(TAG_COMFORT, 0);
+        int magic = tag.getIntOr(TAG_MAGIC, 0);
+        int wonder = tag.getIntOr(TAG_WONDER, 0);
         return new ColonyDailySnapshot(
                 day,
                 touristsArrived, touristsDeparted,

@@ -46,7 +46,7 @@ public record NpcRenamePacket(int entityId, String name) implements CustomPacket
     public static void handleServer(NpcRenamePacket packet, ServerPlayer player) {
         if (player == null || player.isRemoved()) return;
 
-        var level = player.serverLevel();
+        var level = player.level();
         var entity = level.getEntity(packet.entityId());
         if (!(entity instanceof WandscapeNpc npc)) {
             Log.warn(TAG, "Rename target entity {} is not a WandscapeNpc", packet.entityId());

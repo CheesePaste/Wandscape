@@ -62,14 +62,14 @@ public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String crea
     static void write(RegistryFriendlyByteBuf buf, MageHutDataPacket pkt) {
         CompoundTag tag = new CompoundTag();
         tag.putLong("pos", pkt.buildingPos.asLong());
-        tag.putUUID("colony", pkt.colonyId);
+        tag.store("colony", net.minecraft.core.UUIDUtil.CODEC, pkt.colonyId);
         tag.putString("creator", pkt.creator != null ? pkt.creator : "");
         tag.putInt("colonyLevel", pkt.colonyLevel);
         tag.putBoolean("hasResident", pkt.hasResident);
         tag.putBoolean("alive", pkt.alive);
         tag.putBoolean("resting", pkt.resting);
         if (pkt.npcId != null) {
-            tag.putUUID("npcId", pkt.npcId);
+            tag.store("npcId", net.minecraft.core.UUIDUtil.CODEC, pkt.npcId);
         }
         tag.putString("name", pkt.mageName != null ? pkt.mageName : "");
         tag.putInt("mageLevel", pkt.mageLevel);
@@ -79,7 +79,7 @@ public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String crea
         ListTag candidatesTag = new ListTag();
         for (MageCandidate c : pkt.candidates) {
             CompoundTag ct = new CompoundTag();
-            ct.putUUID("id", c.npcId());
+            ct.store("id", net.minecraft.core.UUIDUtil.CODEC, c.npcId());
             ct.putString("name", c.name() != null ? c.name() : "");
             ct.putBoolean("idle", c.idle());
             candidatesTag.add(ct);
@@ -94,26 +94,26 @@ public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String crea
             return empty();
         }
         List<MageCandidate> candidates = new ArrayList<>();
-        ListTag cList = tag.getList("candidates", ListTag.TAG_COMPOUND);
+        ListTag cList = tag.getListOrEmpty("candidates");
         for (int i = 0; i < cList.size(); i++) {
-            CompoundTag ct = cList.getCompound(i);
-            candidates.add(new MageCandidate(ct.getUUID("id"), ct.getString("name"),
-                    ct.getBoolean("idle")));
+            CompoundTag ct = cList.getCompoundOrEmpty(i);
+            candidates.add(new MageCandidate(ct.read("id", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), ct.getStringOr("name", ""),
+                    ct.getBooleanOr("idle", false)));
         }
         return new MageHutDataPacket(
-                BlockPos.of(tag.getLong("pos")),
-                tag.getUUID("colony"),
-                tag.getString("creator"),
-                tag.getInt("colonyLevel"),
-                tag.getBoolean("hasResident"),
-                tag.getBoolean("alive"),
-                tag.getBoolean("resting"),
-                tag.hasUUID("npcId") ? tag.getUUID("npcId") : null,
-                tag.getString("name"),
-                tag.getInt("mageLevel"),
-                tag.getInt("skinVariant"),
-                fromBits(tag.getIntArray("base")),
-                fromBits(tag.getIntArray("equip")),
+                BlockPos.of(tag.getLongOr("pos", 0L)),
+                tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.getStringOr("creator", ""),
+                tag.getIntOr("colonyLevel", 0),
+                tag.getBooleanOr("hasResident", false),
+                tag.getBooleanOr("alive", false),
+                tag.getBooleanOr("resting", false),
+                tag.read("npcId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("npcId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null,
+                tag.getStringOr("name", ""),
+                tag.getIntOr("mageLevel", 0),
+                tag.getIntOr("skinVariant", 0),
+                fromBits(tag.getIntArray("base").orElseGet(() -> new int[0])),
+                fromBits(tag.getIntArray("equip").orElseGet(() -> new int[0])),
                 candidates);
     }
 

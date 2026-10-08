@@ -405,9 +405,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
 
     // ── NBT ──
 
-    @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
         tag.putString("blockMode", blockMode.name());
         tag.putString("structureName", structureName);
         tag.putString("targetMode", targetMode.name());
@@ -473,101 +471,114 @@ public class CreativeScannerBlockEntity extends BlockEntity {
         tag.put(KEY_SERVICE_ELEMENT_OUTPUT, seoList);
     }
 
-    @Override
     public void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
         if (tag.contains("blockMode")) {
             try {
-                blockMode = BlockMode.valueOf(tag.getString("blockMode"));
+                blockMode = BlockMode.valueOf(tag.getStringOr("blockMode", ""));
             } catch (Exception e) {
                 blockMode = BlockMode.SAVE;
             }
         }
         if (tag.contains("structureName")) {
-            structureName = tag.getString("structureName");
+            structureName = tag.getStringOr("structureName", "");
         }
         if (tag.contains("targetMode")) {
             try {
-                targetMode = TargetMode.valueOf(tag.getString("targetMode"));
+                targetMode = TargetMode.valueOf(tag.getStringOr("targetMode", ""));
             } catch (Exception e) {
                 targetMode = TargetMode.BUILDING;
             }
         }
         try {
-            mode = ScannerMode.valueOf(tag.getString(KEY_MODE));
+            mode = ScannerMode.valueOf(tag.getStringOr(KEY_MODE, ""));
         } catch (Exception e) {
             mode = ScannerMode.BOUNDARY;
         }
         boundaryMin = readOffsetArray(tag, KEY_BOUNDARY_MIN);
         boundaryMax = readOffsetArray(tag, KEY_BOUNDARY_MAX);
         doorOffsets.clear();
-        if (tag.contains(KEY_DOOR_OFFSETS, Tag.TAG_LIST)) {
-            ListTag doorList = tag.getList(KEY_DOOR_OFFSETS, Tag.TAG_INT_ARRAY);
+        if (tag.getList(KEY_DOOR_OFFSETS).isPresent()) {
+            ListTag doorList = tag.getListOrEmpty(KEY_DOOR_OFFSETS);
             for (int i = 0; i < doorList.size(); i++) {
-                int[] arr = doorList.getIntArray(i);
+                int[] arr = doorList.getIntArray(i).orElseGet(() -> new int[0]);
                 if (arr.length == 3) {
                     doorOffsets.add(BlockOffset.of(arr[0], arr[1], arr[2]));
                 }
             }
-        } else if (tag.contains(KEY_DOOR_OFFSET, Tag.TAG_INT_ARRAY)) {
+        } else if (tag.getIntArray(KEY_DOOR_OFFSET).isPresent()) {
             doorOffsets.add(readOffsetArray(tag, KEY_DOOR_OFFSET));
         }
-        buildingId = tag.getString(KEY_BUILDING_ID);
-        packageId = tag.contains(KEY_PACKAGE_ID) ? tag.getString(KEY_PACKAGE_ID) : "default";
+        buildingId = tag.getStringOr(KEY_BUILDING_ID, "");
+        packageId = tag.contains(KEY_PACKAGE_ID) ? tag.getStringOr(KEY_PACKAGE_ID, "") : "default";
         if (packageId.isBlank()) packageId = "default";
-        displayName = tag.getString(KEY_DISPLAY_NAME);
-        creator = tag.getString(KEY_CREATOR);
-        category = tag.contains(KEY_CATEGORY) ? tag.getString(KEY_CATEGORY) : "basic";
-        comfort = tag.getInt(KEY_COMFORT);
-        magic = tag.getInt(KEY_MAGIC);
-        wonder = tag.getInt(KEY_WONDER);
-        scanned = tag.getBoolean(KEY_SCANNED);
-        unlockMinLevel = Math.max(1, tag.getInt(KEY_UNLOCK_LEVEL));
-        shopProfitRate = tag.getDouble(KEY_SHOP_PROFIT);
-        shopInteractionDurationTicks = tag.getInt(KEY_SHOP_DURATION);
-        serviceEnergyPerUse = tag.getInt(KEY_SERVICE_ENERGY);
-        serviceMaxOccupancy = tag.getInt(KEY_SERVICE_MAX_OCC);
-        serviceInteractionDurationTicks = tag.getInt(KEY_SERVICE_DURATION);
-        relaxEnergyRestore = tag.getInt(KEY_RELAX_ENERGY);
-        relaxInteractionDurationTicks = tag.getInt(KEY_RELAX_DURATION);
-        atmWithdrawAmount = tag.getInt(KEY_ATM_WITHDRAW);
-        atmInteractionDurationTicks = tag.getInt(KEY_ATM_DURATION);
+        displayName = tag.getStringOr(KEY_DISPLAY_NAME, "");
+        creator = tag.getStringOr(KEY_CREATOR, "");
+        category = tag.contains(KEY_CATEGORY) ? tag.getStringOr(KEY_CATEGORY, "") : "basic";
+        comfort = tag.getIntOr(KEY_COMFORT, 0);
+        magic = tag.getIntOr(KEY_MAGIC, 0);
+        wonder = tag.getIntOr(KEY_WONDER, 0);
+        scanned = tag.getBooleanOr(KEY_SCANNED, false);
+        unlockMinLevel = Math.max(1, tag.getIntOr(KEY_UNLOCK_LEVEL, 0));
+        shopProfitRate = tag.getDoubleOr(KEY_SHOP_PROFIT, 0.0D);
+        shopInteractionDurationTicks = tag.getIntOr(KEY_SHOP_DURATION, 0);
+        serviceEnergyPerUse = tag.getIntOr(KEY_SERVICE_ENERGY, 0);
+        serviceMaxOccupancy = tag.getIntOr(KEY_SERVICE_MAX_OCC, 0);
+        serviceInteractionDurationTicks = tag.getIntOr(KEY_SERVICE_DURATION, 0);
+        relaxEnergyRestore = tag.getIntOr(KEY_RELAX_ENERGY, 0);
+        relaxInteractionDurationTicks = tag.getIntOr(KEY_RELAX_DURATION, 0);
+        atmWithdrawAmount = tag.getIntOr(KEY_ATM_WITHDRAW, 0);
+        atmInteractionDurationTicks = tag.getIntOr(KEY_ATM_DURATION, 0);
 
         // Node config
-        if (tag.contains(KEY_NODE_CONFIG, Tag.TAG_COMPOUND)) {
-            CompoundTag ncTag = tag.getCompound(KEY_NODE_CONFIG);
-            nodeBlueprint = ncTag.getString(KEY_NC_BLUEPRINT);
-            nodeElement = ncTag.contains(KEY_NC_ELEMENT) ? ncTag.getString(KEY_NC_ELEMENT) : "earth";
-            nodeAmountPerHarvest = ncTag.getInt(KEY_NC_AMOUNT);
-            nodeChannelTicks = ncTag.getInt(KEY_NC_CHANNEL_TICKS);
+        if (tag.getCompound(KEY_NODE_CONFIG).isPresent()) {
+            CompoundTag ncTag = tag.getCompoundOrEmpty(KEY_NODE_CONFIG);
+            nodeBlueprint = ncTag.getStringOr(KEY_NC_BLUEPRINT, "");
+            nodeElement = ncTag.contains(KEY_NC_ELEMENT) ? ncTag.getStringOr(KEY_NC_ELEMENT, "") : "earth";
+            nodeAmountPerHarvest = ncTag.getIntOr(KEY_NC_AMOUNT, 0);
+            nodeChannelTicks = ncTag.getIntOr(KEY_NC_CHANNEL_TICKS, 0);
         }
 
         // Shop goods
         shopGoods.clear();
-        if (tag.contains(KEY_SHOP_GOODS, Tag.TAG_LIST)) {
-            ListTag list = tag.getList(KEY_SHOP_GOODS, Tag.TAG_COMPOUND);
+        if (tag.getList(KEY_SHOP_GOODS).isPresent()) {
+            ListTag list = tag.getListOrEmpty(KEY_SHOP_GOODS);
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag gt = list.getCompound(i);
+                CompoundTag gt = list.getCompoundOrEmpty(i);
                 shopGoods.add(new ShopGoodData(
-                        gt.getString(KEY_GOOD_ITEM_ID),
-                        gt.getInt("comfort"),
-                        gt.getInt("magic"),
-                        gt.getInt("wonder")));
+                        gt.getStringOr(KEY_GOOD_ITEM_ID, ""),
+                        gt.getIntOr("comfort", 0),
+                        gt.getIntOr("magic", 0),
+                        gt.getIntOr("wonder", 0)));
             }
         }
 
         // Service element output
         serviceElementOutput.clear();
-        if (tag.contains(KEY_SERVICE_ELEMENT_OUTPUT, Tag.TAG_LIST)) {
-            ListTag list = tag.getList(KEY_SERVICE_ELEMENT_OUTPUT, Tag.TAG_COMPOUND);
+        if (tag.getList(KEY_SERVICE_ELEMENT_OUTPUT).isPresent()) {
+            ListTag list = tag.getListOrEmpty(KEY_SERVICE_ELEMENT_OUTPUT);
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag et = list.getCompound(i);
-                serviceElementOutput.put(et.getString(KEY_ENTRY_ELEMENT), et.getInt(KEY_ENTRY_AMOUNT));
+                CompoundTag et = list.getCompoundOrEmpty(i);
+                serviceElementOutput.put(et.getStringOr(KEY_ENTRY_ELEMENT, ""), et.getIntOr(KEY_ENTRY_AMOUNT, 0));
             }
         }
     }
 
     // ── Client sync ──
+
+    @Override
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput output) {
+        super.saveAdditional(output);
+        CompoundTag tag = new CompoundTag();
+        saveAdditional(tag, null);
+        output.store(tag);
+    }
+
+    @Override
+    public void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
+        super.loadAdditional(input);
+        CompoundTag tag = input.read(com.mojang.serialization.MapCodec.assumeMapUnsafe(CompoundTag.CODEC)).orElseThrow();
+        loadAdditional(tag, null);
+    }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
@@ -577,8 +588,8 @@ public class CreativeScannerBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
-        loadAdditional(tag, registries);
+    public void handleUpdateTag(net.minecraft.world.level.storage.ValueInput input) {
+        loadAdditional(input);
     }
 
     @Nullable
@@ -601,7 +612,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
 
     private void setChangedAndSync() {
         setChanged();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
@@ -611,7 +622,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
     }
 
     private static BlockOffset readOffsetArray(CompoundTag tag, String key) {
-        int[] arr = tag.getIntArray(key);
+        int[] arr = tag.getIntArray(key).orElseGet(() -> new int[0]);
         if (arr.length == 3) {
             return BlockOffset.of(arr[0], arr[1], arr[2]);
         }

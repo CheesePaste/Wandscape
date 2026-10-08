@@ -62,8 +62,8 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.animal.SnowGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.golem.SnowGolem;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -607,7 +607,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     @Override
     public void setItemSlot(net.minecraft.world.entity.EquipmentSlot slot, ItemStack stack) {
         super.setItemSlot(slot, stack);
-        if (level().isClientSide) return;
+        if (level().isClientSide()) return;
         if (slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR) {
             syncIronArmorAttributes();
         }
@@ -632,7 +632,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
      * 护甲值/韧性/击退/移速等原版属性由原版每 tick 装备结算自动应用（盔甲就在 vanilla 槽）。
      */
     public void syncIronArmorAttributes() {
-        if (level().isClientSide) return;
+        if (level().isClientSide()) return;
         AttributeType[] bridgedTypes = {
                 AttributeType.MAX_MANA,
                 AttributeType.SPELL_POWER,
@@ -683,7 +683,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
      * 法杖或非 wand 物品自动移除旧修饰符；换法杖时先撤旧再桥新，避免残留。
      */
     public void syncWandAttributes() {
-        if (level().isClientSide) return;
+        if (level().isClientSide()) return;
         for (WandMod wm : activeWandMods) {
             var inst = getAttribute(wm.attr());
             if (inst != null) inst.removeModifier(wm.id());
@@ -1267,7 +1267,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     @Override
     protected void dropEquipment() {
         super.dropEquipment();
-        if (level().isClientSide) return;
+        if (level().isClientSide()) return;
         if (!isColonyNpc()) return;
 
         // 1. 掉落自定义法杖（非默认自带法杖）
@@ -1308,7 +1308,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
      * DISCARDED 分支自动完成（释放全局任务 / 取消运输 / 移除组件）。
      */
     public void dismissFromColony() {
-        if (level().isClientSide) return;
+        if (level().isClientSide()) return;
         dropEquipment();
         if (isColonyNpc()) {
             for (EquippedMagicComponent.SpellEntry entry : equippedMagic.flattenedEntries()) {
@@ -1416,7 +1416,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide) return;
+        if (level().isClientSide()) return;
 
         // 像玩家一样拾取周围掉落物（范围与逻辑照搬玩家）
         if (pickupItems) {
@@ -1716,7 +1716,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (level().isClientSide) {
+        if (level().isClientSide()) {
             return InteractionResult.SUCCESS;
         }
         // 潜行右键：若手持约定物品（如盟誓戒指），交由物品自身处理（存/放法师），不开信息菜单
@@ -1745,7 +1745,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
                     (id, inv, p) -> new NpcMenu(id, inv, this),
                     Component.literal("NPC Info")));
             // 下一 tick 补发数据（客户端屏幕就绪后刷新名字/属性等）
-            sp.serverLevel().getServer().execute(() -> {
+            sp.level().getServer().execute(() -> {
                 if (!isRemoved() && sp.containerMenu instanceof NpcMenu) {
                     PacketDistributor.sendToPlayer(sp, NpcDataPacket.from(WandscapeNpc.this));
                 }
@@ -1768,7 +1768,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     @Override
     public void onAddedToLevel() {
         super.onAddedToLevel();
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             // Give the mage a name if it doesn't have one (spawn egg / colony spawns;
             // tavern-recruited and revived mages already carry a name). Assign once —
             // the custom name persists through save/load, so this is a no-op later.
@@ -1784,7 +1784,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             // 刷怪蛋生成的殖民地法师不自动装备起始战斗魔法——起始法术是殖民地创建的基建奖励，
             // 不是法师物种属性；敌对测试法师（EvilMage，isColonyNpc=false）保留默认装备作实战测试目标。
             if (EquippedMagicComponent.shouldSeedDefaults(spellbookLoaded, !equippedMagic.isEmpty(),
-                    getSpawnType() == EntitySpawnReason.SPAWN_EGG, isColonyNpc())) {
+                    getSpawnType() == EntitySpawnReason.SPAWN_ITEM_USE, isColonyNpc())) {
                 for (String defaultSpell : EquippedMagicComponent.DEFAULT_EQUIP) {
                     String cat = SpellbookLoader.equippableCategoryOf(defaultSpell);
                     if (cat != null) {
@@ -1855,7 +1855,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     @Override
     public void onRemovedFromLevel() {
         RemovalReason reason = getRemovalReason();
-        if (!level().isClientSide && reason != null) {
+        if (!level().isClientSide() && reason != null) {
             World world = com.wsteam.wandscape.content.task.ecs.World.getActive();
 
             // CHANGED_DIMENSION: entity is transitioning to another dimension,
@@ -1888,8 +1888,9 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     // ============================================================
 
     @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
+    public void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
+        CompoundTag tag = new CompoundTag();
+        super.addAdditionalSaveData(output);
         tag.putInt("SkinVariant", getSkinVariant());
         tag.putInt("HatColor", getHatColor());
         tag.putLong("EcsEntityId", ecsEntityId);
@@ -1910,7 +1911,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         tag.putBoolean("PickupItems", pickupItems);
         tag.putBoolean("AutoPickupItems", autoPickupItems);
         if (followerUuid != null) {
-            tag.putUUID("FollowerUuid", followerUuid);
+            tag.store("FollowerUuid", net.minecraft.core.UUIDUtil.CODEC, followerUuid);
         }
         // 盔甲格：由 super.addAdditionalSaveData 写 vanilla ArmorItems/HandItems，无需额外保存
         // 施法决策：已装备魔法（按分类 4 桶、桶内槽位序）+ 策略预设 + 自定义优先级（保留作覆盖）
@@ -1934,75 +1935,77 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         tag.put("castStrategyPriority", customPriority);
         tag.putBoolean("castStrategyConfigured", castStrategy.configured());
         if (colonyId != null) {
-            tag.putUUID("colonyId", colonyId);
+            tag.store("colonyId", net.minecraft.core.UUIDUtil.CODEC, colonyId);
         }
         tag.putInt("npcLevel", level);
         if (homeHutId != null) {
-            tag.putUUID("homeHutId", homeHutId);
+            tag.store("homeHutId", net.minecraft.core.UUIDUtil.CODEC, homeHutId);
         }
-        tag.put("Inventory", this.inventory.createTag(registryAccess()));
+        this.inventory.storeAsItemList(output.list("Inventory", ItemStack.CODEC));
+            output.store(tag);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
+    public void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput input) {
+        CompoundTag tag = input.read(com.mojang.serialization.MapCodec.assumeMapUnsafe(CompoundTag.CODEC)).orElseThrow();
+        super.readAdditionalSaveData(input);
         if (tag.contains("SkinVariant")) {
-            this.entityData.set(DATA_SKIN_VARIANT, tag.getInt("SkinVariant"));
+            this.entityData.set(DATA_SKIN_VARIANT, tag.getIntOr("SkinVariant", 0));
         }
         if (tag.contains("HatColor")) {
-            this.entityData.set(DATA_HAT_COLOR, tag.getInt("HatColor"));
+            this.entityData.set(DATA_HAT_COLOR, tag.getIntOr("HatColor", 0));
         }
-        ecsEntityId = tag.getLong("EcsEntityId");
-        if (tag.contains("maxHp", Tag.TAG_ANY_NUMERIC)) {
-            setBaseAttributeValue(AttributeType.MAX_HP, tag.getFloat("maxHp"));
+        ecsEntityId = tag.getLongOr("EcsEntityId", 0L);
+        if (tag.getDouble("maxHp").isPresent()) {
+            setBaseAttributeValue(AttributeType.MAX_HP, tag.getFloatOr("maxHp", 0.0F));
         }
-        if (tag.contains("moveSpeed", Tag.TAG_ANY_NUMERIC)) {
-            setBaseAttributeValue(AttributeType.MOVE_SPEED, tag.getFloat("moveSpeed"));
+        if (tag.getDouble("moveSpeed").isPresent()) {
+            setBaseAttributeValue(AttributeType.MOVE_SPEED, tag.getFloatOr("moveSpeed", 0.0F));
         }
-        if (tag.contains("spellPower", Tag.TAG_ANY_NUMERIC)) {
-            setBaseAttributeValue(AttributeType.SPELL_POWER, tag.getFloat("spellPower"));
+        if (tag.getDouble("spellPower").isPresent()) {
+            setBaseAttributeValue(AttributeType.SPELL_POWER, tag.getFloatOr("spellPower", 0.0F));
         }
-        if (tag.contains("workSpeed", Tag.TAG_ANY_NUMERIC)) {
-            setBaseAttributeValue(AttributeType.WORK_SPEED, tag.getFloat("workSpeed"));
+        if (tag.getDouble("workSpeed").isPresent()) {
+            setBaseAttributeValue(AttributeType.WORK_SPEED, tag.getFloatOr("workSpeed", 0.0F));
         }
-        if (tag.contains("spellSpeed", Tag.TAG_ANY_NUMERIC)) {
-            setBaseAttributeValue(AttributeType.SPELL_SPEED, tag.getFloat("spellSpeed"));
+        if (tag.getDouble("spellSpeed").isPresent()) {
+            setBaseAttributeValue(AttributeType.SPELL_SPEED, tag.getFloatOr("spellSpeed", 0.0F));
         }
-        if (tag.contains("armorValue", Tag.TAG_ANY_NUMERIC)) {
-            setBaseAttributeValue(AttributeType.ARMOR_VALUE, tag.getFloat("armorValue"));
+        if (tag.getDouble("armorValue").isPresent()) {
+            setBaseAttributeValue(AttributeType.ARMOR_VALUE, tag.getFloatOr("armorValue", 0.0F));
         }
-        if (tag.contains("maxMana", Tag.TAG_ANY_NUMERIC)) {
-            setBaseAttributeValue(AttributeType.MAX_MANA, tag.getFloat("maxMana"));
+        if (tag.getDouble("maxMana").isPresent()) {
+            setBaseAttributeValue(AttributeType.MAX_MANA, tag.getFloatOr("maxMana", 0.0F));
         }
         Map<String, Integer> cds = new HashMap<>();
         if (tag.contains("magicCooldowns")) {
-            CompoundTag mc = tag.getCompound("magicCooldowns");
-            for (String key : mc.getAllKeys()) {
-                cds.put(key, mc.getInt(key));
+            CompoundTag mc = tag.getCompoundOrEmpty("magicCooldowns");
+            for (String key : mc.keySet()) {
+                cds.put(key, mc.getIntOr(key, 0));
             }
         }
-        magic.load(tag.getFloat("currentMana"), tag.getInt("manaRegenAccum"),
-                tag.getInt("spellLockTicks"), tag.getBoolean("manaSeeded"), cds);
-        regenCooldown = tag.getInt("regenCooldown");
-        regenAccum = tag.getInt("regenAccum");
-        hasDefaultWand = tag.getBoolean("hasDefaultWand");
-        peaceMode = tag.getBoolean("PeaceMode");
-        followMode = tag.getBoolean("FollowMode");
+        magic.load(tag.getFloatOr("currentMana", 0.0F), tag.getIntOr("manaRegenAccum", 0),
+                tag.getIntOr("spellLockTicks", 0), tag.getBooleanOr("manaSeeded", false), cds);
+        regenCooldown = tag.getIntOr("regenCooldown", 0);
+        regenAccum = tag.getIntOr("regenAccum", 0);
+        hasDefaultWand = tag.getBooleanOr("hasDefaultWand", false);
+        peaceMode = tag.getBooleanOr("PeaceMode", false);
+        followMode = tag.getBooleanOr("FollowMode", false);
         if (tag.contains("PickupItems")) {
-            pickupItems = tag.getBoolean("PickupItems");
+            pickupItems = tag.getBooleanOr("PickupItems", false);
         }
         if (tag.contains("AutoPickupItems")) {
-            autoPickupItems = tag.getBoolean("AutoPickupItems");
+            autoPickupItems = tag.getBooleanOr("AutoPickupItems", false);
         }
-        if (tag.hasUUID("FollowerUuid")) {
-            followerUuid = tag.getUUID("FollowerUuid");
+        if (tag.read("FollowerUuid", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+            followerUuid = tag.read("FollowerUuid", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
         } else {
             followerUuid = null;
         }
         // 旧存档迁移：1.10.6 之前盔甲存于自定义 armorInventory tag。vanilla 槽（ArmorItems）
         // 已由 super 读出；若 vanilla 槽全空且旧 tag 存在，暂存待 onAddedToLevel 用 setItemSlot
         // 写入（加载期不直接 setItemSlot，与 vanilla 加载顺序一致）。
-        if (tag.contains("armorInventory", Tag.TAG_LIST)) {
+        if (tag.getList("armorInventory").isPresent()) {
             boolean vanillaSlotsEmpty = true;
             for (int i = 0; i < ARMOR_SLOT_COUNT; i++) {
                 if (!getItemBySlot(ARMOR_VANILLA_SLOTS[i]).isEmpty()) {
@@ -2011,11 +2014,11 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
                 }
             }
             if (vanillaSlotsEmpty) {
-                ListTag armorList = tag.getList("armorInventory", Tag.TAG_COMPOUND);
+                ListTag armorList = tag.getListOrEmpty("armorInventory");
                 pendingArmorMigration.clear();
                 for (int i = 0; i < ARMOR_SLOT_COUNT && i < armorList.size(); i++) {
                     pendingArmorMigration.add(
-                            ItemStack.parseOptional(registryAccess(), armorList.getCompound(i)));
+                            ItemStack.parseOptional(registryAccess(), armorList.getCompoundOrEmpty(i)));
                 }
             }
         }
@@ -2023,46 +2026,46 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         // （B 阶段决策），组件留空 → onAddedToLevel 种默认 beam+meteor，策略回出厂 balanced/未配置。
         if (tag.contains("spellbookEquip")) {
             spellbookLoaded = true;
-            CompoundTag equipTag = tag.getCompound("spellbookEquip");
+            CompoundTag equipTag = tag.getCompoundOrEmpty("spellbookEquip");
             for (String cat : EquippedMagicComponent.CATEGORIES) {
-                if (equipTag.contains(cat, Tag.TAG_LIST)) {
-                    ListTag slot = equipTag.getList(cat, Tag.TAG_STRING);
+                if (equipTag.getList(cat).isPresent()) {
+                    ListTag slot = equipTag.getListOrEmpty(cat);
                     for (int i = 0; i < slot.size(); i++) {
-                        EquippedMagicComponent.SpellEntry entry = EquippedMagicComponent.SpellEntry.parse(slot.getString(i));
+                        EquippedMagicComponent.SpellEntry entry = EquippedMagicComponent.SpellEntry.parse(slot.getStringOr(i, ""));
                         if (!entry.id().isBlank()) {
                             equippedMagic.equip(cat, entry);
                         }
                     }
                 }
             }
-            castStrategy.setPreset(tag.getString("castStrategyPreset"));
+            castStrategy.setPreset(tag.getStringOr("castStrategyPreset", ""));
             if (tag.contains("castStrategyPriority")) {
-                ListTag pl = tag.getList("castStrategyPriority", Tag.TAG_STRING);
+                ListTag pl = tag.getListOrEmpty("castStrategyPriority");
                 if (!pl.isEmpty()) {
                     List<String> pri = new ArrayList<>(pl.size());
                     for (int i = 0; i < pl.size(); i++) {
-                        pri.add(pl.getString(i));
+                        pri.add(pl.getStringOr(i, ""));
                     }
                     castStrategy.setCustomPriority(pri);
                 }
             }
             if (tag.contains("castStrategyConfigured")) {
-                castStrategy.setConfigured(tag.getBoolean("castStrategyConfigured"));
+                castStrategy.setConfigured(tag.getBooleanOr("castStrategyConfigured", false));
             } else {
-                castStrategy.setConfigured("CUSTOM".equals(tag.getString("castStrategyPreset")));
+                castStrategy.setConfigured("CUSTOM".equals(tag.getStringOr("castStrategyPreset", "")));
             }
         }
-        if (tag.hasUUID("colonyId")) {
-            colonyId = tag.getUUID("colonyId");
+        if (tag.read("colonyId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+            colonyId = tag.read("colonyId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
         }
         if (tag.contains("npcLevel")) {
-            level = Math.max(1, tag.getInt("npcLevel"));
+            level = Math.max(1, tag.getIntOr("npcLevel", 0));
         }
-        if (tag.hasUUID("homeHutId")) {
-            homeHutId = tag.getUUID("homeHutId");
+        if (tag.read("homeHutId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+            homeHutId = tag.read("homeHutId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
         }
-        if (tag.contains("Inventory", Tag.TAG_LIST)) {
-            this.inventory.fromTag(tag.getList("Inventory", Tag.TAG_COMPOUND), registryAccess());
+        if (tag.getList("Inventory").isPresent()) {
+            this.inventory.fromItemList(input.listOrEmpty("Inventory", ItemStack.CODEC));
         }
     }
 

@@ -131,10 +131,10 @@ public final class ParticleService {
     /** 单个爆花：彩色爆花（不用原版 EXPLOSION_EMITTER，爆炸闪屏太大）。 */
     private static void burstOne(ServerLevel level, Vec3 base,
                                  double scatterX, double scatterY, double scatterZ) {
-        double bx = base.x + (level.random.nextDouble() - 0.5) * scatterX;
-        double by = base.y + level.random.nextDouble() * scatterY;
-        double bz = base.z + (level.random.nextDouble() - 0.5) * scatterZ;
-        float[] col = FIREWORK_COLORS[level.random.nextInt(FIREWORK_COLORS.length)];
+        double bx = base.x + (level.getRandom().nextDouble() - 0.5) * scatterX;
+        double by = base.y + level.getRandom().nextDouble() * scatterY;
+        double bz = base.z + (level.getRandom().nextDouble() - 0.5) * scatterZ;
+        float[] col = FIREWORK_COLORS[level.getRandom().nextInt(FIREWORK_COLORS.length)];
         burstColored(level, new Vec3(bx, by, bz), col[0], col[1], col[2], 18, 0.16f, 30, false);
     }
 

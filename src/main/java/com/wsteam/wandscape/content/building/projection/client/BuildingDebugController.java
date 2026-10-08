@@ -98,7 +98,7 @@ public final class BuildingDebugController {
         // Keep the previous building visible while this new request is in flight.
         BuildingDebugClientState.debouncedClear();
 
-        PacketDistributor.sendToServer(new BuildingDebugRequestPacket(hitPos));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new BuildingDebugRequestPacket(hitPos));
         Log.info(TAG, "[Debug] Sent request: building={} at {}", buildingId, hitPos);
     }
 

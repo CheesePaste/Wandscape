@@ -13,7 +13,7 @@ import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
@@ -33,7 +33,7 @@ public final class NpcDeathHandler {
 
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
-        if (event.getEntity().level().isClientSide) return;
+        if (event.getEntity().level().isClientSide()) return;
         if (!(event.getEntity() instanceof WandscapeNpc npc)) return;
         if (npc.isRemoved()) return;
         // 敌对测试法师等非小镇 NPC 不留死亡记录（不被复活魔法找回）

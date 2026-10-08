@@ -98,7 +98,7 @@ public class EvilMage extends WandscapeNpc implements Enemy {
 
     @Override
     public void onAddedToLevel() {
-        if (!level().isClientSide && !hasCustomName()) {
+        if (!level().isClientSide() && !hasCustomName()) {
             setCustomName(Component.translatable("entity.wandscape.evil_mage"));
             setCustomNameVisible(true);
         }

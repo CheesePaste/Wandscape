@@ -121,30 +121,30 @@ public record CraftingStationPacket(BlockPos stationPos, ListTag recipes, String
     public List<RecipeEntry> entries() {
         List<RecipeEntry> result = new ArrayList<>();
         for (int i = 0; i < recipes.size(); i++) {
-            CompoundTag tag = recipes.getCompound(i);
-            String id = tag.getString("id");
-            String type = tag.contains("type") ? tag.getString("type") : "wand";
-            String output = tag.getString("output");
-            CompoundTag nbt = tag.contains("nbt") ? tag.getCompound("nbt") : null;
+            CompoundTag tag = recipes.getCompoundOrEmpty(i);
+            String id = tag.getStringOr("id", "");
+            String type = tag.contains("type") ? tag.getStringOr("type", "") : "wand";
+            String output = tag.getStringOr("output", "");
+            CompoundTag nbt = tag.contains("nbt") ? tag.getCompoundOrEmpty("nbt") : null;
             List<String> extraInputs = new ArrayList<>();
             if (tag.contains("extra_inputs")) {
-                ListTag extra = tag.getList("extra_inputs", Tag.TAG_STRING);
+                ListTag extra = tag.getListOrEmpty("extra_inputs");
                 for (int j = 0; j < extra.size(); j++) {
-                    extraInputs.add(extra.getString(j));
+                    extraInputs.add(extra.getStringOr(j, ""));
                 }
             }
             Map<ElementType, Long> cost = new LinkedHashMap<>();
-            CompoundTag costTag = tag.getCompound("cost");
-            for (String key : costTag.getAllKeys()) {
-                cost.put(ElementType.valueOf(key.toUpperCase()), costTag.getLong(key));
+            CompoundTag costTag = tag.getCompoundOrEmpty("cost");
+            for (String key : costTag.keySet()) {
+                cost.put(ElementType.valueOf(key.toUpperCase()), costTag.getLongOr(key, 0L));
             }
-            int maxAffordable = tag.getInt("max_affordable");
-            String lockedReason = tag.getString("locked_reason");
+            int maxAffordable = tag.getIntOr("max_affordable", 0);
+            String lockedReason = tag.getStringOr("locked_reason", "");
             // Read unlock requirement from NBT (serialised by from() on the server)
             RecipeUnlockRequirement unlockReq = RecipeUnlockRequirement.NONE;
             if (tag.contains("unlock_requirement")) {
-                CompoundTag urTag = tag.getCompound("unlock_requirement");
-                int level = urTag.contains("min_colony_level") ? urTag.getInt("min_colony_level") : 1;
+                CompoundTag urTag = tag.getCompoundOrEmpty("unlock_requirement");
+                int level = urTag.contains("min_colony_level") ? urTag.getIntOr("min_colony_level", 0) : 1;
                 unlockReq = new RecipeUnlockRequirement(level);
             }
             result.add(new RecipeEntry(id, type, output, nbt, extraInputs, cost,
@@ -199,8 +199,8 @@ public record CraftingStationPacket(BlockPos stationPos, ListTag recipes, String
     static CraftingStationPacket read(RegistryFriendlyByteBuf buf) {
         CompoundTag wrapper = buf.readNbt();
         if (wrapper == null) return new CraftingStationPacket(BlockPos.ZERO, new ListTag(), "");
-        BlockPos pos = BlockPos.of(wrapper.getLong("pos"));
-        String creator = wrapper.getString("creator");
-        return new CraftingStationPacket(pos, wrapper.getList("recipes", Tag.TAG_COMPOUND), creator);
+        BlockPos pos = BlockPos.of(wrapper.getLongOr("pos", 0L));
+        String creator = wrapper.getStringOr("creator", "");
+        return new CraftingStationPacket(pos, wrapper.getListOrEmpty("recipes"), creator);
     }
 }

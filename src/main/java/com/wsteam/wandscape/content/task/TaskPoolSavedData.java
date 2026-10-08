@@ -15,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import javax.annotation.Nullable;
 import java.io.ByteArrayInputStream;
@@ -65,9 +66,12 @@ public final class TaskPoolSavedData extends SavedData {
     public static TaskPoolSavedData getOrCreate(
             net.minecraft.server.level.ServerLevel level, GlobalTaskPool pool) {
         return level.getDataStorage().computeIfAbsent(
-                new Factory<>(() -> new TaskPoolSavedData(pool),
-                        (tag, registries) -> load(pool, tag, level)),
-                DATA_NAME);
+                new SavedDataType<>(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+                        dataLevel -> new TaskPoolSavedData(pool),
+                        dataLevel -> CompoundTag.CODEC.xmap(
+                                tag -> load(pool, tag, level),
+                                data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(dataLevel).registryAccess()))));
     }
 
     /** Signal that task state has changed and a save is needed. */
@@ -79,7 +83,6 @@ public final class TaskPoolSavedData extends SavedData {
     // NBT save
     // ================================================================
 
-    @Override
     public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         for (GlobalTask task : pool.getPersistableTasks()) {
@@ -111,7 +114,7 @@ public final class TaskPoolSavedData extends SavedData {
         // Building attribution: needed after restart so a restored head task knows
         // which building it belongs to (lease release / duplicate-construction guard).
         if (task.buildingId != null) {
-            tag.putUUID("bid", task.buildingId);
+            tag.store("bid", net.minecraft.core.UUIDUtil.CODEC, task.buildingId);
         }
         tag.putBoolean("head", task.isBuildingHead);
 
@@ -152,11 +155,11 @@ public final class TaskPoolSavedData extends SavedData {
     // ================================================================
 
     private static TaskPoolSavedData load(GlobalTaskPool pool, CompoundTag tag, @Nullable net.minecraft.server.level.ServerLevel level) {
-        ListTag list = tag.getList("tasks", Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty("tasks");
         int loaded = 0;
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag t = list.getCompound(i);
-            long originalId = t.getLong("id");
+            CompoundTag t = list.getCompoundOrEmpty(i);
+            long originalId = t.getLongOr("id", 0L);
             GlobalTask task = taskFromNbt(t, pool, originalId, level);
             if (task != null) {
                 pool.addLoadedTask(task, originalId);
@@ -164,7 +167,7 @@ public final class TaskPoolSavedData extends SavedData {
             }
         }
         if (tag.contains("nextId")) {
-            long savedNextId = tag.getLong("nextId");
+            long savedNextId = tag.getLongOr("nextId", 0L);
             if (savedNextId > pool.getNextTaskId()) {
                 pool.setNextTaskId(savedNextId);
             }
@@ -176,15 +179,15 @@ public final class TaskPoolSavedData extends SavedData {
     @Nullable
     private static GlobalTask taskFromNbt(CompoundTag tag, GlobalTaskPool pool, long originalId,
                                           @Nullable net.minecraft.server.level.ServerLevel level) {
-        String blueprintId = tag.getString("bp");
+        String blueprintId = tag.getStringOr("bp", "");
         if (blueprintId.isEmpty()) return null;
 
         // Reconstruct taskParams. Compressed params first (gzip'd during save), then plain strings.
         Map<String, JsonElement> taskParams = new HashMap<>();
         if (tag.contains("params_c")) {
-            CompoundTag compressed = tag.getCompound("params_c");
-            for (String key : compressed.getAllKeys()) {
-                byte[] data = compressed.getByteArray(key);
+            CompoundTag compressed = tag.getCompoundOrEmpty("params_c");
+            for (String key : compressed.keySet()) {
+                byte[] data = compressed.getByteArray(key).orElseGet(() -> new byte[0]);
                 try {
                     taskParams.put(key, tryParseJson(ungzip(data)));
                 } catch (IOException e) {
@@ -194,9 +197,9 @@ public final class TaskPoolSavedData extends SavedData {
             }
         }
         if (tag.contains("params")) {
-            CompoundTag paramsTag = tag.getCompound("params");
-            for (String key : paramsTag.getAllKeys()) {
-                String raw = paramsTag.getString(key);
+            CompoundTag paramsTag = tag.getCompoundOrEmpty("params");
+            for (String key : paramsTag.keySet()) {
+                String raw = paramsTag.getStringOr(key, "");
                 // Parse via Gson to preserve JSON structure
                 taskParams.put(key, tryParseJson(raw));
             }
@@ -208,7 +211,7 @@ public final class TaskPoolSavedData extends SavedData {
             if (buildingSd != null) {
                 java.util.UUID bid = null;
                 if (tag.contains("bid")) {
-                    bid = tag.getUUID("bid");
+                    bid = tag.read("bid", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
                 } else if (taskParams.containsKey("building_id")) {
                     try {
                         bid = java.util.UUID.fromString(taskParams.get("building_id").getAsString());
@@ -223,7 +226,7 @@ public final class TaskPoolSavedData extends SavedData {
         }
 
         // Recompile from blueprint
-        String stateName = tag.getString("state");
+        String stateName = tag.getStringOr("state", "");
         TaskState state;
         try {
             state = TaskState.valueOf(stateName);
@@ -236,8 +239,8 @@ public final class TaskPoolSavedData extends SavedData {
         }
         // Old INTERRUPTED state (removed) — caught by catch block above, maps to PENDING_ASSIGN
 
-        int stepIndex = tag.getInt("step");
-        int priority = tag.getInt("priority");
+        int stepIndex = tag.getIntOr("step", 0);
+        int priority = tag.getIntOr("priority", 0);
 
         // Recompile the blueprint to get TaskSequence, requirements, triggers.
         // Use the ORIGINAL id so the task's id field always matches its pool key —
@@ -256,13 +259,13 @@ public final class TaskPoolSavedData extends SavedData {
                 // Restore mid-channel crafting checkpoint so the craft resumes,
                 // not restarts, after a reload.
                 if (tag.contains("chan_rem")) {
-                    task.channelRemainingTicks = tag.getInt("chan_rem");
+                    task.channelRemainingTicks = tag.getIntOr("chan_rem", 0);
                 }
 
                 // Restore building attribution (see taskToNbt).
                 if (tag.contains("bid")) {
-                    task.buildingId = tag.getUUID("bid");
-                    task.isBuildingHead = tag.getBoolean("head");
+                    task.buildingId = tag.read("bid", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+                    task.isBuildingHead = tag.getBooleanOr("head", false);
                 }
 
                 // Restore awaitingResource
@@ -271,9 +274,9 @@ public final class TaskPoolSavedData extends SavedData {
                     Tag awaitTag = tag.get("await");
                     if (awaitTag instanceof ListTag listTag) {
                         for (int j = 0; j < listTag.size(); j++) {
-                            CompoundTag entryTag = listTag.getCompound(j);
-                            String resId = entryTag.getString("id");
-                            int amt = entryTag.getInt("amt");
+                            CompoundTag entryTag = listTag.getCompoundOrEmpty(j);
+                            String resId = entryTag.getStringOr("id", "");
+                            int amt = entryTag.getIntOr("amt", 0);
                             if (!resId.isEmpty() && amt > 0) {
                                 awaitList.add(new ResourceStack(new ResourceId(resId), amt));
                             }

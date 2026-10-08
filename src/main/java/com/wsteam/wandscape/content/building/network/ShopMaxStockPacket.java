@@ -47,7 +47,7 @@ public record ShopMaxStockPacket(UUID buildingId, BlockPos buildingPos,
         // Send refreshed shop data back to player
         Map<String, Integer> stock = manager.getStock(packet.buildingId);
         Map<String, Integer> maxStocks = manager.getAllMaxStocks(packet.buildingId);
-        String creator = resolveCreator(packet.buildingPos, player.serverLevel());
+        String creator = resolveCreator(packet.buildingPos, player.level());
         var refresh = new ShopOpenPacket(packet.buildingPos, packet.colonyId,
                 packet.buildingId, creator, stock, maxStocks);
         PacketDistributor.sendToPlayer(player, refresh);
@@ -68,9 +68,9 @@ public record ShopMaxStockPacket(UUID buildingId, BlockPos buildingPos,
 
     static void write(RegistryFriendlyByteBuf buf, ShopMaxStockPacket pkt) {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("building", pkt.buildingId);
+        tag.store("building", net.minecraft.core.UUIDUtil.CODEC, pkt.buildingId);
         tag.putLong("pos", pkt.buildingPos.asLong());
-        tag.putUUID("colony", pkt.colonyId);
+        tag.store("colony", net.minecraft.core.UUIDUtil.CODEC, pkt.colonyId);
         tag.putString("item", pkt.itemId);
         tag.putInt("max", pkt.newMax);
         buf.writeNbt(tag);
@@ -83,10 +83,10 @@ public record ShopMaxStockPacket(UUID buildingId, BlockPos buildingPos,
                     new UUID(0, 0), "", 0);
         }
         return new ShopMaxStockPacket(
-                tag.getUUID("building"),
-                BlockPos.of(tag.getLong("pos")),
-                tag.getUUID("colony"),
-                tag.getString("item"),
-                tag.getInt("max"));
+                tag.read("building", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                BlockPos.of(tag.getLongOr("pos", 0L)),
+                tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.getStringOr("item", ""),
+                tag.getIntOr("max", 0));
     }
 }

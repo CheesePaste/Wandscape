@@ -56,8 +56,8 @@ public final class ScepterInteractHandler {
         // 两端一致取消：服务端执行业务，客户端保证预测表现同步
         Level level = event.getLevel();
         event.setCanceled(true);
-        event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
-        if (!level.isClientSide && event.getEntity() instanceof ServerPlayer sp) {
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (!level.isClientSide() && event.getEntity() instanceof ServerPlayer sp) {
             if (omni && sneak) {
                 OmniScepterItem.cycleMode(sp, held, event.getHand());
             } else {

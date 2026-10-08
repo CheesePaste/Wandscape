@@ -34,7 +34,7 @@ public record TownHallTouristSpawnPacket(UUID colonyId, boolean enabled) impleme
             return;
         }
         player.getServer().execute(() -> {
-            ColonySavedData csd = ColonySavedData.getOrCreate(player.serverLevel());
+            ColonySavedData csd = ColonySavedData.getOrCreate(player.level());
             csd.setTouristSpawningEnabled(packet.colonyId, packet.enabled);
         });
     }

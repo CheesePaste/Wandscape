@@ -110,7 +110,7 @@ public final class TaskPanelSyncTracker {
     }
 
     public static TaskManagementSyncPacket buildSnapshot(World world, UUID colonyId, ServerPlayer player) {
-        var serverLevel = player.serverLevel();
+        var serverLevel = player.level();
         BuildingSavedData buildingData = BuildingSavedData.get(serverLevel);
         WarehouseApi warehouseApi = WandscapeApis.getWarehouseApiSilently();
 
@@ -533,7 +533,7 @@ public final class TaskPanelSyncTracker {
         if (itemOrRecipeId.startsWith("minecraft:") || itemOrRecipeId.startsWith("wandscape:")) {
             var rl = Identifier.tryParse(itemOrRecipeId);
             if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) {
-                return BuiltInRegistries.ITEM.get(rl).getDescription().getString();
+                return BuiltInRegistries.ITEM.getValue(rl).getDescription().getString();
             }
         }
         return formatResourceName(itemOrRecipeId);

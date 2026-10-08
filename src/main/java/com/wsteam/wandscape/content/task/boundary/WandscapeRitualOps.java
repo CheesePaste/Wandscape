@@ -341,9 +341,9 @@ public class WandscapeRitualOps implements RitualOps {
     /** 末影人传送式 PORTAL 爆点（环绕身体，16 粒）。 */
     private static void spawnPortalBurst(Level level, double x, double y, double z) {
         for (int i = 0; i < 16; i++) {
-            double ox = (level.random.nextDouble() - 0.5);
-            double oy = level.random.nextDouble() * 2.0;
-            double oz = (level.random.nextDouble() - 0.5);
+            double ox = (level.getRandom().nextDouble() - 0.5);
+            double oy = level.getRandom().nextDouble() * 2.0;
+            double oz = (level.getRandom().nextDouble() - 0.5);
             level.addParticle(ParticleTypes.PORTAL, x + ox, y + oy, z + oz, 0, 0, 0);
         }
     }

@@ -62,7 +62,7 @@ public final class ColonyLandProtectionHandler {
     }
 
     @SubscribeEvent
-    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+    public static void onBlockBreak(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
         if (event.getPlayer() instanceof ServerPlayer player
                 && protect((ServerLevel) event.getLevel(), event.getPos(), player, "方块")) {
             event.setCanceled(true);

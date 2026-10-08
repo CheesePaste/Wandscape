@@ -194,15 +194,15 @@ public class Wandscape {
     /** 仓库容器菜单（玩家槽 vanilla + 仓库只读槽，见 warehouse/WarehouseMenu）。 */
     public static final DeferredHolder<MenuType<?>, MenuType<WarehouseMenu>> WAREHOUSE_MENU =
             MENUS.register("warehouse", () ->
-                    new MenuType<>(WarehouseMenu::new, FeatureFlags.VANILLA_SET));
+                    new MenuType<>(WarehouseMenu::new, FeatureFlags.DEFAULT_FLAGS));
     /** NPC 装备容器菜单（4 盔甲 + 1 法杖 + 玩家槽，见 npc/NpcMenu）。 */
     public static final DeferredHolder<MenuType<?>, MenuType<NpcMenu>> NPC_MENU =
             MENUS.register("npc", () ->
-                    new MenuType<>(NpcMenu::new, FeatureFlags.VANILLA_SET));
+                    new MenuType<>(NpcMenu::new, FeatureFlags.DEFAULT_FLAGS));
     /** NPC 施法策略容器菜单（12 卷轴槽 + 玩家槽，见 npc/NpcStrategyMenu）。 */
     public static final DeferredHolder<MenuType<?>, MenuType<NpcStrategyMenu>> NPC_STRATEGY_MENU =
             MENUS.register("npc_strategy", () ->
-                    new MenuType<>(NpcStrategyMenu::new, FeatureFlags.VANILLA_SET));
+                    new MenuType<>(NpcStrategyMenu::new, FeatureFlags.DEFAULT_FLAGS));
     /** NPC 背包容器菜单（27 格法师背包 + 玩家槽，见 npc/NpcInventoryMenu）。 */
     public static final DeferredHolder<MenuType<?>, MenuType<NpcInventoryMenu>> NPC_INVENTORY_MENU =
             MENUS.register("npc_inventory", () ->
@@ -574,7 +574,7 @@ public class Wandscape {
         // Production recipe loader
         PRODUCTION_RECIPE_LOADER = new ProductionRecipeLoader(DATA_LOADER, ELEMENT_MAPPING_LOADER);
 
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
             WandscapeClient.init(modEventBus, modContainer);
         }
     }

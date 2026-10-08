@@ -9,6 +9,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -36,7 +37,12 @@ public class TavernRecruitStorage extends SavedData {
 
     public static TavernRecruitStorage getOrCreate(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
-                new Factory<>(TavernRecruitStorage::new, TavernRecruitStorage::load), DATA_NAME);
+                new SavedDataType<>(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+                        dataLevel -> new TavernRecruitStorage(),
+                        dataLevel -> CompoundTag.CODEC.xmap(
+                                tag -> load(tag, java.util.Objects.requireNonNull(dataLevel).registryAccess()),
+                                data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(dataLevel).registryAccess()))));
     }
 
     /** Add a mage resume to the colony's recruitment list. Evicts oldest if over capacity. */
@@ -122,43 +128,42 @@ public class TavernRecruitStorage extends SavedData {
 
     static TavernRecruitStorage load(CompoundTag tag, HolderLookup.Provider provider) {
         TavernRecruitStorage storage = new TavernRecruitStorage();
-        ListTag colonies = tag.getList(TAG_COLONIES, Tag.TAG_COMPOUND);
+        ListTag colonies = tag.getListOrEmpty(TAG_COLONIES);
         for (int i = 0; i < colonies.size(); i++) {
-            CompoundTag colonyTag = colonies.getCompound(i);
-            UUID colonyId = colonyTag.getUUID(TAG_COLONY_ID);
-            ListTag resumesTag = colonyTag.getList(TAG_RESUMES, Tag.TAG_COMPOUND);
+            CompoundTag colonyTag = colonies.getCompoundOrEmpty(i);
+            UUID colonyId = colonyTag.read(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+            ListTag resumesTag = colonyTag.getListOrEmpty(TAG_RESUMES);
             List<MageResume> resumes = new ArrayList<>();
             for (int j = 0; j < resumesTag.size(); j++) {
-                CompoundTag rt = resumesTag.getCompound(j);
+                CompoundTag rt = resumesTag.getCompoundOrEmpty(j);
                 resumes.add(new MageResume(
-                        rt.getString(TAG_NAME),
-                        rt.getInt(TAG_LEVEL),
-                        rt.getFloat(TAG_MAX_HP),
-                        rt.getFloat(TAG_MOVE_SPEED),
-                        rt.getFloat(TAG_SPELL_POWER),
-                        rt.getFloat(TAG_WORK_SPEED),
-                        rt.getFloat(TAG_SPELL_SPEED),
-                        rt.getFloat(TAG_ARMOR_VALUE),
-                        rt.getFloat(TAG_MAX_MANA),
-                        rt.getInt(TAG_SKIN_VARIANT),
-                        rt.getLong(TAG_TIMESTAMP)));
+                        rt.getStringOr(TAG_NAME, ""),
+                        rt.getIntOr(TAG_LEVEL, 0),
+                        rt.getFloatOr(TAG_MAX_HP, 0.0F),
+                        rt.getFloatOr(TAG_MOVE_SPEED, 0.0F),
+                        rt.getFloatOr(TAG_SPELL_POWER, 0.0F),
+                        rt.getFloatOr(TAG_WORK_SPEED, 0.0F),
+                        rt.getFloatOr(TAG_SPELL_SPEED, 0.0F),
+                        rt.getFloatOr(TAG_ARMOR_VALUE, 0.0F),
+                        rt.getFloatOr(TAG_MAX_MANA, 0.0F),
+                        rt.getIntOr(TAG_SKIN_VARIANT, 0),
+                        rt.getLongOr(TAG_TIMESTAMP, 0L)));
             }
             storage.colonyResumes.put(colonyId, resumes);
         }
-        ListTag counts = tag.getList(TAG_RECRUIT_COUNTS, Tag.TAG_COMPOUND);
+        ListTag counts = tag.getListOrEmpty(TAG_RECRUIT_COUNTS);
         for (int i = 0; i < counts.size(); i++) {
-            CompoundTag ct = counts.getCompound(i);
-            storage.recruitCounts.put(ct.getUUID(TAG_COLONY_ID), ct.getInt(TAG_RECRUIT_COUNT));
+            CompoundTag ct = counts.getCompoundOrEmpty(i);
+            storage.recruitCounts.put(ct.read(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), ct.getIntOr(TAG_RECRUIT_COUNT, 0));
         }
         return storage;
     }
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag colonies = new ListTag();
         for (var entry : colonyResumes.entrySet()) {
             CompoundTag colonyTag = new CompoundTag();
-            colonyTag.putUUID(TAG_COLONY_ID, entry.getKey());
+            colonyTag.store(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             ListTag resumesTag = new ListTag();
             for (MageResume r : entry.getValue()) {
                 CompoundTag rt = new CompoundTag();
@@ -182,7 +187,7 @@ public class TavernRecruitStorage extends SavedData {
         ListTag counts = new ListTag();
         for (var entry : recruitCounts.entrySet()) {
             CompoundTag ct = new CompoundTag();
-            ct.putUUID(TAG_COLONY_ID, entry.getKey());
+            ct.store(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             ct.putInt(TAG_RECRUIT_COUNT, entry.getValue());
             counts.add(ct);
         }

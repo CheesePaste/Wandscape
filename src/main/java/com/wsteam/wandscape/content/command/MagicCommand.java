@@ -93,7 +93,7 @@ public final class MagicCommand {
     private static int clearCooldowns(CommandContext<CommandSourceStack> ctx) {
         try {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
-            ServerLevel level = player.serverLevel();
+            ServerLevel level = player.level();
             List<WandscapeNpc> npcs = level.getEntitiesOfClass(
                     WandscapeNpc.class, player.getBoundingBox().inflate(64.0));
             int count = 0;
@@ -118,7 +118,7 @@ public final class MagicCommand {
     private static int fillMana(CommandContext<CommandSourceStack> ctx) {
         try {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
-            ServerLevel level = player.serverLevel();
+            ServerLevel level = player.level();
             List<WandscapeNpc> npcs = level.getEntitiesOfClass(
                     WandscapeNpc.class, player.getBoundingBox().inflate(64.0));
             int count = 0;

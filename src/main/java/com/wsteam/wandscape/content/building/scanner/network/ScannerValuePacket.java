@@ -47,7 +47,7 @@ public record ScannerValuePacket(BlockPos pos) implements CustomPacketPayload {
 
     public static void handleServer(ScannerValuePacket packet, ServerPlayer player) {
         if (player == null) return;
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         BlockEntity be = level.getBlockEntity(packet.pos);
         if (!(be instanceof CreativeScannerBlockEntity scanner)) {
             Log.warn(TAG, "No scanner BE at {}", packet.pos);

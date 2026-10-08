@@ -8,6 +8,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.Map;
 import java.util.UUID;
@@ -36,8 +37,12 @@ public final class TouristSimRegistry extends SavedData {
 
     public static TouristSimRegistry getOrCreate(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
-                new Factory<>(TouristSimRegistry::new, TouristSimRegistry::load),
-                DATA_NAME);
+                new SavedDataType<>(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+                        dataLevel -> new TouristSimRegistry(),
+                        dataLevel -> CompoundTag.CODEC.xmap(
+                                tag -> load(tag, java.util.Objects.requireNonNull(dataLevel).registryAccess()),
+                                data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(dataLevel).registryAccess()))));
     }
 
     // ---- Registry accessors ----
@@ -67,7 +72,6 @@ public final class TouristSimRegistry extends SavedData {
 
     // ---- NBT save/load ----
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         for (TouristShadow shadow : shadows.values()) {
@@ -80,10 +84,10 @@ public final class TouristSimRegistry extends SavedData {
 
     private static TouristSimRegistry load(CompoundTag tag, HolderLookup.Provider registries) {
         TouristSimRegistry registry = new TouristSimRegistry();
-        if (tag.contains("shadows", Tag.TAG_LIST)) {
-            ListTag list = tag.getList("shadows", Tag.TAG_COMPOUND);
+        if (tag.getList("shadows").isPresent()) {
+            ListTag list = tag.getListOrEmpty("shadows");
             for (int i = 0; i < list.size(); i++) {
-                TouristShadow shadow = TouristShadow.load(list.getCompound(i));
+                TouristShadow shadow = TouristShadow.load(list.getCompoundOrEmpty(i));
                 if (shadow.getTouristId() != null) {
                     registry.shadows.put(shadow.getTouristId(), shadow);
                 }

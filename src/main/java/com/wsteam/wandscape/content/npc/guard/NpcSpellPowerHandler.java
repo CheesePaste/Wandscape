@@ -70,7 +70,7 @@ public final class NpcSpellPowerHandler {
 
     @SubscribeEvent
     public static void onLivingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity().level().isClientSide) return;
+        if (event.getEntity().level().isClientSide()) return;
         if (!(event.getSource().getEntity() instanceof WandscapeNpc npc)) return;
         if (npc.isRemoved()) return;
         // 和平模式：不造成任何伤害（兜底，光束伤害入口另有门控；铁魔法持续引导中的残余施放也在此拦截）

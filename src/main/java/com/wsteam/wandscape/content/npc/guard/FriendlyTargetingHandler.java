@@ -23,7 +23,7 @@ public final class FriendlyTargetingHandler {
 
     @SubscribeEvent
     public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
-        if (event.getEntity().level().isClientSide) return;
+        if (event.getEntity().level().isClientSide()) return;
         LivingEntity target = event.getNewAboutToBeSetTarget();
         if (target == null) return;
         if (!WandscapeNpc.isMutuallyFriendly(event.getEntity(), target)) return;

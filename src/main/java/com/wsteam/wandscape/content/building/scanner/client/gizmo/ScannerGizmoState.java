@@ -213,7 +213,7 @@ public final class ScannerGizmoState {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) {
-            PacketDistributor.sendToServer(new ScannerSyncPacket(
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new ScannerSyncPacket(
                     scanner.getBlockPos(),
                     scanner.saveWithoutMetadata(mc.level.registryAccess())
             ));

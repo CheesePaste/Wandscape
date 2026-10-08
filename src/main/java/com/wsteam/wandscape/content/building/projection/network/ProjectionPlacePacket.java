@@ -103,7 +103,7 @@ public record ProjectionPlacePacket(
                 config.displayName(), packet.anchorPos,
                 player.getGameProfile().getName(), result.firstFree());
 
-        SoundService.playAt(player.serverLevel(), packet.anchorPos,
+        SoundService.playAt(player.level(), packet.anchorPos,
                 WandscapeSounds.BUILDING_PLACE, SoundSource.BLOCKS, 0.5f, 1.0f);
 
         // 4. Refresh the client's building-area cache so the newly placed

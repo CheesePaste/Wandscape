@@ -21,7 +21,7 @@ import java.util.function.BiFunction;
  * filters by resource path prefix, and our files are nested under
  * {@code data/wandscape/<category>/}, not {@code data/wandscape/} directly.
  */
-public class WandscapeDataLoader extends SimpleJsonResourceReloadListener {
+public class WandscapeDataLoader extends SimpleJsonResourceReloadListener<JsonElement> {
     private static final String TAG = "WandscapeDataLoader";
     private static final Gson GSON = new GsonBuilder().create();
 
@@ -41,7 +41,7 @@ public class WandscapeDataLoader extends SimpleJsonResourceReloadListener {
      * {@link #prepare(ResourceManager, ProfilerFiller)} to scan per-category.
      */
     public WandscapeDataLoader() {
-        super(GSON, "");
+        super(net.minecraft.util.ExtraCodecs.JSON, net.minecraft.resources.FileToIdConverter.json(""));
     }
 
     public <T> WandscapeDataRegistry<T> register(String category, BiFunction<String, JsonElement, T> parser) {
@@ -66,7 +66,8 @@ public class WandscapeDataLoader extends SimpleJsonResourceReloadListener {
         Map<Identifier, JsonElement> all = new HashMap<>();
         for (String cat : registries.keySet()) {
             Map<Identifier, JsonElement> catData = new HashMap<>();
-            scanDirectory(manager, cat, GSON, catData);
+            scanDirectory(manager, net.minecraft.resources.FileToIdConverter.json(cat),
+                    com.mojang.serialization.JsonOps.INSTANCE, net.minecraft.util.ExtraCodecs.JSON, catData);
             for (var entry : catData.entrySet()) {
                 Identifier newKey = Identifier.fromNamespaceAndPath(
                         entry.getKey().getNamespace(),

@@ -296,7 +296,7 @@ public final class TouristShadow implements TouristStateHost {
     // ── NBT ──
 
     public CompoundTag save(CompoundTag tag) {
-        tag.putUUID("id", touristId);
+        tag.store("id", net.minecraft.core.UUIDUtil.CODEC, touristId);
         tag.putString("name", touristName);
         tag.putInt("skin", skinVariant);
         tag.putBoolean("mage", mage);
@@ -313,7 +313,7 @@ public final class TouristShadow implements TouristStateHost {
         tag.putDouble("y", posY);
         tag.putDouble("z", posZ);
         if (commuteTarget != null) tag.putLong("commute", commuteTarget.asLong());
-        if (targetBuildingId != null) tag.putUUID("target", targetBuildingId);
+        if (targetBuildingId != null) tag.store("target", net.minecraft.core.UUIDUtil.CODEC, targetBuildingId);
         if (targetBuildingCategory != null) tag.putString("targetCat", targetBuildingCategory);
         tag.putInt("energy", energy);
         tag.putInt("level", level);
@@ -335,15 +335,15 @@ public final class TouristShadow implements TouristStateHost {
         tag.putInt("travelFund", travelFund);
         tag.putInt("lastAtmWithdrawTime", lastAtmWithdrawTime);
 
-        if (colonyId != null) tag.putUUID("colony", colonyId);
-        if (checkedInBuildingId != null) tag.putUUID("hotel", checkedInBuildingId);
+        if (colonyId != null) tag.store("colony", net.minecraft.core.UUIDUtil.CODEC, colonyId);
+        if (checkedInBuildingId != null) tag.store("hotel", net.minecraft.core.UUIDUtil.CODEC, checkedInBuildingId);
         tag.putInt("hotelCheckin", hotelCheckinTime);
         if (wakeUpPos != null) tag.putLong("wakeUpPos", wakeUpPos.asLong());
 
         ListTag visited = new ListTag();
         for (UUID id : visitedBuildings) {
             CompoundTag e = new CompoundTag();
-            e.putUUID("id", id);
+            e.store("id", net.minecraft.core.UUIDUtil.CODEC, id);
             visited.add(e);
         }
         tag.put("visited", visited);
@@ -370,81 +370,81 @@ public final class TouristShadow implements TouristStateHost {
 
     public static TouristShadow load(CompoundTag tag) {
         TouristShadow s = new TouristShadow();
-        s.touristId = tag.getUUID("id");
-        s.touristName = tag.getString("name");
-        s.skinVariant = tag.getInt("skin");
-        s.mage = tag.getBoolean("mage");
-        s.maxHp = tag.getFloat("maxHp");
-        s.moveSpeed = tag.getFloat("moveSpeed");
-        s.spellPower = tag.getFloat("spellPower");
-        s.workSpeed = tag.getFloat("workSpeed");
-        s.spellSpeed = tag.getFloat("spellSpeed");
-        s.armorValue = tag.getFloat("armorValue");
-        s.maxMana = tag.getFloat("maxMana");
-        s.mageResumeStored = tag.getBoolean("mageResume");
-        s.simTick = tag.getInt("simTick");
-        s.posX = tag.getDouble("x");
-        s.posY = tag.getDouble("y");
-        s.posZ = tag.getDouble("z");
-        s.commuteTarget = tag.contains("commute") ? BlockPos.of(tag.getLong("commute")) : null;
-        s.targetBuildingId = tag.hasUUID("target") ? tag.getUUID("target") : null;
-        s.targetBuildingCategory = tag.contains("targetCat") ? tag.getString("targetCat") : null;
-        s.energy = Math.clamp(tag.getInt("energy"), 0, com.wsteam.wandscape.Config.TOURIST_MAX_ENERGY.get());
-        s.level = Math.max(1, tag.getInt("level"));
-        s.wallet = Math.max(0, tag.getInt("wallet"));
-        s.initialWallet = Math.max(0, tag.getInt("initialWallet"));
+        s.touristId = tag.read("id", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+        s.touristName = tag.getStringOr("name", "");
+        s.skinVariant = tag.getIntOr("skin", 0);
+        s.mage = tag.getBooleanOr("mage", false);
+        s.maxHp = tag.getFloatOr("maxHp", 0.0F);
+        s.moveSpeed = tag.getFloatOr("moveSpeed", 0.0F);
+        s.spellPower = tag.getFloatOr("spellPower", 0.0F);
+        s.workSpeed = tag.getFloatOr("workSpeed", 0.0F);
+        s.spellSpeed = tag.getFloatOr("spellSpeed", 0.0F);
+        s.armorValue = tag.getFloatOr("armorValue", 0.0F);
+        s.maxMana = tag.getFloatOr("maxMana", 0.0F);
+        s.mageResumeStored = tag.getBooleanOr("mageResume", false);
+        s.simTick = tag.getIntOr("simTick", 0);
+        s.posX = tag.getDoubleOr("x", 0.0D);
+        s.posY = tag.getDoubleOr("y", 0.0D);
+        s.posZ = tag.getDoubleOr("z", 0.0D);
+        s.commuteTarget = tag.contains("commute") ? BlockPos.of(tag.getLongOr("commute", 0L)) : null;
+        s.targetBuildingId = tag.read("target", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("target", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+        s.targetBuildingCategory = tag.contains("targetCat") ? tag.getStringOr("targetCat", "") : null;
+        s.energy = Math.clamp(tag.getIntOr("energy", 0), 0, com.wsteam.wandscape.Config.TOURIST_MAX_ENERGY.get());
+        s.level = Math.max(1, tag.getIntOr("level", 0));
+        s.wallet = Math.max(0, tag.getIntOr("wallet", 0));
+        s.initialWallet = Math.max(0, tag.getIntOr("initialWallet", 0));
 
         // ── 三条需求条 / 活动 / 停留 / 总旅费（Block 2；旧档无 key 走字段默认）──
-        if (tag.contains("comfortNeed")) s.comfortNeed = Math.max(1, tag.getInt("comfortNeed"));
-        if (tag.contains("magicNeed")) s.magicNeed = Math.max(1, tag.getInt("magicNeed"));
-        if (tag.contains("wonderNeed")) s.wonderNeed = Math.max(1, tag.getInt("wonderNeed"));
-        s.comfortSat = Math.clamp(tag.getInt("comfortSat"), 0, s.comfortNeed);
-        s.magicSat = Math.clamp(tag.getInt("magicSat"), 0, s.magicNeed);
-        s.wonderSat = Math.clamp(tag.getInt("wonderSat"), 0, s.wonderNeed);
+        if (tag.contains("comfortNeed")) s.comfortNeed = Math.max(1, tag.getIntOr("comfortNeed", 0));
+        if (tag.contains("magicNeed")) s.magicNeed = Math.max(1, tag.getIntOr("magicNeed", 0));
+        if (tag.contains("wonderNeed")) s.wonderNeed = Math.max(1, tag.getIntOr("wonderNeed", 0));
+        s.comfortSat = Math.clamp(tag.getIntOr("comfortSat", 0), 0, s.comfortNeed);
+        s.magicSat = Math.clamp(tag.getIntOr("magicSat", 0), 0, s.magicNeed);
+        s.wonderSat = Math.clamp(tag.getIntOr("wonderSat", 0), 0, s.wonderNeed);
         if (tag.contains("currentActivity")) {
-            try { s.currentActivity = Activity.valueOf(tag.getString("currentActivity")); }
+            try { s.currentActivity = Activity.valueOf(tag.getStringOr("currentActivity", "")); }
             catch (IllegalArgumentException e) { s.currentActivity = null; }
         }
-        s.activityTicks = Math.max(0, tag.getInt("activityTicks"));
-        s.occupiedSpot = tag.getInt("occupiedSpot");
-        s.nightsStayed = Math.max(0, tag.getInt("nightsStayed"));
-        if (tag.contains("departureDeadline")) s.departureDeadline = tag.getLong("departureDeadline");
-        if (tag.contains("travelFund")) s.travelFund = Math.max(0, tag.getInt("travelFund"));
-        if (tag.contains("lastAtmWithdrawTime")) s.lastAtmWithdrawTime = tag.getInt("lastAtmWithdrawTime");
+        s.activityTicks = Math.max(0, tag.getIntOr("activityTicks", 0));
+        s.occupiedSpot = tag.getIntOr("occupiedSpot", 0);
+        s.nightsStayed = Math.max(0, tag.getIntOr("nightsStayed", 0));
+        if (tag.contains("departureDeadline")) s.departureDeadline = tag.getLongOr("departureDeadline", 0L);
+        if (tag.contains("travelFund")) s.travelFund = Math.max(0, tag.getIntOr("travelFund", 0));
+        if (tag.contains("lastAtmWithdrawTime")) s.lastAtmWithdrawTime = tag.getIntOr("lastAtmWithdrawTime", 0);
 
-        s.colonyId = tag.hasUUID("colony") ? tag.getUUID("colony") : null;
-        s.checkedInBuildingId = tag.hasUUID("hotel") ? tag.getUUID("hotel") : null;
-        s.hotelCheckinTime = tag.getInt("hotelCheckin");
-        s.wakeUpPos = tag.contains("wakeUpPos") ? BlockPos.of(tag.getLong("wakeUpPos")) : null;
+        s.colonyId = tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+        s.checkedInBuildingId = tag.read("hotel", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("hotel", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+        s.hotelCheckinTime = tag.getIntOr("hotelCheckin", 0);
+        s.wakeUpPos = tag.contains("wakeUpPos") ? BlockPos.of(tag.getLongOr("wakeUpPos", 0L)) : null;
 
-        if (tag.contains("visited", Tag.TAG_LIST)) {
-            ListTag visited = tag.getList("visited", Tag.TAG_COMPOUND);
+        if (tag.getList("visited").isPresent()) {
+            ListTag visited = tag.getListOrEmpty("visited");
             for (int i = 0; i < visited.size(); i++) {
-                CompoundTag e = visited.getCompound(i);
-                if (e.hasUUID("id")) s.visitedBuildings.add(e.getUUID("id"));
+                CompoundTag e = visited.getCompoundOrEmpty(i);
+                if (e.read("id", net.minecraft.core.UUIDUtil.CODEC).isPresent()) s.visitedBuildings.add(e.read("id", net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
             }
         }
 
-        if (tag.contains("visits", Tag.TAG_LIST)) {
-            ListTag visits = tag.getList("visits", Tag.TAG_COMPOUND);
+        if (tag.getList("visits").isPresent()) {
+            ListTag visits = tag.getListOrEmpty("visits");
             for (int i = 0; i < visits.size(); i++) {
-                CompoundTag vt = visits.getCompound(i);
-                int comfortDelta = vt.getInt("comfortDelta");
-                int magicDelta = vt.getInt("magicDelta");
-                int wonderDelta = vt.getInt("wonderDelta");
+                CompoundTag vt = visits.getCompoundOrEmpty(i);
+                int comfortDelta = vt.getIntOr("comfortDelta", 0);
+                int magicDelta = vt.getIntOr("magicDelta", 0);
+                int wonderDelta = vt.getIntOr("wonderDelta", 0);
                 s.recentVisits.add(new VisitMemory(
-                        vt.getString("buildingTypeId"),
-                        vt.getString("buildingDisplayName"),
-                        vt.getString("category"),
-                        vt.getLong("gameTime"),
+                        vt.getStringOr("buildingTypeId", ""),
+                        vt.getStringOr("buildingDisplayName", ""),
+                        vt.getStringOr("category", ""),
+                        vt.getLongOr("gameTime", 0L),
                         comfortDelta, magicDelta, wonderDelta,
-                        vt.getInt("energyDelta"),
-                        vt.getString("whatHappened"),
+                        vt.getIntOr("energyDelta", 0),
+                        vt.getStringOr("whatHappened", ""),
                         Emotion.fromDelta(comfortDelta + magicDelta + wonderDelta)));
             }
         }
 
-        s.arrivalTime = tag.getLong("arrival");
+        s.arrivalTime = tag.getLongOr("arrival", 0L);
         return s;
     }
 }

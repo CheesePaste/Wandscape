@@ -33,7 +33,7 @@ public class ScannerBlock extends CreativeScannerBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hitResult) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof ScannerBlockEntity scanner) {
                 ScannerClientHelper.openSurvivalScanner(scanner);

@@ -142,7 +142,7 @@ public record RoadPlacePacket(String presetId, BlockPos startPos, BlockPos endPo
         }
 
         // 4. Construct RoadEdge and insert into RoadNetwork
-        RoadSavedData savedData = RoadSavedData.getOrCreate(player.serverLevel());
+        RoadSavedData savedData = RoadSavedData.getOrCreate(player.level());
         RoadNetwork network = savedData.getNetwork();
 
         int startY = targetY;
@@ -235,13 +235,13 @@ public record RoadPlacePacket(String presetId, BlockPos startPos, BlockPos endPo
             // Capture demand + live task id on the edge so withdraw can cancel & refund.
             edge.setMaterialCounts(materials);
             edge.addSegmentTaskId(taskId);
-            SoundService.playAt(player.serverLevel(), player.getX(), player.getY(), player.getZ(),
+            SoundService.playAt(player.level(), player.getX(), player.getY(), player.getZ(),
                     WandscapeSounds.TASK_PUBLISH, SoundSource.PLAYERS, 0.4f, 1.0f);
             Log.info(TAG, "[Road] Published task #{}: preset={} from={} to={} tiles={}",
                     taskId, packet.presetId(), start.toShortString(), end.toShortString(), tiles.size());
 
             // Sync the new under-construction road edge to all clients.
-            com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket.broadcastToServer(player.serverLevel().getServer());
+            com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket.broadcastToServer(player.level().getServer());
 
             // Manual road placement counts toward onboarding step 6 — but only once
             // the road is actually built, so register a pending attribution that

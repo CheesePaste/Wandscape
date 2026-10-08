@@ -20,7 +20,7 @@ public final class WorkerFx {
      */
     public static void playWorkAnimation(LivingEntity entity, BlockPos target) {
         entity.swing(InteractionHand.MAIN_HAND);
-        if (entity.level().isClientSide) return;
+        if (entity.level().isClientSide()) return;
         var rand = entity.getRandom();
         for (int i = 0; i < 5; i++) {
             entity.level().addParticle(

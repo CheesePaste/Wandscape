@@ -53,7 +53,7 @@ public record MageHutActionPacket(BlockPos buildingPos, String action)
     public static void handleServer(MageHutActionPacket pkt, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
         // 完全平行隔离：只能操作自己小镇的法师小屋（按建筑归属判定）。
-        var data = com.wsteam.wandscape.content.building.internal.BuildingSavedData.get(sp.serverLevel());
+        var data = com.wsteam.wandscape.content.building.internal.BuildingSavedData.get(sp.level());
         if (data != null) {
             UUID bid = data.getBuildingIdAt(pkt.buildingPos);
             var st = bid != null ? data.getBuilding(bid) : null;
@@ -64,6 +64,6 @@ public record MageHutActionPacket(BlockPos buildingPos, String action)
             }
         }
         sp.getServer().execute(() ->
-                MageHutServerHandler.handleAction(sp, sp.serverLevel(), pkt));
+                MageHutServerHandler.handleAction(sp, sp.level(), pkt));
     }
 }

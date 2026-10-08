@@ -35,6 +35,10 @@
 | 2026-10-08 | `compileJava --console=plain`，首次启动 | 环境失败 1 次：受限执行无法创建全局 Gradle wrapper 锁目录 | 尚未进入 Java 编译；获准使用本机 Gradle 缓存后继续 |
 | 2026-10-08 | 同命令授权重跑 | 100 个编译错误（默认上限）、4 个警告 | 完成目标 Minecraft 源码生成；未通过 Java 编译 |
 | 2026-10-08 | `compileJava -PmigrationDiagnostics --console=plain` | 2343 个编译错误、4 个警告 | 已迁移 Identifier（513 处）、EntitySpawnReason（12 处）、ContainerInput（5 处）；暴露存档、GUI、渲染、实体等实际 API 差异 |
+| 2026-10-08 | 同命令，存档与依赖适配后 | 1678 个编译错误、22 个警告 | 15 类 SavedData 接入带世界注册表上下文的 SavedDataType；NBT 读取保留此前默认值语义、UUID 使用原版 Codec |
+| 2026-10-08 | 同命令，实体 ValueIO 与常规服务端 API 适配后 | 1509 个编译错误、22 个警告 | 实体与扫描器接入 ValueInput/ValueOutput；仍有客户端、渲染、NPC 生命周期和可选集成未迁移 |
+
+26.1 的 SavedData 文件位置由命名空间标识符决定，本分支把模组存档放入 `wandscape` 命名空间。当前迁移验收使用全新隔离世界；1.21.1 世界文件搬迁与跨版本完整升级尚未承诺、尚未验证。NBT 字段的默认读取值沿用原有行为，属于 API 适配，并未增加旧格式推断分支。
 
 ## 四、观察与待核对项
 

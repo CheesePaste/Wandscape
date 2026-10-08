@@ -192,7 +192,7 @@ public record DestroyFillPacket(BlockPos refPos, BlockPos endPos, boolean fillDe
 
         try {
             long taskId = world.taskPool.addTask(new TaskRequest("terrain:flatten", params, 10, colonyId));
-            SoundService.playAt(player.serverLevel(), player.getX(), player.getY(), player.getZ(),
+            SoundService.playAt(player.level(), player.getX(), player.getY(), player.getZ(),
                     WandscapeSounds.TASK_PUBLISH, SoundSource.PLAYERS, 0.4f, 1.0f);
             Log.info(TAG, "[DestroyFill] Published task #{}: ref={} refBlock={} from=({},{})→({},{}) breaks={} fills={} fillDep={}",
                     taskId, ref.toShortString(), refBlockId,

@@ -69,7 +69,7 @@ public final class BuildingRotation {
             return blockId;
         }
 
-        Block block = BuiltInRegistries.BLOCK.get(rl);
+        Block block = BuiltInRegistries.BLOCK.getValue(rl);
         if (block == null) return blockId;
 
         BlockState state = block.defaultBlockState();

@@ -11,6 +11,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
@@ -52,16 +53,17 @@ public class ColonySavedData extends SavedData {
     /** colonyId → game time until which the town hall 「复活法师」 bootstrap revive stays on cooldown (absent = ready). */
     private final Map<UUID, Long> reviveCooldownUntil = new ConcurrentHashMap<>();
 
-    private static final Factory<ColonySavedData> FACTORY = new Factory<>(
-            ColonySavedData::new,
-            ColonySavedData::load,
-            null
-    );
+    private static final SavedDataType<ColonySavedData> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new ColonySavedData(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static ColonySavedData getOrCreate(Level level) {
         return level.getServer().overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     // ── Accessors ──
@@ -194,19 +196,18 @@ public class ColonySavedData extends SavedData {
 
     // ── NBT persistence ──
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         for (var entry : colonies.entrySet()) {
             CompoundTag entryTag = new CompoundTag();
-            entryTag.putUUID(KEY_ID, entry.getKey());
+            entryTag.store(KEY_ID, net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             BlockPos pos = entry.getValue();
             entryTag.putInt(KEY_X, pos.getX());
             entryTag.putInt(KEY_Y, pos.getY());
             entryTag.putInt(KEY_Z, pos.getZ());
             UUID founder = founders.get(entry.getKey());
             if (founder != null) {
-                entryTag.putUUID(KEY_FOUNDER, founder);
+                entryTag.store(KEY_FOUNDER, net.minecraft.core.UUIDUtil.CODEC, founder);
             }
             NameStyle style = namingStyles.get(entry.getKey());
             if (style != null) {
@@ -232,39 +233,39 @@ public class ColonySavedData extends SavedData {
 
     private static ColonySavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         ColonySavedData data = new ColonySavedData();
-        ListTag list = tag.getList(KEY_COLONIES, Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty(KEY_COLONIES);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            UUID id = entry.getUUID(KEY_ID);
-            int x = entry.getInt(KEY_X);
-            int y = entry.getInt(KEY_Y);
-            int z = entry.getInt(KEY_Z);
+            CompoundTag entry = list.getCompoundOrEmpty(i);
+            UUID id = entry.read(KEY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+            int x = entry.getIntOr(KEY_X, 0);
+            int y = entry.getIntOr(KEY_Y, 0);
+            int z = entry.getIntOr(KEY_Z, 0);
             data.colonies.put(id, new BlockPos(x, y, z));
             if (entry.contains(KEY_FOUNDER)) {
-                data.founders.put(id, entry.getUUID(KEY_FOUNDER));
+                data.founders.put(id, entry.read(KEY_FOUNDER, net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
             }
             if (entry.contains(KEY_NAMING_STYLE)) {
                 try {
-                    data.namingStyles.put(id, NameStyle.valueOf(entry.getString(KEY_NAMING_STYLE)));
+                    data.namingStyles.put(id, NameStyle.valueOf(entry.getStringOr(KEY_NAMING_STYLE, "")));
                 } catch (IllegalArgumentException e) {
                     Log.warn(TAG, "[Colony] Unknown naming style '{}' for colony {}, using FANTASY",
-                            entry.getString(KEY_NAMING_STYLE), id);
+                            entry.getStringOr(KEY_NAMING_STYLE, ""), id);
                 }
             }
             if (entry.contains(KEY_REVIVE_COOLDOWN_UNTIL)) {
-                data.reviveCooldownUntil.put(id, entry.getLong(KEY_REVIVE_COOLDOWN_UNTIL));
+                data.reviveCooldownUntil.put(id, entry.getLongOr(KEY_REVIVE_COOLDOWN_UNTIL, 0L));
             }
         }
         Log.info(TAG, "Loaded {} colonies from saved data", data.colonies.size());
 
         if (tag.contains(KEY_TOURIST_SPAWN_DISABLED)) {
-            ListTag disabled = tag.getList(KEY_TOURIST_SPAWN_DISABLED, Tag.TAG_STRING);
+            ListTag disabled = tag.getListOrEmpty(KEY_TOURIST_SPAWN_DISABLED);
             for (int i = 0; i < disabled.size(); i++) {
                 try {
-                    data.touristSpawnDisabled.add(UUID.fromString(disabled.getString(i)));
+                    data.touristSpawnDisabled.add(UUID.fromString(disabled.getStringOr(i, "")));
                 } catch (IllegalArgumentException e) {
                     Log.warn(TAG, "[Colony] Bad tourist-spawn-disabled UUID '{}', skipped",
-                            disabled.getString(i));
+                            disabled.getStringOr(i, ""));
                 }
             }
         }

@@ -117,7 +117,7 @@ public final class TransportCommand {
         ServerPlayer player = getPlayer(ctx);
         if (player == null) return 0;
 
-        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(Identifier.tryParse(itemId));
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.tryParse(itemId));
         if (item == null) {
             ctx.getSource().sendFailure(Component.literal("[Transport] Unknown item: " + itemId));
             return 0;

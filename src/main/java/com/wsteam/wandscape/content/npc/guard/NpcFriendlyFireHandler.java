@@ -39,7 +39,7 @@ public final class NpcFriendlyFireHandler {
     @SubscribeEvent
     public static void onLivingDamage(LivingIncomingDamageEvent event) {
         if (!Config.NPC_FRIENDLY_FIRE_PROTECTION.get()) return;
-        if (event.getEntity().level().isClientSide) return;
+        if (event.getEntity().level().isClientSide()) return;
         if (!(event.getEntity() instanceof WandscapeNpc npc)) return;
         if (!npc.isColonyNpc()) return;
 

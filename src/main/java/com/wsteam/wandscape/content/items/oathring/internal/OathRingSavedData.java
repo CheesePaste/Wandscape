@@ -6,6 +6,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.Map;
 import java.util.UUID;
@@ -30,16 +31,17 @@ public class OathRingSavedData extends SavedData {
 
     // ── Factory ──
 
-    public static final Factory<OathRingSavedData> FACTORY = new Factory<>(
-            OathRingSavedData::new,
-            OathRingSavedData::load,
-            null
-    );
+    public static final SavedDataType<OathRingSavedData> FACTORY = new SavedDataType<>(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+            level -> new OathRingSavedData(),
+            level -> CompoundTag.CODEC.xmap(
+                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static OathRingSavedData get(MinecraftServer server) {
         return server.overworld()
                 .getDataStorage()
-                .computeIfAbsent(FACTORY, DATA_NAME);
+                .computeIfAbsent(FACTORY);
     }
 
     // ── Access ──
@@ -55,12 +57,11 @@ public class OathRingSavedData extends SavedData {
         return storage != null ? storage.toMask() : 0;
     }
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag playersTag = new ListTag();
         for (var entry : storageByPlayer.entrySet()) {
             CompoundTag playerTag = new CompoundTag();
-            playerTag.putUUID(TAG_PLAYER_ID, entry.getKey());
+            playerTag.store(TAG_PLAYER_ID, net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             playerTag.put(TAG_STORAGE, entry.getValue().toNbt());
             playersTag.add(playerTag);
         }
@@ -70,14 +71,14 @@ public class OathRingSavedData extends SavedData {
 
     private static OathRingSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         OathRingSavedData data = new OathRingSavedData();
-        if (tag.contains(TAG_PLAYERS, Tag.TAG_LIST)) {
-            ListTag playersTag = tag.getList(TAG_PLAYERS, Tag.TAG_COMPOUND);
+        if (tag.getList(TAG_PLAYERS).isPresent()) {
+            ListTag playersTag = tag.getListOrEmpty(TAG_PLAYERS);
             for (int i = 0; i < playersTag.size(); i++) {
-                CompoundTag playerTag = playersTag.getCompound(i);
-                UUID playerId = playerTag.getUUID(TAG_PLAYER_ID);
-                if (playerTag.contains(TAG_STORAGE, Tag.TAG_COMPOUND)) {
+                CompoundTag playerTag = playersTag.getCompoundOrEmpty(i);
+                UUID playerId = playerTag.read(TAG_PLAYER_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+                if (playerTag.getCompound(TAG_STORAGE).isPresent()) {
                     data.storageByPlayer.put(playerId,
-                            OathRingStorage.fromNbt(playerTag.getCompound(TAG_STORAGE)));
+                            OathRingStorage.fromNbt(playerTag.getCompoundOrEmpty(TAG_STORAGE)));
                 }
             }
         }

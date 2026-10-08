@@ -46,8 +46,8 @@ public record AltarOpenPacket(BlockPos buildingPos, UUID colonyId, UUID building
     static void write(RegistryFriendlyByteBuf buf, AltarOpenPacket pkt) {
         CompoundTag tag = new CompoundTag();
         tag.putLong("pos", pkt.buildingPos.asLong());
-        tag.putUUID("colony", pkt.colonyId);
-        tag.putUUID("building", pkt.buildingId);
+        tag.store("colony", net.minecraft.core.UUIDUtil.CODEC, pkt.colonyId);
+        tag.store("building", net.minecraft.core.UUIDUtil.CODEC, pkt.buildingId);
         tag.putString("creator", pkt.creator);
         ListTag spells = new ListTag();
         for (AltarSpellInfo s : pkt.spells) {
@@ -70,22 +70,22 @@ public record AltarOpenPacket(BlockPos buildingPos, UUID colonyId, UUID building
             return new AltarOpenPacket(BlockPos.ZERO, new UUID(0, 0), new UUID(0, 0), "", List.of());
         }
         List<AltarSpellInfo> spells = new ArrayList<>();
-        ListTag list = tag.getList("spells", Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty("spells");
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag st = list.getCompound(i);
+            CompoundTag st = list.getCompoundOrEmpty(i);
             spells.add(new AltarSpellInfo(
-                    st.getString("id"),
-                    st.getInt("mana"),
-                    st.getInt("cd"),
-                    st.getInt("dur"),
-                    st.getInt("cdr"),
-                    st.getBoolean("locked")));
+                    st.getStringOr("id", ""),
+                    st.getIntOr("mana", 0),
+                    st.getIntOr("cd", 0),
+                    st.getIntOr("dur", 0),
+                    st.getIntOr("cdr", 0),
+                    st.getBooleanOr("locked", false)));
         }
         return new AltarOpenPacket(
-                BlockPos.of(tag.getLong("pos")),
-                tag.getUUID("colony"),
-                tag.getUUID("building"),
-                tag.getString("creator"),
+                BlockPos.of(tag.getLongOr("pos", 0L)),
+                tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.read("building", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                tag.getStringOr("creator", ""),
                 spells);
     }
 }

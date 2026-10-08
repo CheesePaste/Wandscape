@@ -8,7 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -60,22 +59,22 @@ public class MagicCompassItem extends Item {
     // ── 终极：右键空气/方块都传送到市政厅；非终极：右键触发一次目标重同步（刚建好市政厅后即时校准）──
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        if (!level.isClientSide && player instanceof ServerPlayer sp) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             if (tier.canTeleport()) {
                 CompassService.teleportToTownHall(sp);
             } else {
                 CompassService.syncFor(sp);
             }
-            return InteractionResultHolder.consume(player.getItemInHand(hand));
+            return InteractionResult.CONSUME;
         }
-        return InteractionResultHolder.success(player.getItemInHand(hand));
+        return InteractionResult.SUCCESS;
     }
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
-        if (!level.isClientSide && context.getPlayer() instanceof ServerPlayer sp && tier.canTeleport()) {
+        if (!level.isClientSide() && context.getPlayer() instanceof ServerPlayer sp && tier.canTeleport()) {
             CompassService.teleportToTownHall(sp);
             return InteractionResult.CONSUME;
         }

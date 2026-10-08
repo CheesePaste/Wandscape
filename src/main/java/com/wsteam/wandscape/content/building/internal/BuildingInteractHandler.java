@@ -239,7 +239,7 @@ public final class BuildingInteractHandler {
         player.openMenu(new net.minecraft.world.SimpleMenuProvider(
                 (id, inv, p) -> new WarehouseMenu(id, inv, colonyId, pos),
                 Component.translatable("gui.wandscape.warehouse.title")));
-        ColonyItemBank bank = ColonyItemBank.get(player.serverLevel());
+        ColonyItemBank bank = ColonyItemBank.get(player.level());
         if (bank == null) return;
         Map<ItemKey, Long> snapshot = bank.getSnapshot(colonyId);
         Map<ElementType, Long> elemSnapshot = bank.getElementSnapshot(colonyId);

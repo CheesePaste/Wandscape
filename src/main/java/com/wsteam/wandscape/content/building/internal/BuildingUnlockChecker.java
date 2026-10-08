@@ -64,7 +64,7 @@ public final class BuildingUnlockChecker {
     private static int resolveLevel(@Nullable UUID colonyId) {
         // Client first: the client's ColonyApiImpl has no level manager and no spatial
         // index, so getColonyLevel() always returns 0 → everything locked.
-        if (FMLEnvironment.dist.isClient()) {
+        if (FMLEnvironment.getDist().isClient()) {
             return WandscapePanelState.getColonyLevel();
         }
         var colonyApi = com.wsteam.wandscape.api.WandscapeApis.getColonyApiSilently();

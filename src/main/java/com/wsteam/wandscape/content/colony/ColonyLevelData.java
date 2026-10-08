@@ -8,6 +8,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.Map;
 import java.util.UUID;
@@ -35,7 +36,12 @@ public class ColonyLevelData extends SavedData {
 
     public static ColonyLevelData getOrCreate(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
-                new Factory<>(ColonyLevelData::new, ColonyLevelData::load), DATA_NAME);
+                new SavedDataType<>(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+                        dataLevel -> new ColonyLevelData(),
+                        dataLevel -> CompoundTag.CODEC.xmap(
+                                tag -> load(tag, java.util.Objects.requireNonNull(dataLevel).registryAccess()),
+                                data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(dataLevel).registryAccess()))));
     }
 
     /** Get the level for a colony (default 1). */
@@ -105,25 +111,24 @@ public class ColonyLevelData extends SavedData {
 
     static ColonyLevelData load(CompoundTag tag, HolderLookup.Provider provider) {
         ColonyLevelData data = new ColonyLevelData();
-        ListTag colonies = tag.getList(TAG_COLONIES, Tag.TAG_COMPOUND);
+        ListTag colonies = tag.getListOrEmpty(TAG_COLONIES);
         for (int i = 0; i < colonies.size(); i++) {
-            CompoundTag ct = colonies.getCompound(i);
-            UUID colonyId = ct.getUUID(TAG_COLONY_ID);
-            int level = ct.getInt(TAG_LEVEL);
-            int experience = ct.getInt(TAG_EXPERIENCE);
-            String name = ct.contains(TAG_NAME) ? ct.getString(TAG_NAME) : null;
+            CompoundTag ct = colonies.getCompoundOrEmpty(i);
+            UUID colonyId = ct.read(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+            int level = ct.getIntOr(TAG_LEVEL, 0);
+            int experience = ct.getIntOr(TAG_EXPERIENCE, 0);
+            String name = ct.contains(TAG_NAME) ? ct.getStringOr(TAG_NAME, "") : null;
             data.colonies.put(colonyId, new Record(colonyId, Math.max(1, level), Math.max(0, experience), name));
         }
         Log.info(TAG, "Loaded {} colony level records", data.colonies.size());
         return data;
     }
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag colonies = new ListTag();
         for (Record r : this.colonies.values()) {
             CompoundTag ct = new CompoundTag();
-            ct.putUUID(TAG_COLONY_ID, r.colonyId());
+            ct.store(TAG_COLONY_ID, net.minecraft.core.UUIDUtil.CODEC, r.colonyId());
             ct.putInt(TAG_LEVEL, r.level());
             ct.putInt(TAG_EXPERIENCE, r.experience());
             if (r.name() != null && !r.name().isEmpty()) {

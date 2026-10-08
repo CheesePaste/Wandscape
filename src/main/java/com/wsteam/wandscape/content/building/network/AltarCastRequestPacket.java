@@ -30,7 +30,7 @@ public record AltarCastRequestPacket(UUID buildingId, String magicId)
 
     public static void handleServer(AltarCastRequestPacket packet, ServerPlayer player) {
         // 完全平行隔离：只能在自己小镇的祭坛下重大法术（消耗该镇元素/魔力）。
-        var sd = com.wsteam.wandscape.content.building.internal.BuildingSavedData.get(player.serverLevel());
+        var sd = com.wsteam.wandscape.content.building.internal.BuildingSavedData.get(player.level());
         var st = sd != null ? sd.getBuilding(packet.buildingId()) : null;
         if (st != null && st.getColonyId() != null
                 && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(st.getColonyId(), player)) {
@@ -44,7 +44,7 @@ public record AltarCastRequestPacket(UUID buildingId, String magicId)
 
     static void write(RegistryFriendlyByteBuf buf, AltarCastRequestPacket pkt) {
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("building", pkt.buildingId);
+        tag.store("building", net.minecraft.core.UUIDUtil.CODEC, pkt.buildingId);
         tag.putString("magic", pkt.magicId);
         buf.writeNbt(tag);
     }
@@ -54,6 +54,6 @@ public record AltarCastRequestPacket(UUID buildingId, String magicId)
         if (tag == null) {
             return new AltarCastRequestPacket(new UUID(0, 0), "");
         }
-        return new AltarCastRequestPacket(tag.getUUID("building"), tag.getString("magic"));
+        return new AltarCastRequestPacket(tag.read("building", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), tag.getStringOr("magic", ""));
     }
 }

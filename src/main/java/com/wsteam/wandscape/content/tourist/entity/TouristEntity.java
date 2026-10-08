@@ -301,7 +301,7 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
         // 预览假人不可交互（右键不出面板）
         if (previewMode) return InteractionResult.PASS;
 
-        if (level().isClientSide) {
+        if (level().isClientSide()) {
             return InteractionResult.SUCCESS;
         }
         // Send tourist data to the player to open the info screen
@@ -322,7 +322,7 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
         // they get a display name and can plan building visits. System-spawned
         // tourists already set these before addFreshEntity, so this is a no-op
         // for them. Server-authoritative.
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             if (colonyId == null) {
                 var colonyApi = WandscapeApis.getColonyApiSilently();
                 if (colonyApi != null) {
@@ -406,7 +406,7 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
         }
 
         // Re-establish hotel check-in when entity is loaded from disk
-        if (checkedInBuildingId != null && !level().isClientSide) {
+        if (checkedInBuildingId != null && !level().isClientSide()) {
             HotelStayHandler hotel = HotelStayHandler.getActive();
             if (hotel != null && colonyId != null && hotel.checkIn(this, checkedInBuildingId, colonyId)) {
                 hotelCheckinTime = tickCount;
@@ -418,7 +418,7 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
         }
 
         // Re-establish active building spot occupation when entity is loaded from disk (e.g. resting on chairs/browsing shops)
-        if (targetBuildingId != null && occupiedSpot >= 0 && getCurrentActivity() != null && activityTicks > 0 && !level().isClientSide) {
+        if (targetBuildingId != null && occupiedSpot >= 0 && getCurrentActivity() != null && activityTicks > 0 && !level().isClientSide()) {
             if (level() instanceof net.minecraft.server.level.ServerLevel sl) {
                 int claimed = TouristSimulation.claimSpotAt(sl, targetBuildingId, occupiedSpot, getUUID());
                 if (claimed < 0) {
@@ -459,7 +459,7 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && frozenYaw != null) {
+        if (!level().isClientSide() && frozenYaw != null) {
             float yaw = frozenYaw;
             this.setYRot(yaw);
             this.yRotO = yaw;
@@ -491,7 +491,7 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
         RemovalReason reason = getRemovalReason();
-        if (level().isClientSide || reason == null) return;
+        if (level().isClientSide() || reason == null) return;
         // 任意移除原因都释放其交互 spot 占位并清其排队登记——否则 occupancy/queue 残留
         // （离场 discard、被击杀、随世界卸载），该建筑永久显示占用/排队，新游客被分流饿死。
         if (!previewMode) {
@@ -542,8 +542,9 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
     public int timeBase() { return this.tickCount; }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
+    public void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
+        CompoundTag tag = new CompoundTag();
+        super.addAdditionalSaveData(output);
         tag.putString("touristName", touristName);
         tag.putString("currentState", currentState.name());
 
@@ -587,17 +588,17 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
         tag.putFloat("maxMana", maxMana);
         tag.putBoolean("mageResumeStored", mageResumeStored);
 
-        if (colonyId != null) tag.putUUID("colonyId", colonyId);
-        if (targetBuildingId != null) tag.putUUID("targetBuildingId", targetBuildingId);
+        if (colonyId != null) tag.store("colonyId", net.minecraft.core.UUIDUtil.CODEC, colonyId);
+        if (targetBuildingId != null) tag.store("targetBuildingId", net.minecraft.core.UUIDUtil.CODEC, targetBuildingId);
         if (targetBuildingCategory != null) tag.putString("targetBuildingCategory", targetBuildingCategory);
-        if (checkedInBuildingId != null) tag.putUUID("checkedInBuildingId", checkedInBuildingId);
+        if (checkedInBuildingId != null) tag.store("checkedInBuildingId", net.minecraft.core.UUIDUtil.CODEC, checkedInBuildingId);
         if (wakeUpPos != null) tag.putLong("wakeUpPos", wakeUpPos.asLong());
 
         // Save visited building IDs
         ListTag visitedList = new ListTag();
         for (UUID id : visitedBuildings) {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("id", id);
+            entry.store("id", net.minecraft.core.UUIDUtil.CODEC, id);
             visitedList.add(entry);
         }
         tag.put("visitedBuildings", visitedList);
@@ -620,18 +621,20 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
         tag.put("recentVisits", visitsList);
 
         tag.putLong("arrivalTime", arrivalTime);
+            output.store(tag);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
+    public void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput input) {
+        CompoundTag tag = input.read(com.mojang.serialization.MapCodec.assumeMapUnsafe(CompoundTag.CODEC)).orElseThrow();
+        super.readAdditionalSaveData(input);
         // Restored from world data — not a fresh spawn (see loadedFromDisk).
         this.loadedFromDisk = true;
-        this.touristName = tag.getString("touristName");
+        this.touristName = tag.getStringOr("touristName", "");
 
         if (tag.contains("currentState")) {
             try {
-                this.currentState = TouristState.valueOf(tag.getString("currentState"));
+                this.currentState = TouristState.valueOf(tag.getStringOr("currentState", ""));
             } catch (IllegalArgumentException e) {
                 this.currentState = TouristState.IDLE;
             }
@@ -639,65 +642,65 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
 
         // Restore skin variant and appearance (SynchedEntityData is NOT auto-loaded)
         if (tag.contains("skinVariant")) {
-            entityData.set(DATA_SKIN_VARIANT, tag.getInt("skinVariant"));
+            entityData.set(DATA_SKIN_VARIANT, tag.getIntOr("skinVariant", 0));
         }
         if (tag.contains("appearance")) {
-            entityData.set(DATA_APPEARANCE, tag.getByte("appearance"));
+            entityData.set(DATA_APPEARANCE, tag.getByteOr("appearance", (byte) 0));
         }
 
-        this.commuteTarget = tag.contains("commuteTarget") ? BlockPos.of(tag.getLong("commuteTarget")) : null;
-        this.wanderAnchor = tag.contains("wanderAnchor") ? BlockPos.of(tag.getLong("wanderAnchor")) : null;
-        this.wanderRadius = tag.getInt("wanderRadius");
+        this.commuteTarget = tag.contains("commuteTarget") ? BlockPos.of(tag.getLongOr("commuteTarget", 0L)) : null;
+        this.wanderAnchor = tag.contains("wanderAnchor") ? BlockPos.of(tag.getLongOr("wanderAnchor", 0L)) : null;
+        this.wanderRadius = tag.getIntOr("wanderRadius", 0);
         // Clamp values in case of corrupted data
-        this.energy = Math.clamp(tag.getInt("energy"), 0, com.wsteam.wandscape.Config.TOURIST_MAX_ENERGY.get());
-        this.level = Math.max(1, tag.getInt("level"));
-        this.wallet = Math.max(0, tag.getInt("wallet"));
-        this.initialWallet = Math.max(0, tag.getInt("initialWallet"));
+        this.energy = Math.clamp(tag.getIntOr("energy", 0), 0, com.wsteam.wandscape.Config.TOURIST_MAX_ENERGY.get());
+        this.level = Math.max(1, tag.getIntOr("level", 0));
+        this.wallet = Math.max(0, tag.getIntOr("wallet", 0));
+        this.initialWallet = Math.max(0, tag.getIntOr("initialWallet", 0));
 
         // ── 三条需求条 / 活动 / 停留 / 总旅费（Block 2；旧档无 key 走字段默认）──
-        if (tag.contains("comfortNeed")) this.comfortNeed = Math.max(1, tag.getInt("comfortNeed"));
-        if (tag.contains("magicNeed")) this.magicNeed = Math.max(1, tag.getInt("magicNeed"));
-        if (tag.contains("wonderNeed")) this.wonderNeed = Math.max(1, tag.getInt("wonderNeed"));
-        this.comfortSat = Math.clamp(tag.getInt("comfortSat"), 0, comfortNeed);
-        this.magicSat = Math.clamp(tag.getInt("magicSat"), 0, magicNeed);
-        this.wonderSat = Math.clamp(tag.getInt("wonderSat"), 0, wonderNeed);
+        if (tag.contains("comfortNeed")) this.comfortNeed = Math.max(1, tag.getIntOr("comfortNeed", 0));
+        if (tag.contains("magicNeed")) this.magicNeed = Math.max(1, tag.getIntOr("magicNeed", 0));
+        if (tag.contains("wonderNeed")) this.wonderNeed = Math.max(1, tag.getIntOr("wonderNeed", 0));
+        this.comfortSat = Math.clamp(tag.getIntOr("comfortSat", 0), 0, comfortNeed);
+        this.magicSat = Math.clamp(tag.getIntOr("magicSat", 0), 0, magicNeed);
+        this.wonderSat = Math.clamp(tag.getIntOr("wonderSat", 0), 0, wonderNeed);
         if (tag.contains("currentActivity")) {
             try {
-                setCurrentActivity(Activity.valueOf(tag.getString("currentActivity")));
+                setCurrentActivity(Activity.valueOf(tag.getStringOr("currentActivity", "")));
             } catch (IllegalArgumentException e) {
                 setCurrentActivity(null);
             }
         }
-        this.activityTicks = Math.max(0, tag.getInt("activityTicks"));
-        this.occupiedSpot = tag.getInt("occupiedSpot");
-        this.nightsStayed = Math.max(0, tag.getInt("nightsStayed"));
-        if (tag.contains("departureDeadline")) this.departureDeadline = tag.getLong("departureDeadline");
-        if (tag.contains("travelFund")) this.travelFund = Math.max(0, tag.getInt("travelFund"));
-        if (tag.contains("lastAtmWithdrawTime")) this.lastAtmWithdrawTime = tag.getInt("lastAtmWithdrawTime");
+        this.activityTicks = Math.max(0, tag.getIntOr("activityTicks", 0));
+        this.occupiedSpot = tag.getIntOr("occupiedSpot", 0);
+        this.nightsStayed = Math.max(0, tag.getIntOr("nightsStayed", 0));
+        if (tag.contains("departureDeadline")) this.departureDeadline = tag.getLongOr("departureDeadline", 0L);
+        if (tag.contains("travelFund")) this.travelFund = Math.max(0, tag.getIntOr("travelFund", 0));
+        if (tag.contains("lastAtmWithdrawTime")) this.lastAtmWithdrawTime = tag.getIntOr("lastAtmWithdrawTime", 0);
 
-        this.maxHp = tag.getFloat("maxHp");
-        this.moveSpeed = tag.getFloat("moveSpeed");
-        this.spellPower = tag.getFloat("spellPower");
-        this.workSpeed = tag.getFloat("workSpeed");
-        this.spellSpeed = tag.getFloat("spellSpeed");
-        this.armorValue = tag.getFloat("armorValue");
-        this.maxMana = tag.getFloat("maxMana");
-        this.mageResumeStored = tag.getBoolean("mageResumeStored");
+        this.maxHp = tag.getFloatOr("maxHp", 0.0F);
+        this.moveSpeed = tag.getFloatOr("moveSpeed", 0.0F);
+        this.spellPower = tag.getFloatOr("spellPower", 0.0F);
+        this.workSpeed = tag.getFloatOr("workSpeed", 0.0F);
+        this.spellSpeed = tag.getFloatOr("spellSpeed", 0.0F);
+        this.armorValue = tag.getFloatOr("armorValue", 0.0F);
+        this.maxMana = tag.getFloatOr("maxMana", 0.0F);
+        this.mageResumeStored = tag.getBooleanOr("mageResumeStored", false);
 
-        this.colonyId = tag.hasUUID("colonyId") ? tag.getUUID("colonyId") : null;
-        this.targetBuildingId = tag.hasUUID("targetBuildingId") ? tag.getUUID("targetBuildingId") : null;
-        this.targetBuildingCategory = tag.contains("targetBuildingCategory") ? tag.getString("targetBuildingCategory") : null;
-        this.checkedInBuildingId = tag.hasUUID("checkedInBuildingId") ? tag.getUUID("checkedInBuildingId") : null;
-        this.wakeUpPos = tag.contains("wakeUpPos") ? BlockPos.of(tag.getLong("wakeUpPos")) : null;
+        this.colonyId = tag.read("colonyId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("colonyId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+        this.targetBuildingId = tag.read("targetBuildingId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("targetBuildingId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+        this.targetBuildingCategory = tag.contains("targetBuildingCategory") ? tag.getStringOr("targetBuildingCategory", "") : null;
+        this.checkedInBuildingId = tag.read("checkedInBuildingId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("checkedInBuildingId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+        this.wakeUpPos = tag.contains("wakeUpPos") ? BlockPos.of(tag.getLongOr("wakeUpPos", 0L)) : null;
 
         // Restore visited building IDs
         this.visitedBuildings.clear();
         if (tag.contains("visitedBuildings")) {
-            ListTag visitedList = tag.getList("visitedBuildings", Tag.TAG_COMPOUND);
+            ListTag visitedList = tag.getListOrEmpty("visitedBuildings");
             for (int i = 0; i < visitedList.size(); i++) {
-                CompoundTag entry = visitedList.getCompound(i);
-                if (entry.hasUUID("id")) {
-                    this.visitedBuildings.add(entry.getUUID("id"));
+                CompoundTag entry = visitedList.getCompoundOrEmpty(i);
+                if (entry.read("id", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                    this.visitedBuildings.add(entry.read("id", net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
                 }
             }
         }
@@ -705,25 +708,25 @@ public class TouristEntity extends PathfinderMob implements VillagerLike, Touris
         // Restore visit memories
         this.recentVisits.clear();
         if (tag.contains("recentVisits")) {
-            ListTag visitsList = tag.getList("recentVisits", Tag.TAG_COMPOUND);
+            ListTag visitsList = tag.getListOrEmpty("recentVisits");
             for (int i = 0; i < visitsList.size(); i++) {
-                CompoundTag vt = visitsList.getCompound(i);
+                CompoundTag vt = visitsList.getCompoundOrEmpty(i);
                 this.recentVisits.add(new VisitMemory(
-                        vt.getString("buildingTypeId"),
-                        vt.getString("buildingDisplayName"),
-                        vt.getString("category"),
-                        vt.getLong("gameTime"),
-                        vt.getInt("comfortDelta"),
-                        vt.getInt("magicDelta"),
-                        vt.getInt("wonderDelta"),
-                        vt.getInt("energyDelta"),
-                        vt.getString("whatHappened"),
-                        Emotion.fromDelta(vt.getInt("comfortDelta") + vt.getInt("magicDelta") + vt.getInt("wonderDelta"))
+                        vt.getStringOr("buildingTypeId", ""),
+                        vt.getStringOr("buildingDisplayName", ""),
+                        vt.getStringOr("category", ""),
+                        vt.getLongOr("gameTime", 0L),
+                        vt.getIntOr("comfortDelta", 0),
+                        vt.getIntOr("magicDelta", 0),
+                        vt.getIntOr("wonderDelta", 0),
+                        vt.getIntOr("energyDelta", 0),
+                        vt.getStringOr("whatHappened", ""),
+                        Emotion.fromDelta(vt.getIntOr("comfortDelta", 0) + vt.getIntOr("magicDelta", 0) + vt.getIntOr("wonderDelta", 0))
                 ));
             }
         }
 
-        this.arrivalTime = tag.getLong("arrivalTime");
+        this.arrivalTime = tag.getLongOr("arrivalTime", 0L);
 
         // Reset transient state that should not survive reload
         this.forcedMoveMode = null;
