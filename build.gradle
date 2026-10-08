@@ -183,6 +183,40 @@ sourceSets.main.resources.srcDir generateModMetadata
 // To avoid having to run "generateModMetadata" manually, make it run on every project reload
 neoForge.ideSyncTask generateModMetadata
 
+// Explicit, isolated runtime verification. The fixture never enters the main jar.
+if (providers.gradleProperty('wandscapeSmoke').isPresent()) {
+    sourceSets.create('smoke') {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    neoForge.addModdingDependenciesTo(sourceSets.smoke)
+    neoForge.mods.create('wandscape_smoke') { sourceSet(sourceSets.smoke) }
+    neoForge.runs.named('client') { loadedMods = [neoForge.mods.getByName(mod_id)] }
+    neoForge.runs.named('server') { loadedMods = [neoForge.mods.getByName(mod_id)] }
+    neoForge.runs.create('smokeClient') {
+        client()
+        sourceSet = sourceSets.smoke
+        gameDirectory = file(providers.gradleProperty('smokeGameDir').get())
+        systemProperty 'wandscape.smoke.runId', providers.gradleProperty('smokeRunId').get()
+        systemProperty 'wandscape.smoke.mode', providers.gradleProperty('smokeMode').get()
+        systemProperty 'wandscape.smoke.evidence', providers.gradleProperty('smokeEvidence').get()
+        systemProperty 'wandscape.smoke.source', providers.gradleProperty('smokeSource').get()
+        programArguments.addAll('--width', '1024', '--height', '768')
+        disableIdeRun()
+    }
+    neoForge.runs.create('smokeServer') {
+        server()
+        sourceSet = sourceSets.smoke
+        gameDirectory = file(providers.gradleProperty('smokeGameDir').get())
+        systemProperty 'wandscape.smoke.runId', providers.gradleProperty('smokeRunId').get()
+        systemProperty 'wandscape.smoke.mode', providers.gradleProperty('smokeMode').get()
+        systemProperty 'wandscape.smoke.evidence', providers.gradleProperty('smokeEvidence').get()
+        systemProperty 'wandscape.smoke.source', providers.gradleProperty('smokeSource').get()
+        programArgument '--nogui'
+        disableIdeRun()
+    }
+}
+
 // Example configuration to allow publishing using the maven-publish plugin
 publishing {
     publications {

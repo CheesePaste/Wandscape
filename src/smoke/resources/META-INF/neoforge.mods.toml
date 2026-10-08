@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="wandscape_smoke"
+version="1"
+displayName="Wandscape isolated runtime verification"
+[[dependencies.wandscape_smoke]]
+modId="wandscape"
+type="required"
+versionRange="*"
+ordering="AFTER"
+side="BOTH"
