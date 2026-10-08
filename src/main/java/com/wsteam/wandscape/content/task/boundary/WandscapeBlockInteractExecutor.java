@@ -136,6 +136,9 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
             checkPreconditions(op, world, npcId);
         } catch (ResourceShortageException e) {
             return CompletableFuture.failedFuture(e);
+        } catch (ProductionRules.InvalidAmountException e) {
+            Log.warn(TAG, "{} rejected: {}", action, e.getMessage());
+            return CompletableFuture.failedFuture(e);
         }
 
         // ── Async actions ──
@@ -145,6 +148,9 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
                 executeAsyncAction(op, world, npcId);
                 return CompletableFuture.completedFuture(null);
             } catch (ResourceShortageException e) {
+                return CompletableFuture.failedFuture(e);
+            } catch (ProductionRules.InvalidAmountException e) {
+                Log.warn(TAG, "{} rejected: {}", action, e.getMessage());
                 return CompletableFuture.failedFuture(e);
             }
         }
@@ -172,7 +178,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         Pending p = new Pending(future, op, world, npcId, taskId, epoch, total);
         pending.add(p);
 
-        future.thenRun(() -> {
+        CompletableFuture<Void> result = future.thenRun(() -> {
             if (p.cancelled) return; // orphaned channel from a released task — don't produce output
             try {
                 executeAsyncAction(op, world, npcId);
@@ -186,12 +192,20 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
                     // （第二次短路时 globalTaskId 已为 null，catch 空操作，白白多引导一趟）。
                     e2.npcQueue.clearCurrentWithoutResume();
                 }
+            } catch (ProductionRules.InvalidAmountException e) {
+                Log.warn(TAG, "{} rejected at completion: {}", action, e.getMessage());
+                throw e;
             } catch (Throwable t) {
                 Log.warn(TAG, "executeAsyncAction threw unexpected error: {}", t.getMessage());
             }
         });
-
-        return future;
+        result.whenComplete((ignored, failure) -> {
+            if (result.isCancelled()) {
+                p.cancelled = true;
+                future.cancel(false);
+            }
+        });
+        return result;
     }
 
     /** Effective channel duration for this NPC: base channelTicks divided by WORK_SPEED. */
@@ -229,12 +243,12 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
 
             int remaining = p.remainingTicks - 1;
             if (remaining <= 0) {
-                task.channelRemainingTicks = -1; // completed — no checkpoint to resume
+                if (task != null) task.channelRemainingTicks = -1; // completed — no checkpoint to resume
                 it.remove();
                 p.future.complete(null); // → thenRun → executeAsyncAction
             } else {
                 p.remainingTicks = remaining;
-                if (task.channelRemainingTicks != remaining) {
+                if (task != null && task.channelRemainingTicks != remaining) {
                     task.channelRemainingTicks = remaining;
                     markTaskPoolDirty();
                 }

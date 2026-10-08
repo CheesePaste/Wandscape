@@ -1,5 +1,7 @@
 package com.wsteam.wandscape.content.building.network;
 
+import com.wsteam.wandscape.content.production.ProductionRules;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
@@ -334,8 +336,11 @@ public record TaskQueueModifyPacket(
                                           @Nullable ColonyItemBank bank,
                                           @Nullable UUID colonyId) {
         if (!ProductionEligibility.isElementCosting(bid)) return false;
-        if (!ProductionEligibility.isAffordable(
-                ProductionEligibility.requiredElements(bid, params), elementSnapshot)) {
+        try {
+            if (!ProductionEligibility.isAffordable(
+                    ProductionEligibility.requiredElements(bid, params), elementSnapshot)) return true;
+        } catch (ProductionRules.InvalidAmountException e) {
+            Log.warn(TAG, "Production queue entry blocked: {}", e.getMessage());
             return true;
         }
         if (bank != null && colonyId != null && "production:craft".equals(bid)) {
@@ -361,9 +366,14 @@ public record TaskQueueModifyPacket(
     private static List<String> missingElements(String bid, Map<String, JsonElement> params,
                                                 Map<ElementType, Long> elementSnapshot) {
         if (!ProductionEligibility.isElementCosting(bid)) return List.of();
-        return ProductionEligibility.missingElements(
-                        ProductionEligibility.requiredElements(bid, params), elementSnapshot)
-                .stream().map(ElementType::getId).toList();
+        try {
+            return ProductionEligibility.missingElements(
+                            ProductionEligibility.requiredElements(bid, params), elementSnapshot)
+                    .stream().map(ElementType::getId).toList();
+        } catch (ProductionRules.InvalidAmountException e) {
+            Log.warn(TAG, "Invalid production amount has no gatherable deficit: {}", e.getMessage());
+            return List.of();
+        }
     }
 
     /**

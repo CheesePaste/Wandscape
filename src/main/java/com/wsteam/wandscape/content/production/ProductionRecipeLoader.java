@@ -63,7 +63,8 @@ public class ProductionRecipeLoader {
         if (recipe != null) {
             return recipe.calculateChannelTicks(quantity);
         }
-        return com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * quantity;
+        return ProductionRules.channelTicks(quantity,
+                com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
     }
 
     /**

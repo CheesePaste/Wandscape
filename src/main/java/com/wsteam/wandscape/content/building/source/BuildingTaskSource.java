@@ -1,5 +1,7 @@
 package com.wsteam.wandscape.content.building.source;
 
+import com.wsteam.wandscape.content.production.ProductionRules;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import com.wsteam.wandscape.content.task.ecs.World;
@@ -241,7 +243,13 @@ public class BuildingTaskSource implements TaskSource {
                                       @Nullable ColonyItemBank bank,
                                       @Nullable UUID colonyId) {
         if (!ProductionEligibility.isElementCosting(work.blueprintId())) return true;
-        Map<ElementType, Long> required = ProductionEligibility.requiredElements(work.blueprintId(), work.params());
+        Map<ElementType, Long> required;
+        try {
+            required = ProductionEligibility.requiredElements(work.blueprintId(), work.params());
+        } catch (ProductionRules.InvalidAmountException e) {
+            Log.warn(TAG, "Production queue entry rejected: {}", e.getMessage());
+            return false;
+        }
         if (!ProductionEligibility.isAffordable(required, elementSnapshot)) return false;
         if (!materialsOk(work, bank, colonyId)) return false;
         return capacityOk(work, capacityRemaining);

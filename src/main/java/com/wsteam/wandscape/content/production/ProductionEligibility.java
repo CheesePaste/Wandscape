@@ -64,7 +64,7 @@ public final class ProductionEligibility {
      */
     private static Map<ElementType, Long> requiredElements(String blueprintId, @Nullable String recipeId, int count) {
         Map<ElementType, Long> unitCost = recipeCost(blueprintId, recipeId);
-        if (unitCost.isEmpty() || count <= 0) return unitCost;
+        if (unitCost.isEmpty()) return unitCost;
 
         double multiplier = Config.ELEMENT_CRAFT_COST_MULTIPLIER.get();
         return ProductionRules.requiredElements(unitCost, count, multiplier);

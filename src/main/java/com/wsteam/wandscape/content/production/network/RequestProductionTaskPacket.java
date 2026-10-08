@@ -1,5 +1,8 @@
 package com.wsteam.wandscape.content.production.network;
 
+import com.wsteam.wandscape.content.production.ProductionRules;
+import com.wsteam.wandscape.content.production.ProductionEligibility;
+
 import com.google.gson.JsonPrimitive;
 import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.content.building.internal.BuildingSavedData;
@@ -57,6 +60,11 @@ public record RequestProductionTaskPacket(
         if (!(ctx.player() instanceof ServerPlayer sp)) return;
 
         sp.level().getServer().execute(() -> {
+            if (pkt.quantity <= 0) {
+                Log.warn(TAG, "RequestProductionTask: nonpositive quantity {} rejected", pkt.quantity);
+                sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("生产数量必须大于零"));
+                return;
+            }
             var level = sp.level();
             BuildingSavedData data = BuildingSavedData.get(level);
             UUID buildingId = data.getBuildingIdAt(pkt.stationPos);
@@ -139,17 +147,25 @@ public record RequestProductionTaskPacket(
             params.put("count", new JsonPrimitive(pkt.quantity));
             // Channel duration scales with quantity: workstation 2 ticks/item（合成与分解统一，无低价值 0 tick 特判），
             // crafting station 1200 ticks/item (per unit).
-            int channelTicks = switch (pkt.action) {
-                case "synthesize" ->
-                        loader != null
-                                ? loader.computeSynthesizeChannelTicks(pkt.recipeOrItemId, pkt.quantity)
-                                : com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * pkt.quantity;
-                case "decompose" ->
-                        com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * pkt.quantity;
-                case "craft", "craft_spell" ->
-                        com.wsteam.wandscape.foundation.util.BalanceValues.craftingStationCraftTicksPerUnit() * pkt.quantity;
-                default -> 120; // brew_potion, unchanged
-            };
+            int channelTicks;
+            try {
+                channelTicks = switch (pkt.action) {
+                    case "synthesize" -> loader != null
+                            ? loader.computeSynthesizeChannelTicks(pkt.recipeOrItemId, pkt.quantity)
+                            : ProductionRules.channelTicks(pkt.quantity,
+                                    com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
+                    case "decompose" -> ProductionRules.channelTicks(pkt.quantity,
+                            com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
+                    case "craft", "craft_spell" -> ProductionRules.channelTicks(pkt.quantity,
+                            com.wsteam.wandscape.foundation.util.BalanceValues.craftingStationCraftTicksPerUnit());
+                    default -> 120; // brew_potion, unchanged
+                };
+                ProductionEligibility.requiredElements(blueprintId, params);
+            } catch (ProductionRules.InvalidAmountException e) {
+                Log.warn(TAG, "RequestProductionTask rejected: {}", e.getMessage());
+                sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("生产数量或配方成本超出支持范围"));
+                return;
+            }
             params.put("channel_ticks", new JsonPrimitive(channelTicks));
 
             // 玩家手动发布的生产任务进最高优先级段，排在补货/自动合成之前。

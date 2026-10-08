@@ -1,4 +1,6 @@
 package com.wsteam.wandscape.content.warehouse.system;
+
+import com.wsteam.wandscape.content.production.ProductionRules;
 import com.wsteam.wandscape.content.building.source.BuildingTaskSource;
 
 import com.google.gson.JsonArray;
@@ -137,7 +139,13 @@ public class ResourceSupplySystem implements EcsSystem {
                 for (WorkItem item : api.getQueue(buildingId)) {
                     String bid = item.blueprintId();
                     if (!ProductionEligibility.isElementCosting(bid)) continue;
-                    Map<ElementType, Long> required = ProductionEligibility.requiredElements(bid, item.params());
+                    Map<ElementType, Long> required;
+                    try {
+                        required = ProductionEligibility.requiredElements(bid, item.params());
+                    } catch (ProductionRules.InvalidAmountException e) {
+                        Log.warn(TAG, "Invalid production amount cannot request supply: {}", e.getMessage());
+                        continue;
+                    }
                     for (ElementType el : ProductionEligibility.missingElements(required, available)) {
                         long deficit = required.get(el) - available.getOrDefault(el, 0L);
                         deficitsByColony.computeIfAbsent(colonyId, k -> new LinkedHashMap<>())
@@ -227,9 +235,17 @@ public class ResourceSupplySystem implements EcsSystem {
         if (atFront) {
             params.put("supply", new JsonPrimitive("restock"));
         }
-        int channelTicks = com.wsteam.wandscape.Wandscape.PRODUCTION_RECIPE_LOADER != null
-                ? com.wsteam.wandscape.Wandscape.PRODUCTION_RECIPE_LOADER.computeSynthesizeChannelTicks(itemId, count)
-                : com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * count;
+        int channelTicks;
+        try {
+            channelTicks = com.wsteam.wandscape.Wandscape.PRODUCTION_RECIPE_LOADER != null
+                    ? com.wsteam.wandscape.Wandscape.PRODUCTION_RECIPE_LOADER.computeSynthesizeChannelTicks(itemId, count)
+                    : ProductionRules.channelTicks(count,
+                            com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
+            ProductionEligibility.requiredElements("production:synthesize", params);
+        } catch (ProductionRules.InvalidAmountException e) {
+            Log.warn(TAG, "Automatic synthesis rejected: {}", e.getMessage());
+            return false;
+        }
         params.put("channel_ticks", new JsonPrimitive(channelTicks));
 
         // 商店补货（atFront）比自动补产（卡资源缺口的短供）更优先：前者进补货段，
@@ -379,15 +395,23 @@ public class ResourceSupplySystem implements EcsSystem {
                     } else {
                         // Partially reduce count
                         int newCount = count - remainingToCancel;
-                        api.removeFromQueue(stationId, i);
                         // Re-enqueue with reduced count
                         Map<String, JsonElement> params = new LinkedHashMap<>(item.params());
                         params.put("count", new JsonPrimitive(newCount));
                         int oldTicks = intParam(item.params().get("channel_ticks"));
-                        int channelTicks = oldTicks > 0
-                                ? (int) Math.max(1, (long) oldTicks * newCount / count)
-                                : com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * newCount;
+                        int channelTicks;
+                        try {
+                            channelTicks = oldTicks > 0
+                                    ? (int) Math.max(1, (long) oldTicks * newCount / count)
+                                    : ProductionRules.channelTicks(newCount,
+                                            com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
+                            ProductionEligibility.requiredElements(item.blueprintId(), params);
+                        } catch (ProductionRules.InvalidAmountException e) {
+                            Log.warn(TAG, "Auto-synthesis reduction rejected before queue mutation: {}", e.getMessage());
+                            continue;
+                        }
                         params.put("channel_ticks", new JsonPrimitive(channelTicks));
+                        api.removeFromQueue(stationId, i);
                         api.enqueueWork(stationId, new WorkItem(item.blueprintId(), params, item.priority()));
                         Log.info(TAG, "[CancelAutoSupply] Reduced auto-synthesize WorkItem for {} from x{} to x{} at station {}",
                                 strippedKey, count, newCount, stationId.toString().substring(0, 8));

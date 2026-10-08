@@ -1,4 +1,7 @@
 package com.wsteam.wandscape.content.task.network;
+
+import com.wsteam.wandscape.content.production.ProductionRules;
+import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.content.building.data.BuildingData;
 
 import com.google.gson.JsonElement;
@@ -454,10 +457,18 @@ public final class TaskPanelSyncTracker {
                     int count = paramIntJson(item.params(), "count", 1);
 
                     // Required elements & shortages
-                    Map<ElementType, Long> req = ProductionEligibility.requiredElements(bid, item.params());
+                    Map<ElementType, Long> req;
+                    boolean invalidAmount = false;
+                    try {
+                        req = ProductionEligibility.requiredElements(bid, item.params());
+                    } catch (ProductionRules.InvalidAmountException e) {
+                        Log.warn(TAG, "Production panel entry blocked: {}", e.getMessage());
+                        req = Map.of();
+                        invalidAmount = true;
+                    }
                     List<ResourceShortageDto> elementCosts = new ArrayList<>();
                     List<String> missingElems = new ArrayList<>();
-                    boolean isShort = false;
+                    boolean isShort = invalidAmount;
 
                     for (var entry : req.entrySet()) {
                         ElementType et = entry.getKey();
@@ -483,6 +494,7 @@ public final class TaskPanelSyncTracker {
                             ? item.params().get("reason").getAsString()
                             : (bid.startsWith("production:synthesize") ? "自动化供应链补料" : "工坊手动排队");
 
+                    if (invalidAmount) reason = "生产数量或配方成本超出支持范围";
                     items.add(new ProductionItemDto(
                             virtualId, qIndex++, cat, bid, itemOrRecipeId, displayName, count,
                             status, -1, "", 0f,
