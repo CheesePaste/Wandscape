@@ -158,6 +158,20 @@ test {
     useJUnitPlatform()
 }
 
+// Explicit content-rule artifact for snapshot-based providers. These are the
+// same class files called by the game, with no loader or live Minecraft types.
+tasks.register('rulesJar', Jar) {
+    archiveClassifier = 'rules'
+    from(sourceSets.main.output) {
+        include 'com/wsteam/wandscape/content/element/data/ElementType.class'
+        include 'com/wsteam/wandscape/content/production/ProductionRules.class'
+        include 'com/wsteam/wandscape/content/colony/ColonyIncome.class'
+        include 'com/wsteam/wandscape/content/task/engine/ChannelTiming.class'
+        include 'data/wandscape/buildings/nodewood.json'
+        include 'data/wandscape/element_mappings/minecraft_oak_log.json'
+    }
+}
+
 // This block of code expands all declared replace properties in the specified resource targets.
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
