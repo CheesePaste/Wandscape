@@ -53,7 +53,7 @@ public final class CuriosCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> adjustNode(String op) {
         return Commands.literal(op)
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.argument("slot", CurioArgumentType.slot())
                         .then(Commands.argument("amount", IntegerArgumentType.integer(0, 256))
                                 .executes(ctx -> adjust(ctx.getSource(), op,

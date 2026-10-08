@@ -34,7 +34,7 @@ public class NpcCurioSlot extends SlotItemHandler {
         this.slotContext = new SlotContext(identifier, owner, index, false,
                 renders.size() > index && renders.get(index));
         CuriosApi.getSlot(identifier, owner.level())
-                .ifPresent(slotType -> this.setBackground(InventoryMenu.BLOCK_ATLAS, slotType.getIcon()));
+                .ifPresent(slotType -> this.setBackground(slotType.getIcon()));
     }
 
     @Override
