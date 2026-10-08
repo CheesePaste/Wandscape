@@ -10,20 +10,22 @@ import java.util.Locale;
 /**
  * Wandscape 法师人形模型：根据当前释放/蓄力的魔法类型，智能匹配玩家同款专属施法姿态。
  */
-public class WandscapeNpcModel extends HumanoidModel<WandscapeNpc> {
+public class WandscapeNpcModel extends HumanoidModel<WandscapeNpcRenderer.State> {
 
     public WandscapeNpcModel(ModelPart root) {
         super(root);
     }
 
     @Override
-    public void setupAnim(WandscapeNpc entity, float limbSwing, float limbSwingAmount,
-                          float ageInTicks, float netHeadYaw, float headPitch) {
-        super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+    public void setupAnim(WandscapeNpcRenderer.State state) {
+        super.setupAnim(state);
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
 
-        if (entity.isCasting()) {
-            float pitchRad = (float) Math.toRadians(entity.getXRot());
-            String spellId = entity.getCastSpellId().toLowerCase(Locale.ROOT);
+        if (state.casting) {
+            float pitchRad = (float) Math.toRadians(state.xRot);
+            String spellId = state.spellId.toLowerCase(Locale.ROOT);
 
             // 1. 经典黑洞开天姿态（charge_black_hole）：双手在胸前微弯成环形张开，高频剧烈虚空震颤
             if (spellId.contains("black_hole") || spellId.contains("void") || spellId.contains("singularity")) {

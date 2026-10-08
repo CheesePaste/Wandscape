@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -36,14 +36,13 @@ public final class ConstructionGhostRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, ConstructionGhostRenderer::onRenderLevelStage);
+        WorldGeometry.register("constructionghostrenderer", ConstructionGhostRenderer::onRenderLevelStage);
         Log.debug(LogCategory.BUILDING, "render", "ConstructionGhostRenderer Registered");
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(WorldGeometry.Frame event) {
         // Only show construction footprints while the panel is open (V mode / placement).
         if (!WandscapePanelState.isPanelOpen()) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
         var buildings = BuildingAreaSyncPacket.getCached();
         if (buildings.isEmpty()) return;
@@ -51,7 +50,7 @@ public final class ConstructionGhostRenderer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
 
         for (var entry : buildings) {
             if (entry.completed()) continue;
@@ -71,14 +70,7 @@ public final class ConstructionGhostRenderer {
                 if (!event.getFrustum().isVisible(aabb)) continue;
             }
 
-            BuildingGhostRenderer.renderGhostVboSkipped(mc, event.getModelViewMatrix(), event.getProjectionMatrix(),
-                    camPos, entry.anchor(), config, entry.rotationSteps());
-
-            // Animated blocks (chests etc.) can't bake into the VBO — render them
-            // per-frame via their block-entity item renderer, skipping already-placed cells.
-            BuildingGhostRenderer.renderGhostAnimated(mc, event.getPoseStack(),
-                    mc.renderBuffers().bufferSource(), camPos, entry.anchor(), config,
-                    entry.rotationSteps(), true);
+            BuildingGhostRenderer.extract(mc, event, camPos, entry.anchor(), config, entry.rotationSteps(), true);
         }
     }
 }

@@ -8,11 +8,12 @@ import com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket;
 import com.wsteam.wandscape.content.building.preview.BuildingPreviewRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.List;
@@ -39,12 +40,11 @@ public final class RoadConstructionGhost {
     public static void register() {
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, RoadConstructionGhost::onRenderLevelStage);
+        WorldGeometry.register("roadconstructionghost", RoadConstructionGhost::onRenderLevelStage);
         Log.info(TAG, "[RoadConstructionGhost] Registered");
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
+    static void onRenderLevelStage(WorldGeometry.Frame event) {
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
         if (level == null) return;
@@ -59,9 +59,9 @@ public final class RoadConstructionGhost {
         List<RoadAreaSyncPacket.RoadEntry> roads = RoadAreaSyncPacket.getCached();
         if (roads.isEmpty()) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
         var poseStack = event.getPoseStack();
-        var bufferSource = mc.renderBuffers().bufferSource();
+        var bufferSource = event.buffer();
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -98,7 +98,7 @@ public final class RoadConstructionGhost {
         }
 
         // AFTER_TRIPWIRE_BLOCKS fires after the level renderer flushed the buffer source.
-        bufferSource.endBatch(RenderType.translucent());
+        bufferSource.endBatch(RenderTypes.translucentMovingBlock());
 
         poseStack.popPose();
     }

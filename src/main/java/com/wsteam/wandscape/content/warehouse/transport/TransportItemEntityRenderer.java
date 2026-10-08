@@ -29,27 +29,33 @@ public class TransportItemEntityRenderer extends ItemEntityRenderer {
         super(context);
     }
 
-    @Override
-    public void render(net.minecraft.world.entity.item.ItemEntity entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-        // Render the spinning item
-        super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
-
-        if (entity instanceof TransportItemEntity transportEntity) {
-            int count = transportEntity.getItem().getCount();
-            if (count > 0 && this.entityRenderDispatcher.distanceToSqr(transportEntity) <= MAX_BUBBLE_DISTANCE_SQR) {
-                renderBubble(transportEntity, count, poseStack, buffer, packedLight);
-            }
-        }
+    public static final class State extends net.minecraft.client.renderer.entity.state.ItemEntityRenderState {
+        int transportedCount;
     }
-
-    private void renderBubble(TransportItemEntity entity, int count, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    @Override public State createRenderState() { return new State(); }
+    @Override public void extractRenderState(net.minecraft.world.entity.item.ItemEntity entity,
+            net.minecraft.client.renderer.entity.state.ItemEntityRenderState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        ((State)state).transportedCount = entity instanceof TransportItemEntity ? entity.getItem().getCount() : 0;
+    }
+    @Override public void submit(net.minecraft.client.renderer.entity.state.ItemEntityRenderState state,
+            PoseStack poseStack, net.minecraft.client.renderer.SubmitNodeCollector collector,
+            net.minecraft.client.renderer.state.level.CameraRenderState camera) {
+        super.submit(state, poseStack, collector, camera);
+        int count=((State)state).transportedCount;
+        if (count > 0 && state.distanceToCameraSq <= MAX_BUBBLE_DISTANCE_SQR)
+            renderBubble(count, poseStack, collector, camera, state.lightCoords);
+    }
+    private void renderBubble(int count, PoseStack poseStack, net.minecraft.client.renderer.SubmitNodeCollector collector,
+                             net.minecraft.client.renderer.state.level.CameraRenderState camera, int packedLight) {
+        var buffer = new com.wsteam.wandscape.foundation.render.WorldGeometry.Buffer();
         poseStack.pushPose();
         
         // Offset above the item
         poseStack.translate(0.0F, 0.85F, 0.0F);
         
         // Billboard (face camera)
-        poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
+        poseStack.mulPose(camera.orientation);
         
         // Scale down the text and bubble
         float scale = 0.03F;
@@ -72,7 +78,7 @@ public class TransportItemEntityRenderer extends ItemEntityRenderer {
         float rx = bubbleW / 2F;
         float ry = bubbleH / 2F;
         
-        VertexConsumer vc = buffer.getBuffer(net.minecraft.client.renderer.RenderType.debugQuads());
+        VertexConsumer vc = buffer.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.debugQuads());
         
         // 1. Render Gold Outline (slightly larger ellipse)
         float border = 0.8F;
@@ -112,8 +118,9 @@ public class TransportItemEntityRenderer extends ItemEntityRenderer {
         float textY = ey - textHeight / 2F;
         int textColor = 0xFFFFFFFF; // Warm white text
         
-        font.drawInBatch(text, textX, textY, textColor, false, textMatrix, buffer,
-                Font.DisplayMode.POLYGON_OFFSET, 0, packedLight);
+        buffer.freeze().forEach(command -> command.accept(collector));
+        collector.submitText(poseStack, textX, textY, text.getVisualOrderText(), false,
+                Font.DisplayMode.POLYGON_OFFSET, packedLight, textColor, 0, 0);
                 
         poseStack.popPose();
     }

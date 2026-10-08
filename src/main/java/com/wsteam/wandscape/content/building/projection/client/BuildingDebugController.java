@@ -107,9 +107,9 @@ public final class BuildingDebugController {
     @Nullable
     private static BlockPos raycastBuildingPos(Minecraft mc) {
         Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 origin = camera.getPosition();
-        Vec3 lookVec = new Vec3(camera.getLookVector().x(),
-                camera.getLookVector().y(), camera.getLookVector().z());
+        Vec3 origin = camera.position();
+        Vec3 lookVec = new Vec3(camera.forwardVector().x(),
+                camera.forwardVector().y(), camera.forwardVector().z());
 
         ClipContext ctx = new ClipContext(
                 origin, origin.add(lookVec.scale(DEBUG_REACH)),

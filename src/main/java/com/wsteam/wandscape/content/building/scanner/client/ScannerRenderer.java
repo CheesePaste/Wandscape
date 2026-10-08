@@ -8,7 +8,8 @@ import com.wsteam.wandscape.content.building.scanner.InteractSpotMarkerBlock;
 import com.wsteam.wandscape.content.building.scanner.client.gizmo.ScannerGizmoState;
 import com.wsteam.wandscape.content.tourist.data.Activity;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
@@ -23,7 +24,7 @@ import java.util.Map;
  * Draws orange boundary box, per-action colored interact-spot dots (scanned from
  * world {@code interact_spot_marker} blocks, cached at low frequency), and red door marker.
  */
-public class ScannerRenderer implements BlockEntityRenderer<CreativeScannerBlockEntity> {
+public class ScannerRenderer implements BlockEntityRenderer<CreativeScannerBlockEntity, ScannerRenderer.State> {
 
     // Boundary: orange
     private static final int BDY_R = 255, BDY_G = 150, BDY_B = 50, BDY_A = 200;
@@ -54,9 +55,26 @@ public class ScannerRenderer implements BlockEntityRenderer<CreativeScannerBlock
 
     public ScannerRenderer(BlockEntityRendererProvider.Context ctx) {}
 
-    @Override
-    public void render(CreativeScannerBlockEntity be, float partialTick, PoseStack poseStack,
-                       MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+    public static final class State extends net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState {
+        java.util.List<java.util.function.Consumer<net.minecraft.client.renderer.SubmitNodeCollector>> geometry = java.util.List.of();
+    }
+    @Override public State createRenderState() { return new State(); }
+    @Override public void extractRenderState(CreativeScannerBlockEntity be, State state, float partialTick,
+            net.minecraft.world.phys.Vec3 camera,
+            net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay breaking) {
+        BlockEntityRenderer.super.extractRenderState(be, state, partialTick, camera, breaking);
+        var buffer = new com.wsteam.wandscape.foundation.render.WorldGeometry.Buffer();
+        var pose = new PoseStack();
+        pose.translate(be.getBlockPos().getX()-camera.x, be.getBlockPos().getY()-camera.y, be.getBlockPos().getZ()-camera.z);
+        extractGeometry(be, pose, buffer);
+        state.geometry = buffer.freeze();
+    }
+    @Override public void submit(State state, PoseStack pose,
+            net.minecraft.client.renderer.SubmitNodeCollector collector,
+            net.minecraft.client.renderer.state.level.CameraRenderState camera) {
+        state.geometry.forEach(command -> command.accept(collector));
+    }
+    private void extractGeometry(CreativeScannerBlockEntity be, PoseStack poseStack, MultiBufferSource bufferSource) {
         // CORNER mode scanners do not render bounding box in world
         if (be.getBlockMode() == CreativeScannerBlockEntity.BlockMode.CORNER) {
             return;
@@ -141,7 +159,7 @@ public class ScannerRenderer implements BlockEntityRenderer<CreativeScannerBlock
                                    int lineR, int lineG, int lineB, int lineA,
                                    int faceR, int faceG, int faceB, int faceA) {
         // Semi-transparent faces
-        VertexConsumer fvc = buf.getBuffer(RenderType.debugQuads());
+        VertexConsumer fvc = buf.getBuffer(RenderTypes.debugQuads());
         quad(fvc, pose, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, faceR, faceG, faceB, faceA);
         quad(fvc, pose, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, faceR, faceG, faceB, faceA);
         quad(fvc, pose, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, faceR, faceG, faceB, faceA);
@@ -150,7 +168,7 @@ public class ScannerRenderer implements BlockEntityRenderer<CreativeScannerBlock
         quad(fvc, pose, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, faceR, faceG, faceB, faceA);
 
         // Edges
-        VertexConsumer lvc = buf.getBuffer(RenderType.lines());
+        VertexConsumer lvc = buf.getBuffer(RenderTypes.lines());
         boxEdges(lvc, pose, x0, y0, z0, x1, y1, z1, lineR, lineG, lineB, lineA);
     }
 

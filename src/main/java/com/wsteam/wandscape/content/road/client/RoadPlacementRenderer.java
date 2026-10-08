@@ -10,13 +10,14 @@ import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.content.building.preview.BuildingPreviewRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -56,7 +57,7 @@ public final class RoadPlacementRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, RoadPlacementRenderer::onRenderLevelStage);
+        WorldGeometry.register("roadplacementrenderer", RoadPlacementRenderer::onRenderLevelStage);
         Log.info(TAG, "[RoadPlacement] Renderer registered");
     }
 
@@ -64,16 +65,15 @@ public final class RoadPlacementRenderer {
     // ── Render handler ──
     // ═══════════════════════════════════════════════════════════════
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(WorldGeometry.Frame event) {
         if (!RoadPlacementState.isProjecting() && !SplineEditorClientState.isEditing() && !RoadStudioOverlay.isVisible()) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
         PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+        WorldGeometry.Buffer bufferSource = event.buffer();
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -136,8 +136,8 @@ public final class RoadPlacementRenderer {
         // AFTER_TRIPWIRE_BLOCKS fires after the level renderer already flushed the
         // main buffer source (see LevelRenderer.renderLevel), so vertices added here
         // would otherwise never be drawn this frame. Flush explicitly.
-        bufferSource.endBatch(RenderType.lines());
-        bufferSource.endBatch(RenderType.translucent());
+        bufferSource.endBatch(RenderTypes.lines());
+        bufferSource.endBatch(RenderTypes.translucentMovingBlock());
     }
 
     // ── Terrain Grid Overlay ──
@@ -160,7 +160,7 @@ public final class RoadPlacementRenderer {
         int maxZ = centerZ + GRID_RADIUS;
 
         // Pass 1: Soft translucent gray fill quads
-        VertexConsumer vcQuads = bufferSource.getBuffer(RenderType.translucent());
+        VertexConsumer vcQuads = bufferSource.getBuffer(RenderTypes.translucentMovingBlock());
         for (int x = minX; x <= maxX; x++) {
             double dx = (x + 0.5) - camPos.x;
             for (int z = minZ; z <= maxZ; z++) {
@@ -187,7 +187,7 @@ public final class RoadPlacementRenderer {
         }
 
         // Pass 2: Subtle gray grid lines (Top & Left edges)
-        VertexConsumer vcLines = bufferSource.getBuffer(RenderType.lines());
+        VertexConsumer vcLines = bufferSource.getBuffer(RenderTypes.lines());
         for (int x = minX; x <= maxX; x++) {
             double dx = (x + 0.5) - camPos.x;
             for (int z = minZ; z <= maxZ; z++) {
@@ -339,7 +339,7 @@ public final class RoadPlacementRenderer {
 
     private static void renderBlockOutline(MultiBufferSource bufferSource, PoseStack poseStack,
                                             BlockPos pos, int r, int g, int b) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.lines());
+        VertexConsumer vc = bufferSource.getBuffer(RenderTypes.lines());
         var pose = poseStack.last();
 
         float x = pos.getX();
@@ -398,12 +398,12 @@ public final class RoadPlacementRenderer {
         float x2 = maxX + 1f, y2 = maxY + 1f, z2 = maxZ + 1f;
 
         // Wireframe — 12 edges
-        VertexConsumer lineVc = bufferSource.getBuffer(RenderType.lines());
+        VertexConsumer lineVc = bufferSource.getBuffer(RenderTypes.lines());
         var pose = poseStack.last();
         drawBoxWireframe(lineVc, pose, x1, y1, z1, x2, y2, z2, 255, 255, 80, 255);
 
         // Translucent faces — 6 quads
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.translucent());
+        VertexConsumer vc = bufferSource.getBuffer(RenderTypes.translucentMovingBlock());
         fillBoxFaces(vc, pose, x1, y1, z1, x2, y2, z2, 255, 255, 80, 40, 0xF000F0);
     }
 
@@ -488,7 +488,7 @@ public final class RoadPlacementRenderer {
      * <p>Large selections fall back to the cheap flat fill to keep per-frame
      * block-model cost bounded.
      */
-    private static void renderRoadGhost(Level level, MultiBufferSource.BufferSource bufferSource, PoseStack poseStack,
+    private static void renderRoadGhost(Level level, WorldGeometry.Buffer bufferSource, PoseStack poseStack,
                                         BlockPos from, BlockPos to, RoadPreset preset) {
         int minX = Math.min(from.getX(), to.getX());
         int maxX = Math.max(from.getX(), to.getX());
@@ -521,7 +521,7 @@ public final class RoadPlacementRenderer {
     private static void renderFlatPerimeterOutline(MultiBufferSource bufferSource, PoseStack poseStack,
                                                    int minX, int minZ, int maxX, int maxZ, int targetY) {
         float y = targetY + 1.02f;
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.lines());
+        VertexConsumer vc = bufferSource.getBuffer(RenderTypes.lines());
         var pose = poseStack.last();
         // Edge along Z=minZ
         line(vc, pose, minX, y, minZ, maxX + 1, y, minZ, 255, 255, 80);
@@ -539,7 +539,7 @@ public final class RoadPlacementRenderer {
      */
     private static void renderFlatSurfaceFill(MultiBufferSource bufferSource, PoseStack poseStack,
                                               int minX, int minZ, int maxX, int maxZ, int targetY) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.translucent());
+        VertexConsumer vc = bufferSource.getBuffer(RenderTypes.translucentMovingBlock());
         var pose = poseStack.last();
         int light = 0xF000F0;
         float y = targetY + 1.02f;
@@ -566,7 +566,7 @@ public final class RoadPlacementRenderer {
         float yMaxZMinX = surfaceHeight(level, minX, maxZ) + 0.02f;
         float yMaxZMaxX = surfaceHeight(level, maxX, maxZ) + 0.02f;
 
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.lines());
+        VertexConsumer vc = bufferSource.getBuffer(RenderTypes.lines());
         var pose = poseStack.last();
         // Edge along Z=minZ
         line(vc, pose, minX, yMinZMinX, minZ, maxX + 1, yMinZMaxX, minZ, 255, 255, 80);
@@ -584,7 +584,7 @@ public final class RoadPlacementRenderer {
      */
     private static void renderSurfaceFill(MultiBufferSource bufferSource, PoseStack poseStack,
                                            Level level, int minX, int minZ, int maxX, int maxZ) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.translucent());
+        VertexConsumer vc = bufferSource.getBuffer(RenderTypes.translucentMovingBlock());
         var pose = poseStack.last();
         int light = 0xF000F0;
 
@@ -612,7 +612,7 @@ public final class RoadPlacementRenderer {
      *   <li>Ghost blocks at the baseline plane</li>
      * </ul>
      */
-    private static void renderFlattenPreview(Level level, MultiBufferSource.BufferSource bufferSource, PoseStack poseStack,
+    private static void renderFlattenPreview(Level level, WorldGeometry.Buffer bufferSource, PoseStack poseStack,
                                              BlockPos from, BlockPos to) {
         int minX = Math.min(from.getX(), to.getX());
         int maxX = Math.max(from.getX(), to.getX());
@@ -679,17 +679,17 @@ public final class RoadPlacementRenderer {
         }
     }
 
-    private static void renderColoredVolumeBox(MultiBufferSource.BufferSource bufferSource, PoseStack poseStack,
+    private static void renderColoredVolumeBox(WorldGeometry.Buffer bufferSource, PoseStack poseStack,
                                                float x1, float y1, float z1, float x2, float y2, float z2,
                                                int r, int g, int b, int alpha,
                                                int lineR, int lineG, int lineB) {
         var pose = poseStack.last();
 
         // 1. Standard lines & faces
-        VertexConsumer lineVc = bufferSource.getBuffer(RenderType.lines());
+        VertexConsumer lineVc = bufferSource.getBuffer(RenderTypes.lines());
         drawBoxWireframe(lineVc, pose, x1, y1, z1, x2, y2, z2, lineR, lineG, lineB, 220);
 
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.translucent());
+        VertexConsumer vc = bufferSource.getBuffer(RenderTypes.translucentMovingBlock());
         int light = 0xF000F0;
         fillBoxFaces(vc, pose, x1, y1, z1, x2, y2, z2, r, g, b, alpha, light);
 
@@ -703,7 +703,7 @@ public final class RoadPlacementRenderer {
         bufferSource.endBatch(SplineEditorRenderer.SplineRenderType.XRAY_QUADS);
     }
 
-    private static void renderFlatBaselinePlane(MultiBufferSource.BufferSource bufferSource, PoseStack poseStack,
+    private static void renderFlatBaselinePlane(WorldGeometry.Buffer bufferSource, PoseStack poseStack,
                                                 int minX, int minZ, int maxX, int maxZ, int refY) {
         float y = refY + 1.005f;
         float x1 = minX, x2 = maxX + 1f, z1 = minZ, z2 = maxZ + 1f;
@@ -711,7 +711,7 @@ public final class RoadPlacementRenderer {
         int light = 0xF000F0;
 
         // Standard lines
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.lines());
+        VertexConsumer vc = bufferSource.getBuffer(RenderTypes.lines());
         line(vc, pose, x1, y, z1, x2, y, z1, 255, 220, 60, 255);
         line(vc, pose, x2, y, z1, x2, y, z2, 255, 220, 60, 255);
         line(vc, pose, x2, y, z2, x1, y, z2, 255, 220, 60, 255);
@@ -726,7 +726,7 @@ public final class RoadPlacementRenderer {
         bufferSource.endBatch(SplineEditorRenderer.SplineRenderType.XRAY_LINES);
 
         // Translucent fill
-        VertexConsumer quads = bufferSource.getBuffer(RenderType.translucent());
+        VertexConsumer quads = bufferSource.getBuffer(RenderTypes.translucentMovingBlock());
         quadColored(quads, pose, x1, y, z1, x1, y, z2, x2, y, z2, x2, y, z1, 255, 220, 60, 48, light);
 
         // X-Ray Quad

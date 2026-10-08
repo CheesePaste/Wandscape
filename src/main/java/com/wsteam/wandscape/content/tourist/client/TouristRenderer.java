@@ -9,7 +9,9 @@ import com.wsteam.wandscape.content.tourist.data.Activity;
 import com.wsteam.wandscape.content.tourist.entity.TouristEntity;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
@@ -26,7 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
-public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristHumanoidModel> {
+public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristRenderer.State, TouristHumanoidModel> {
 
     private static final Identifier[] TOURIST_TEXTURES = detectTextures(
             "textures/entity/tourist");
@@ -35,8 +37,8 @@ public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristH
 
     private static Identifier[] detectTextures(String subPath) {
         try {
-            Path dir = ModList.get().getModFileById(Wandscape.MODID).getFile()
-                    .findResource("assets", "wandscape", subPath);
+            Path dir = Path.of(ModList.get().getModFileById(Wandscape.MODID).getFile()
+                    .getContents().findFile("assets/wandscape/" + subPath).orElseThrow());
             try (Stream<Path> files = Files.list(dir)) {
                 List<String> names = files
                         .map(p -> p.getFileName().toString())
@@ -61,19 +63,33 @@ public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristH
     public TouristRenderer(EntityRendererProvider.Context ctx) {
         super(ctx, new TouristHumanoidModel(ctx.bakeLayer(ModelLayers.PLAYER)), 0.5f);
         // 让手持物品（EAT 时手里的食物）渲染在手上
-        this.addLayer(new ItemInHandLayer<>(this, ctx.getItemInHandRenderer()));
+        // HumanoidMobRenderer installs the item-in-hand layer.
+    }
+
+    public static final class State extends HumanoidRenderState {
+        public Activity activity;
+        public int skinVariant;
+        public boolean mage;
+        public SpeechBubbleRenderer.BubbleRenderState bubble;
     }
 
     @Override
-    public void render(TouristEntity entity, float entityYaw, float partialTicks,
-                       PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-        super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
+    public State createRenderState() { return new State(); }
+
+    @Override
+    public void extractRenderState(TouristEntity entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.activity = entity.getCurrentActivity();
+        state.skinVariant = entity.getSkinVariant();
+        state.mage = entity.isMage();
         spawnActivityParticles(entity);
-        // 预览假人：只显示动作姿态/粒子，不弹闲聊气泡
-        if (!entity.isPreview()) {
-            SpeechBubbleRenderer.renderBubble(entity, poseStack, buffer, packedLight,
-                    AmbientTextPools::getTouristText);
-        }
+        state.bubble = entity.isPreview() ? null : SpeechBubbleRenderer.extractBubble(entity, AmbientTextPools::getTouristText);
+    }
+
+    @Override
+    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+        super.submit(state, poseStack, collector, camera);
+        SpeechBubbleRenderer.submitBubble(state.bubble, poseStack, collector, camera, state.lightCoords);
     }
 
     /** 按 activity 发射装饰粒子（泡澡蒸汽/冥想魔法/取现金币）；节流，未知活动无粒子。 */
@@ -117,15 +133,15 @@ public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristH
                     -entity.getRandom().nextFloat() * 0.4D - 0.2D, 0.6D);
             mouth = mouth.xRot(-pitch).yRot(-yaw)
                     .add(entity.getX(), entity.getEyeY() - 0.1D, entity.getZ());
-            cl.addParticle(new ItemParticleOption(ParticleTypes.ITEM, food),
+            cl.addParticle(new ItemParticleOption(ParticleTypes.ITEM, net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(food)),
                     mouth.x, mouth.y, mouth.z, speed.x, speed.y + 0.05D, speed.z);
         }
     }
 
     @Override
-    public Identifier getTextureLocation(TouristEntity entity) {
-        int variant = entity.getSkinVariant();
-        boolean isMage = entity.isMage();
+    public Identifier getTextureLocation(State state) {
+        int variant = state.skinVariant;
+        boolean isMage = state.mage;
 
         if (isMage) {
             if (variant >= 0 && variant < WIZARD_TEXTURES.length) {

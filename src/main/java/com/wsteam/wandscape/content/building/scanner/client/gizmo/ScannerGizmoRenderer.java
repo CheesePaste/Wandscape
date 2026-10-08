@@ -10,11 +10,12 @@ import com.wsteam.wandscape.content.building.scanner.CreativeScannerBlockEntity;
 import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.List;
@@ -47,7 +48,7 @@ public final class ScannerGizmoRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, ScannerGizmoRenderer::onRenderLevelStage);
+        WorldGeometry.register("scannergizmorenderer", ScannerGizmoRenderer::onRenderLevelStage);
         Log.info(TAG, "ScannerGizmoRenderer registered");
     }
 
@@ -56,17 +57,16 @@ public final class ScannerGizmoRenderer {
         return (float) Math.max(0.6, dist * 0.09);
     }
 
-    private static void onRenderLevelStage(RenderLevelStageEvent event) {
+    private static void onRenderLevelStage(WorldGeometry.Frame event) {
         if (!ScannerGizmoState.isActive()) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
         CreativeScannerBlockEntity scanner = ScannerGizmoState.getScanner();
         if (scanner == null || scanner.getLevel() == null) return;
 
         Minecraft mc = Minecraft.getInstance();
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
         PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        WorldGeometry.Buffer buf = event.buffer();
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -256,55 +256,9 @@ public final class ScannerGizmoRenderer {
 
     // ── X-Ray custom shader definitions ──
 
-    static abstract class GizmoRenderType extends RenderType {
-        private GizmoRenderType(String name, VertexFormat format, VertexFormat.Mode mode, int bufSize, boolean affectsCrumbling, boolean sortOnUpload, Runnable setupState, Runnable clearState) {
-            super(name, format, mode, bufSize, affectsCrumbling, sortOnUpload, setupState, clearState);
-        }
-
-        public static final RenderType XRAY_BOX_QUADS = create(
-                "scanner_gizmo_box_quads",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.QUADS,
-                256,
-                false,
-                false,
-                CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .createCompositeState(false)
-        );
-
-        public static final RenderType XRAY_BOX_LINES = create(
-                "scanner_gizmo_box_lines",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.DEBUG_LINES,
-                256,
-                false,
-                false,
-                CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .setLineState(new LineStateShard(java.util.OptionalDouble.of(2.5)))
-                        .createCompositeState(false)
-        );
-
-        public static final RenderType XRAY_GIZMO_QUADS = create(
-                "scanner_gizmo_arrows_quads",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.QUADS,
-                256,
-                false,
-                false,
-                CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .createCompositeState(false)
-        );
+    static final class GizmoRenderType {
+        static final RenderType XRAY_BOX_QUADS = WorldGeometry.xrayQuads("scannergizmorenderer_xray_box_quads");
+        static final RenderType XRAY_BOX_LINES = WorldGeometry.xrayLines("scannergizmorenderer_xray_box_lines", 2.5f);
+        static final RenderType XRAY_GIZMO_QUADS = WorldGeometry.xrayQuads("scannergizmorenderer_xray_gizmo_quads");
     }
 }

@@ -5,7 +5,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-public class WizardHatModel extends HumanoidModel<WandscapeNpc> {
+public class WizardHatModel extends HumanoidModel<WandscapeNpcRenderer.State> {
 
     public WizardHatModel(ModelPart root) {
         super(root);

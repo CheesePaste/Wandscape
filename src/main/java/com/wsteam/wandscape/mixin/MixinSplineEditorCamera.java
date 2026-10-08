@@ -25,9 +25,8 @@ public abstract class MixinSplineEditorCamera {
     @Shadow
     protected abstract void setRotation(float yRot, float xRot);
 
-    @Inject(method = "setup", at = @At("TAIL"))
-    private void onSetupTail(BlockGetter level, Entity entity, boolean detached,
-                             boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
+    @Inject(method = "alignWithEntity", at = @At("TAIL"))
+    private void onAlignTail(float partialTick, CallbackInfo ci) {
         if (!SplineEditorClientState.isEditing()) return;
         setPosition(
                 SplineEditorClientState.getCamX(),

@@ -15,7 +15,9 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.core.BlockPos;
@@ -35,7 +37,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, HumanoidModel<WandscapeNpc>> {
+public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, WandscapeNpcRenderer.State, HumanoidModel<WandscapeNpcRenderer.State>> {
 
     public static final ModelLayerLocation WIZARD_HAT_LAYER =
             new ModelLayerLocation(Identifier.fromNamespaceAndPath("wandscape", "wandscape_npc"), "wizard_hat");
@@ -44,8 +46,8 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
 
     private static Identifier[] detectTextures() {
         try {
-            Path dir = ModList.get().getModFileById(Wandscape.MODID).getFile()
-                    .findResource("assets", "wandscape", "textures", "entity", "wizard");
+            Path dir = Path.of(ModList.get().getModFileById(Wandscape.MODID).getFile()
+                    .getContents().findFile("assets/wandscape/textures/entity/wizard").orElseThrow());
             try (Stream<Path> files = Files.list(dir)) {
                 List<String> names = files
                         .map(p -> p.getFileName().toString())
@@ -74,12 +76,12 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
         super(ctx, new WandscapeNpcModel(ctx.bakeLayer(ModelLayers.PLAYER)), 0.5f);
         this.addLayer(new WizardHatLayer(this,
                 new WizardHatModel(ctx.bakeLayer(WIZARD_HAT_LAYER))));
-        // Speech bubble added inline in render() instead of as RenderLayer
+        // Speech bubble is extracted into State and submitted after the model.
     }
 
     @Override
-    public Identifier getTextureLocation(WandscapeNpc entity) {
-        int variant = entity.getSkinVariant();
+    public Identifier getTextureLocation(State state) {
+        int variant = state.skinVariant;
         if (variant < 0 || variant >= TEXTURES.length) {
             return TEXTURES[0];
         }
@@ -90,12 +92,38 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
     private static final float NAME_Y_OFFSET = 0.45F; // name right above the head
     private static final float STATUS_Y_OFFSET = 0.70F; // status above the name
 
+    public static final class State extends HumanoidRenderState {
+        public boolean casting;
+        public String spellId = "";
+        public int skinVariant;
+        public int hatColor;
+        public boolean guiDisplayMode;
+        public Component npcName;
+        public Component status;
+        public int backgroundColor;
+        public SpeechBubbleRenderer.BubbleRenderState bubble;
+    }
+
     @Override
-    public void render(WandscapeNpc entity, float entityYaw, float partialTicks,
-                       PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    public State createRenderState() { return new State(); }
+
+    @Override
+    public void extractRenderState(WandscapeNpc entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.casting = entity.isCasting();
+        state.spellId = entity.getCastSpellId();
+        state.skinVariant = entity.getSkinVariant();
+        state.hatColor = entity.getHatColor();
+        state.guiDisplayMode = entity.guiDisplayMode;
+        state.npcName = Component.literal(entity.getNpcName());
+        String statusKey = entity.getStatusText();
+        state.status = statusKey.isEmpty() ? null : I18n.name("npc.wandscape.state." + statusKey,
+                WandscapeNpc.statusFallback(statusKey)).copy().withStyle(style -> style.withColor(0xAAAAAA));
+        state.backgroundColor = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
+        state.bubble = !entity.guiDisplayMode && entity.showsSpeechBubbles()
+                ? SpeechBubbleRenderer.extractBubble(entity, AmbientTextPools::getNpcText) : null;
         if (entity.isCasting()) {
-            // Throttle to 1×/tick — render() may fire multiple times per frame
-            // (opaque pass, translucent pass, outline pass, etc.)
+            // Extraction can occur repeatedly in the same tick; emit particles once.
             if (entity.tickCount != entity.lastParticleTick) {
                 entity.lastParticleTick = entity.tickCount;
                 String kind = entity.getOpKind();
@@ -108,66 +136,32 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
                 }
             }
         }
-        super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
-
-        // GUI 展示克隆（NPC 面板 3D 模型）跳过气泡与名牌
-        if (entity.guiDisplayMode) return;
-
-        // 敌对法师等不显示闲聊气泡（showsSpeechBubbles=false）
-        if (entity.showsSpeechBubbles()) {
-            SpeechBubbleRenderer.renderBubble(entity, poseStack, buffer, packedLight,
-                    AmbientTextPools::getNpcText);
-        }
-
-        // Name above the head, status above the name
-        renderNamePlate(entity, poseStack, buffer, packedLight);
     }
 
-    /** Suppress the vanilla nametag — the name is drawn by {@link #renderNamePlate}. */
     @Override
-    public boolean shouldShowName(WandscapeNpc entity) {
-        return false;
+    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+        super.submit(state, poseStack, collector, camera);
+        if (state.guiDisplayMode) return;
+        SpeechBubbleRenderer.submitBubble(state.bubble, poseStack, collector, camera, state.lightCoords);
+        if (state.distanceToCameraSq > 4096.0) return;
+        if (state.status != null) submitNameLine(state, state.status, STATUS_Y_OFFSET, 0xFFAAAAAA, poseStack, collector, camera);
+        submitNameLine(state, state.npcName, NAME_Y_OFFSET, 0xFFFFFFFF, poseStack, collector, camera);
     }
 
-    /** Render the mage's name (white) with its status (gray) above it. */
-    private void renderNamePlate(WandscapeNpc entity, PoseStack poseStack,
-                                 MultiBufferSource buffer, int packedLight) {
-        double dist = this.entityRenderDispatcher.distanceToSqr(entity);
-        if (dist > 4096.0) return; // >64 blocks, don't render
+    @Override
+    protected boolean shouldShowName(WandscapeNpc entity, double distanceToCameraSq) { return false; }
 
-        Font font = this.getFont();
-        int bgAlpha = (int)(Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255.0F) << 24;
-
-        // Status above the name (gray)
-        String statusKey = entity.getStatusText();
-        if (!statusKey.isEmpty()) {
-            Component status = I18n.name("npc.wandscape.state." + statusKey, WandscapeNpc.statusFallback(statusKey))
-                    .copy().withStyle(style -> style.withColor(0xAAAAAA));
-            poseStack.pushPose();
-            poseStack.translate(0, entity.getBbHeight() + STATUS_Y_OFFSET, 0);
-            poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
-            poseStack.scale(NAME_SCALE, -NAME_SCALE, NAME_SCALE);
-            Matrix4f m = poseStack.last().pose();
-            float sx = -font.width(status) / 2f;
-            font.drawInBatch(status, sx, 0, 0xAAAAAA, false, m, buffer,
-                    Font.DisplayMode.SEE_THROUGH, bgAlpha, packedLight);
-            font.drawInBatch(status, sx, 0, -1, false, m, buffer,
-                    Font.DisplayMode.NORMAL, 0, packedLight);
-            poseStack.popPose();
-        }
-
-        // Name below the status (right above the head, white)
-        Component name = Component.literal(entity.getNpcName());
+    private void submitNameLine(State state, Component text, float offset, int color,
+                                PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         poseStack.pushPose();
-        poseStack.translate(0, entity.getBbHeight() + NAME_Y_OFFSET, 0);
-        poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
+        poseStack.translate(0, state.boundingBoxHeight + offset, 0);
+        poseStack.mulPose(camera.orientation);
         poseStack.scale(NAME_SCALE, -NAME_SCALE, NAME_SCALE);
-        Matrix4f m2 = poseStack.last().pose();
-        float nx = -font.width(name) / 2f;
-        font.drawInBatch(name, nx, 0, 0xFFFFFF, false, m2, buffer,
-                Font.DisplayMode.SEE_THROUGH, bgAlpha, packedLight);
-        font.drawInBatch(name, nx, 0, -1, false, m2, buffer,
-                Font.DisplayMode.NORMAL, 0, packedLight);
+        float x = -getFont().width(text) / 2f;
+        collector.submitText(poseStack, x, 0, text.getVisualOrderText(), false,
+                Font.DisplayMode.SEE_THROUGH, state.lightCoords, color, state.backgroundColor, 0);
+        collector.submitText(poseStack, x, 0, text.getVisualOrderText(), false,
+                Font.DisplayMode.NORMAL, state.lightCoords, 0xFFFFFFFF, 0, 0);
         poseStack.popPose();
     }
 
@@ -222,7 +216,7 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Huma
         if (!mainHand.isEmpty()) {
             CustomData data = mainHand.get(DataComponents.CUSTOM_DATA);
             if (data != null && data.contains("wand_color")) {
-                String hex = data.copyTag().getString("wand_color");
+                String hex = data.copyTag().getStringOr("wand_color", "");
                 if (hex.length() == 7 && hex.charAt(0) == '#') {
                     try {
                         int argb = 0xFF000000 | Integer.parseInt(hex.substring(1), 16);

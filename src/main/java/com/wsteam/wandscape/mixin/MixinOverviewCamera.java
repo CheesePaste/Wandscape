@@ -21,9 +21,8 @@ public abstract class MixinOverviewCamera {
     @Shadow
     protected abstract void setRotation(float yRot, float xRot);
 
-    @Inject(method = "setup", at = @At("TAIL"))
-    private void onSetupTail(BlockGetter level, Entity entity, boolean detached,
-                             boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
+    @Inject(method = "alignWithEntity", at = @At("TAIL"))
+    private void onAlignTail(float partialTick, CallbackInfo ci) {
         if (OverviewClientState.isActive() && !SplineEditorClientState.isEditing()) {
             setPosition(
                     OverviewClientState.getCamX(),

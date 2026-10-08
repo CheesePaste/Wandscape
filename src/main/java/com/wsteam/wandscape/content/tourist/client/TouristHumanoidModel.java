@@ -13,7 +13,7 @@ import net.minecraft.util.Mth;
  * 本模型用 blend 进度（活动开始 10 tick 渐入、结束渐出）做平滑过渡，不瞬移。
  * 未知动作由 ActivityVisuals 兜底 BROWSE，渲染不崩。
  */
-public class TouristHumanoidModel extends HumanoidModel<TouristEntity> {
+public class TouristHumanoidModel extends HumanoidModel<TouristRenderer.State> {
 
     private static final float BLEND_STEP = 0.1f;
 
@@ -27,11 +27,10 @@ public class TouristHumanoidModel extends HumanoidModel<TouristEntity> {
     }
 
     @Override
-    public void setupAnim(TouristEntity entity, float limbSwing, float limbSwingAmount,
-                          float ageInTicks, float netHeadYaw, float headPitch) {
-        super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-
-        Activity activity = entity.getCurrentActivity();
+    public void setupAnim(TouristRenderer.State state) {
+        super.setupAnim(state);
+        float ageInTicks = state.ageInTicks;
+        Activity activity = state.activity;
         if (activity != lastActivity) {
             lastActivity = activity;
             // 活动开始/结束瞬间 blend 已落后 → 直接跳到目标比例，避免整段缓慢爬升
@@ -78,8 +77,8 @@ public class TouristHumanoidModel extends HumanoidModel<TouristEntity> {
             head.yRot += Mth.sin(ageInTicks * 0.15f) * 0.2f * t;
         }
 
-        // super.setupAnim 里 hat.copyFrom(head) 在我们改 head 之前就执行了；
+        // super.setupAnim 里 hat.loadPose(head.storePose()) 在我们改 head 之前就执行了；
         // 重新拷贝一次让外层头发层随头部扫视/打量一起转。
-        this.hat.copyFrom(this.head);
+        this.hat.loadPose(this.head.storePose());
     }
 }

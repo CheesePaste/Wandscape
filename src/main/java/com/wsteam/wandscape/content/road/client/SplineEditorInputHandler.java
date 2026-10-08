@@ -38,7 +38,7 @@ public final class SplineEditorInputHandler {
         if (!SplineEditorClientState.isEditing()) return;
         if (RoadPlacementState.getActiveTool() != RoadPlacementState.ToolMode.SPLINE) return;
 
-        Vec3 rayOrigin = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 rayOrigin = mc.gameRenderer.getMainCamera().position();
         Vec3 rayDir = getMouseWorldRay(mc);
 
         // 1. Check Gizmo axis hit test first if a point is already selected
@@ -92,20 +92,18 @@ public final class SplineEditorInputHandler {
         float ndcY = (float) (1.0 - 2.0 * my / screenH);
 
         Camera cam = mc.gameRenderer.getMainCamera();
-        float baseFov = (float) mc.options.fov().get();
-        float fovModifier = (mc.player != null) ? mc.player.getFieldOfViewModifier() : 1.0f;
-        float fov = baseFov * fovModifier;
+        float fov = cam.getFov();
         float fovRad = (float) Math.toRadians(fov);
         float aspect = (float) screenW / (float) screenH;
         float tanHalfFov = (float) Math.tan(fovRad * 0.5f);
 
-        org.joml.Vector3f jLook = cam.getLookVector();
-        org.joml.Vector3f jUp   = cam.getUpVector();
-        org.joml.Vector3f jLeft = cam.getLeftVector();
+        org.joml.Vector3fc jLook = cam.forwardVector();
+        org.joml.Vector3fc jUp   = cam.upVector();
+        org.joml.Vector3fc jLeft = cam.leftVector();
 
-        Vec3 forward = new Vec3(jLook.x, jLook.y, jLook.z);
-        Vec3 up      = new Vec3(jUp.x,   jUp.y,   jUp.z);
-        Vec3 right   = new Vec3(jLeft.x, jLeft.y, jLeft.z).scale(-1.0);
+        Vec3 forward = new Vec3(jLook.x(), jLook.y(), jLook.z());
+        Vec3 up      = new Vec3(jUp.x(),   jUp.y(),   jUp.z());
+        Vec3 right   = new Vec3(jLeft.x(), jLeft.y(), jLeft.z()).scale(-1.0);
 
         return forward
                 .add(right.scale(ndcX * tanHalfFov * aspect))
@@ -316,8 +314,8 @@ public final class SplineEditorInputHandler {
 
         SplinePoint pt = SplineEditorClientState.getModel().getPoints().get(selIdx);
         
-        boolean shiftPressed = GLFW.glfwGetKey(mc.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
-                || GLFW.glfwGetKey(mc.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+        boolean shiftPressed = GLFW.glfwGetKey(mc.getWindow().handle(), GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
+                || GLFW.glfwGetKey(mc.getWindow().handle(), GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
 
         // If Shift is pressed during drag of a handle, break the lock temporarily
         boolean prevLocked = pt.isLocked();
@@ -371,7 +369,7 @@ public final class SplineEditorInputHandler {
 
     private static BlockPos raycastToBlock(Minecraft mc, Vec3 rayDir) {
         Camera cam = mc.gameRenderer.getMainCamera();
-        Vec3 origin = cam.getPosition();
+        Vec3 origin = cam.position();
         var ctx = new net.minecraft.world.level.ClipContext(
                 origin, origin.add(rayDir.scale(REACH)),
                 net.minecraft.world.level.ClipContext.Block.OUTLINE,

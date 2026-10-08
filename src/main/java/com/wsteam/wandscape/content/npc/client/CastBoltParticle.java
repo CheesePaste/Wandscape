@@ -11,7 +11,7 @@ import javax.annotation.Nullable;
  * Stationary bright star particle — marks the wand's beam path.
  * Brightness matches end_rod via getLightColor() = max light.
  */
-public class CastBoltParticle extends TextureSheetParticle {
+public class CastBoltParticle extends SingleQuadParticle {
 
     private static SpriteSet cachedSprite;
 
@@ -20,7 +20,7 @@ public class CastBoltParticle extends TextureSheetParticle {
 
     protected CastBoltParticle(ClientLevel level, double x, double y, double z,
                                float r, float g, float b, SpriteSet sprites) {
-        super(level, x, y, z, 0, 0, 0);
+        super(level, x, y, z, 0, 0, 0, sprites.first());
         this.sprites = sprites;
         this.lifetime = 10 + random.nextInt(6);
         this.startSize = 0.08f;
@@ -51,13 +51,13 @@ public class CastBoltParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     /** Full brightness regardless of world lighting, matching end_rod. */
     @Override
-    public int getLightColor(float partialTick) {
+    public int getLightCoords(float partialTick) {
         return 15728880;
     }
 
@@ -78,7 +78,7 @@ public class CastBoltParticle extends TextureSheetParticle {
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level,
                                         double x, double y, double z,
-                                        double vx, double vy, double vz) {
+                                        double vx, double vy, double vz, net.minecraft.util.RandomSource random) {
             return new CastBoltParticle(level, x, y, z, 1f, 1f, 1f, cachedSprite);
         }
     }

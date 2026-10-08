@@ -12,10 +12,11 @@ import com.wsteam.wandscape.content.building.render.BuildingGhostRenderer;
 import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 
 import java.util.List;
 
@@ -32,15 +33,12 @@ public final class ProjectionRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS
-                .addListener(RenderLevelStageEvent.class, ProjectionRenderer::onRenderLevelStage);
+        WorldGeometry.register("projectionrenderer", ProjectionRenderer::onRenderLevelStage);
         Log.info(TAG, "[Projection] Renderer registered");
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(WorldGeometry.Frame event) {
         if (!ProjectionClientState.isProjecting()) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS
-                && event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -52,17 +50,11 @@ public final class ProjectionRenderer {
         BuildingConfig config = (slot != null) ? BuildingConfigLoader.getInstance().get(slot.id()) : null;
         if (config == null) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
         int rotationSteps = ProjectionClientState.getRotationSteps();
 
-        // 1. Render GPU VBO ghost with exact event Camera ModelView matrix (120 FPS)
-        BuildingGhostRenderer.renderGhostVbo(mc, event.getModelViewMatrix(), event.getProjectionMatrix(),
-                camPos, ghostPos, config, rotationSteps);
-
-        // 1b. Render animated blocks (chests etc.) that have no static block model and
-        // cannot bake into the VBO — drawn per-frame via their block-entity item renderer.
-        BuildingGhostRenderer.renderGhostAnimated(mc, event.getPoseStack(),
-                mc.renderBuffers().bufferSource(), camPos, ghostPos, config, rotationSteps, false);
+        // 1. Extract cached ghost geometry with a camera-relative transform.
+        BuildingGhostRenderer.extract(mc, event, camPos, ghostPos, config, rotationSteps, false);
 
         // 2. Render Boundary Wireframe (red only when the ghost shares a voxel with an
         // existing building — boundary boxes may now overlap freely)
@@ -74,21 +66,21 @@ public final class ProjectionRenderer {
                     BuildingRotation.rotateBoundary(config.boundary(), rotationSteps);
 
             PoseStack poseStack = event.getPoseStack();
-            MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+            WorldGeometry.Buffer bufferSource = event.buffer();
 
             poseStack.pushPose();
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
             if (pinned && !conflict) {
-                VertexConsumer lineVc = bufferSource.getBuffer(RenderType.lines());
+                VertexConsumer lineVc = bufferSource.getBuffer(RenderTypes.lines());
                 drawAABBOutline(lineVc, poseStack.last(), ghostPos,
                         boundary.min(), boundary.max(), 255, 255, 255);
-                bufferSource.endBatch(RenderType.lines());
+                bufferSource.endBatch(RenderTypes.lines());
             } else if (conflict) {
-                VertexConsumer lineVc = bufferSource.getBuffer(RenderType.lines());
+                VertexConsumer lineVc = bufferSource.getBuffer(RenderTypes.lines());
                 drawAABBOutline(lineVc, poseStack.last(), ghostPos,
                         boundary.min(), boundary.max(), 255, 40, 40);
-                bufferSource.endBatch(RenderType.lines());
+                bufferSource.endBatch(RenderTypes.lines());
             }
 
             poseStack.popPose();

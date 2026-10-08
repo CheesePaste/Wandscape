@@ -12,7 +12,7 @@ import javax.annotation.Nullable;
  * 复用原版 glow 贴图 + 元素 color 染色；支持彗星头尾缩放（glyph）与拖尾淡出（continuous）。
  * quadSize 是半宽，渲染宽 = 2×quadSize。
  */
-public class MagicCircleDotParticle extends TextureSheetParticle {
+public class MagicCircleDotParticle extends SingleQuadParticle {
 
     private static SpriteSet cachedSprite;
 
@@ -38,7 +38,7 @@ public class MagicCircleDotParticle extends TextureSheetParticle {
                                      float baseAlpha, boolean fadeOut,
                                      int lifetime, SpriteSet sprites,
                                      double vx, double vy, double vz, boolean moving) {
-        super(level, x, y, z, 0, 0, 0);
+        super(level, x, y, z, 0, 0, 0, sprites.first());
         this.startSize = startSize;
         this.endSize = endSize;
         this.baseAlpha = baseAlpha;
@@ -54,7 +54,7 @@ public class MagicCircleDotParticle extends TextureSheetParticle {
         this.zd = vz;
         this.setColor(r, g, b);
         this.setAlpha(baseAlpha);
-        this.pickSprite(sprites);
+        this.setSprite(sprites.get(this.random));
     }
 
     @Override
@@ -73,13 +73,13 @@ public class MagicCircleDotParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
     /** 全亮，匹配 end_rod 的光照表现。 */
     @Override
-    public int getLightColor(float partialTick) {
+    public int getLightCoords(float partialTick) {
         return 15728880;
     }
 
@@ -123,7 +123,7 @@ public class MagicCircleDotParticle extends TextureSheetParticle {
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level,
                                        double x, double y, double z,
-                                       double vx, double vy, double vz) {
+                                       double vx, double vy, double vz, net.minecraft.util.RandomSource random) {
             return new MagicCircleDotParticle(level, x, y, z, 1f, 1f, 1f,
                     0.12f, 0.12f, 1f, false, 8, cachedSprite);
         }

@@ -94,7 +94,7 @@ public final class NpcScreenNavigator {
         if (savedMouseX >= 0 && savedMouseY >= 0) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getWindow() != null) {
-                long window = mc.getWindow().getWindow();
+                long window = mc.getWindow().handle();
                 GLFW.glfwSetCursorPos(window, savedMouseX, savedMouseY);
             }
             savedMouseX = -1;

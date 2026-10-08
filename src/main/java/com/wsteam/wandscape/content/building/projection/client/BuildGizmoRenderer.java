@@ -9,11 +9,12 @@ import com.wsteam.wandscape.content.building.projection.client.BuildGizmoControl
 import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -44,13 +45,12 @@ public final class BuildGizmoRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, BuildGizmoRenderer::onRenderLevelStage);
+        WorldGeometry.register("buildgizmorenderer", BuildGizmoRenderer::onRenderLevelStage);
         Log.info(TAG, "[BuildGizmo] Renderer registered");
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(WorldGeometry.Frame event) {
         if (!BuildGizmoController.isActive()) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
         BlockPos ghostPos = ProjectionClientState.getGhostPos();
         if (ghostPos == null) return;
@@ -58,9 +58,9 @@ public final class BuildGizmoRenderer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
         PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        WorldGeometry.Buffer buf = event.buffer();
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -153,24 +153,7 @@ public final class BuildGizmoRenderer {
         vc.addVertex(pose.pose(), x4, y4, z4).setColor(r, g, b, a);
     }
 
-    private static abstract class BuildGizmoRenderType extends RenderType {
-        private BuildGizmoRenderType(String name, VertexFormat format, VertexFormat.Mode mode, int bufSize, boolean affectsCrumbling, boolean sortOnUpload, Runnable setupState, Runnable clearState) {
-            super(name, format, mode, bufSize, affectsCrumbling, sortOnUpload, setupState, clearState);
-        }
-
-        public static final RenderType GIZMO_QUADS = create(
-                "build_gizmo_quads",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.QUADS,
-                256,
-                false,
-                false,
-                CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .createCompositeState(false)
-        );
+    static final class BuildGizmoRenderType {
+        static final RenderType GIZMO_QUADS = WorldGeometry.xrayQuads("buildgizmorenderer_gizmo_quads");
     }
 }

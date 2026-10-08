@@ -12,10 +12,11 @@ import com.wsteam.wandscape.content.road.core.*;
 import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 
 import java.util.List;
 
@@ -47,21 +48,20 @@ public final class SplineEditorRenderer {
         if (registered) return;
         registered = true;
         var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
-        bus.addListener(RenderLevelStageEvent.class, SplineEditorRenderer::onRenderLevelStage);
+        WorldGeometry.register("splineeditorrenderer", SplineEditorRenderer::onRenderLevelStage);
         Log.info(TAG, "[SplineEditor] Renderer registered");
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(WorldGeometry.Frame event) {
         if (!SplineEditorClientState.isEditing()) return;
         if (RoadPlacementState.getActiveTool() != RoadPlacementState.ToolMode.SPLINE) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
         PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        WorldGeometry.Buffer buf = event.buffer();
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -143,7 +143,7 @@ public final class SplineEditorRenderer {
         }
     }
 
-    private static void drawArrayPreview(MultiBufferSource.BufferSource buf, PoseStack poseStack, SplineModel model) {
+    private static void drawArrayPreview(WorldGeometry.Buffer buf, PoseStack poseStack, SplineModel model) {
         if (!SplineEditorClientState.isArrayPreview()) return;
 
         double stepDist = SplineEditorClientState.getArrayStepDistance();
@@ -166,7 +166,6 @@ public final class SplineEditorRenderer {
         org.joml.Vector3f globalUp = new org.joml.Vector3f(0, 1, 0);
 
         Minecraft mc = Minecraft.getInstance();
-        net.minecraft.client.renderer.block.BlockRenderDispatcher blockRenderer = mc.getBlockRenderer();
         int light = 0xF000F0; // FULL_BRIGHT
         int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
 
@@ -220,14 +219,13 @@ public final class SplineEditorRenderer {
             net.minecraft.core.BlockPos bp = entry.getKey();
             poseStack.pushPose();
             poseStack.translate(bp.getX(), bp.getY(), bp.getZ());
-            blockRenderer.renderSingleBlock(entry.getValue(), poseStack, buf, light, overlay,
-                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+            WorldGeometry.bakeBlock(mc, entry.getValue(), poseStack, buf, 1f);
             poseStack.popPose();
         }
 
         buf.endBatch(net.minecraft.client.renderer.Sheets.cutoutBlockSheet());
-        buf.endBatch(net.minecraft.client.renderer.Sheets.translucentCullBlockSheet());
-        buf.endBatch(net.minecraft.client.renderer.Sheets.translucentItemSheet());
+        buf.endBatch(net.minecraft.client.renderer.Sheets.translucentBlockSheet());
+        buf.endBatch(net.minecraft.client.renderer.Sheets.translucentBlockSheet());
     }
 
     private static void drawSplinePointsLines(VertexConsumer vcLines, PoseStack.Pose pose, SplineModel model) {
@@ -347,40 +345,8 @@ public final class SplineEditorRenderer {
 
     // ── X-Ray custom shader definitions ──
 
-    static abstract class SplineRenderType extends RenderType {
-        private SplineRenderType(String name, VertexFormat format, VertexFormat.Mode mode, int bufSize, boolean affectsCrumbling, boolean sortOnUpload, Runnable setupState, Runnable clearState) {
-            super(name, format, mode, bufSize, affectsCrumbling, sortOnUpload, setupState, clearState);
-        }
-
-        public static final RenderType XRAY_QUADS = create(
-                "spline_editor_quads",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.QUADS,
-                256,
-                false,
-                false,
-                CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .createCompositeState(false)
-        );
-
-        public static final RenderType XRAY_LINES = create(
-                "spline_editor_lines",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.DEBUG_LINES,
-                256,
-                false,
-                false,
-                CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .setLineState(new LineStateShard(java.util.OptionalDouble.of(3.0)))
-                        .createCompositeState(false)
-        );
+    static final class SplineRenderType {
+        static final RenderType XRAY_QUADS = WorldGeometry.xrayQuads("splineeditorrenderer_xray_quads");
+        static final RenderType XRAY_LINES = WorldGeometry.xrayLines("splineeditorrenderer_xray_lines", 3f);
     }
 }

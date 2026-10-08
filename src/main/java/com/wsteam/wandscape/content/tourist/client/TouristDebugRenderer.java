@@ -8,12 +8,13 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.wsteam.wandscape.content.tourist.entity.TouristEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
+
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 
 import java.util.List;
 import java.util.OptionalDouble;
@@ -43,8 +44,7 @@ public final class TouristDebugRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                RenderLevelStageEvent.class, TouristDebugRenderer::onRenderLevelStage);
+        WorldGeometry.register("touristdebugrenderer", TouristDebugRenderer::onRenderLevelStage);
     }
 
     public static void toggle() {
@@ -55,9 +55,8 @@ public final class TouristDebugRenderer {
         return enabled;
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(WorldGeometry.Frame event) {
         if (!enabled) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
@@ -68,9 +67,9 @@ public final class TouristDebugRenderer {
 
         if (tourists.isEmpty()) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
         PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        WorldGeometry.Buffer buf = event.buffer();
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -160,28 +159,7 @@ public final class TouristDebugRenderer {
     // X-Ray debug render type
     // ═══════════════════════════════════════════════════════════════
 
-    private static final class DebugRenderType extends RenderType {
-        private DebugRenderType(String name, VertexFormat format, VertexFormat.Mode mode,
-                                int bufSize, boolean affectsCrumbling, boolean sortOnUpload,
-                                Runnable setup, Runnable clear) {
-            super(name, format, mode, bufSize, affectsCrumbling, sortOnUpload, setup, clear);
-        }
-
-        static final RenderType DEBUG_LINES = create(
-                "tourist_debug",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.DEBUG_LINES,
-                512,
-                false,
-                false,
-                CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(2.0)))
-                        .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                        .createCompositeState(false)
-        );
+    static final class DebugRenderType {
+        static final RenderType DEBUG_LINES = WorldGeometry.xrayLines("touristdebugrenderer_debug_lines", 2f);
     }
 }

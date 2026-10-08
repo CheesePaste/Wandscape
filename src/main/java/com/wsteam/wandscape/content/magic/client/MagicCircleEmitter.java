@@ -345,8 +345,8 @@ public final class MagicCircleEmitter {
 
     /** 平面内 ±0.2 抖动。 */
     private static Vec3 jitter(Vec3 p, Vec3 a, Vec3 b) {
-        double jx = (level().random.nextDouble() * 2 - 1) * 0.2;
-        double jy = (level().random.nextDouble() * 2 - 1) * 0.2;
+        double jx = (level().getRandom().nextDouble() * 2 - 1) * 0.2;
+        double jy = (level().getRandom().nextDouble() * 2 - 1) * 0.2;
         return p.add(a.scale(jx)).add(b.scale(jy));
     }
 

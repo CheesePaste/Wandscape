@@ -77,7 +77,7 @@ public final class ProjectionFlightController {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
 
         // Closing a Screen with the mouse (e.g. Construction UI buttons) would otherwise
         // re-appear as a fresh left-click on the next tick and cancel the pinned ghost.
@@ -139,16 +139,16 @@ public final class ProjectionFlightController {
             return;
         }
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         boolean rightDown = (window != 0L && GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS)
                 || mc.mouseHandler.isRightPressed();
 
         // Perform a long-range raycast from camera center
         Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 origin = camera.getPosition();
-        Vec3 lookVec = new Vec3(camera.getLookVector().x(),
-                camera.getLookVector().y(),
-                camera.getLookVector().z());
+        Vec3 origin = camera.position();
+        Vec3 lookVec = new Vec3(camera.forwardVector().x(),
+                camera.forwardVector().y(),
+                camera.forwardVector().z());
 
         // Use the MC level's clip for accuracy
         var clipCtx = new net.minecraft.world.level.ClipContext(
@@ -205,11 +205,11 @@ public final class ProjectionFlightController {
             BlockPos ghostPos = ProjectionClientState.getGhostPos();
             if (ghostPos == null) {
                 if (mc.player != null) {
-                    mc.player.displayClientMessage(
+                    mc.player.sendOverlayMessage(
                             Component.literal("[Projection] §c").append(
                                     com.wsteam.wandscape.foundation.ui.I18n.name(
                                             "message.wandscape.projection.cannot_pin",
-                                            "无法固定 — 准星没有对准方块")), true);
+                                            "无法固定 — 准星没有对准方块")));
                 }
                 return;
             }

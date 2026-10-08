@@ -6,15 +6,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
  * Shared world-space helpers for rendering road blocks as translucent ghosts,
@@ -27,8 +27,13 @@ final class RoadGhostRenderUtil {
     private RoadGhostRenderUtil() {}
 
     /** Wrap the real buffer source so every block's color alpha is scaled by {@code alpha}. */
-    static MultiBufferSource ghostSource(MultiBufferSource.BufferSource bufferSource, float alpha) {
-        return rt -> new GhostAlphaConsumer(bufferSource.getBuffer(rt), alpha);
+    static MultiBufferSource ghostSource(MultiBufferSource bufferSource, float alpha) {
+        return new GhostSource(bufferSource,alpha);
+    }
+    private record GhostSource(MultiBufferSource output, float alpha) implements MultiBufferSource {
+        @Override public VertexConsumer getBuffer(RenderType type) {
+            return new GhostAlphaConsumer(output.getBuffer(type), alpha);
+        }
     }
 
     /**
@@ -51,9 +56,8 @@ final class RoadGhostRenderUtil {
 
         poseStack.pushPose();
         poseStack.translate(x, y + lift, z);
-        BlockRenderDispatcher blockRenderer = Minecraft.getInstance().getBlockRenderer();
-        blockRenderer.renderSingleBlock(state, poseStack, ghostSource,
-                FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.translucent());
+        GhostSource source=(GhostSource)ghostSource;
+        WorldGeometry.bakeBlock(Minecraft.getInstance(),state,poseStack,source.output(),source.alpha());
         poseStack.popPose();
     }
 
@@ -61,7 +65,7 @@ final class RoadGhostRenderUtil {
     private static void renderGhostCube(PoseStack poseStack, MultiBufferSource ghostSource, int x, int y, int z) {
         poseStack.pushPose();
         poseStack.translate(x, y + 0.02f, z);
-        VertexConsumer vc = ghostSource.getBuffer(RenderType.translucent());
+        VertexConsumer vc = ghostSource.getBuffer(RenderTypes.debugQuads());
         var pose = poseStack.last();
 
         quad(vc, pose, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1); // bottom
@@ -81,9 +85,7 @@ final class RoadGhostRenderUtil {
         vc.addVertex(pose, x1, y1, z1).setColor(255, 255, 255, 255).setUv(0, 0).setUv2(0xF0, 0xF0).setNormal(pose, 0, 1, 0);
         vc.addVertex(pose, x2, y2, z2).setColor(255, 255, 255, 255).setUv(0, 0).setUv2(0xF0, 0xF0).setNormal(pose, 0, 1, 0);
         vc.addVertex(pose, x3, y3, z3).setColor(255, 255, 255, 255).setUv(0, 0).setUv2(0xF0, 0xF0).setNormal(pose, 0, 1, 0);
-        vc.addVertex(pose, x3, y3, z3).setColor(255, 255, 255, 255).setUv(0, 0).setUv2(0xF0, 0xF0).setNormal(pose, 0, 1, 0);
         vc.addVertex(pose, x4, y4, z4).setColor(255, 255, 255, 255).setUv(0, 0).setUv2(0xF0, 0xF0).setNormal(pose, 0, 1, 0);
-        vc.addVertex(pose, x1, y1, z1).setColor(255, 255, 255, 255).setUv(0, 0).setUv2(0xF0, 0xF0).setNormal(pose, 0, 1, 0);
     }
 
     /** Whether the world block at (x, y, z) already matches the target block (road placed). */
@@ -105,6 +107,11 @@ final class RoadGhostRenderUtil {
             real.setColor(r, g, b, (int) (a * alpha));
             return this;
         }
+
+        @Override public VertexConsumer setColor(int color) {
+            return setColor((color >>> 16) & 255,(color >>> 8) & 255,color & 255,color >>> 24);
+        }
+        @Override public VertexConsumer setLineWidth(float width) { real.setLineWidth(width);return this; }
 
         @Override
         public VertexConsumer setUv(float u, float v) {

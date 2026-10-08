@@ -70,7 +70,7 @@ public final class BuildGizmoController {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         if (window == 0L) return;
 
         boolean leftDown = (GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS)
@@ -86,7 +86,7 @@ public final class BuildGizmoController {
         }
 
         Camera cam = mc.gameRenderer.getMainCamera();
-        Vec3 rayOrigin = cam.getPosition();
+        Vec3 rayOrigin = cam.position();
         Vec3 rayDir = RoadPlacementController.getMouseWorldRay(mc);
 
         // Update hover axis when not dragging

@@ -13,10 +13,11 @@ import com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket;
 import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.wsteam.wandscape.foundation.render.WorldGeometry;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -60,15 +61,14 @@ public final class BuildingAreaRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, BuildingAreaRenderer::onRenderLevelStage);
+        WorldGeometry.register("buildingarearenderer", BuildingAreaRenderer::onRenderLevelStage);
         Log.debug(LogCategory.BUILDING, "render", "BuildingAreaRenderer Registered");
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(WorldGeometry.Frame event) {
         // Only render when panel is open AND B key overlay is active
         if (!WandscapePanelState.isPanelOpen()) return;
         if (!WandscapePanelState.isShowBuildingAreas()) return;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
         var buildings = BuildingAreaSyncPacket.getCached();
         if (buildings.isEmpty()) return;
@@ -76,9 +76,9 @@ public final class BuildingAreaRenderer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        Vec3 camPos = event.getCamera().getPosition();
+        Vec3 camPos = event.getCamera().position();
         PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        WorldGeometry.Buffer buf = event.buffer();
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -119,10 +119,10 @@ public final class BuildingAreaRenderer {
         poseStack.popPose();
     }
 
-    private static void renderZone(MultiBufferSource.BufferSource buf, PoseStack.Pose pose,
+    private static void renderZone(WorldGeometry.Buffer buf, PoseStack.Pose pose,
                                     float x0, float y0, float z0, float x1, float y1, float z1) {
         // Semi-transparent faces
-        VertexConsumer fvc = buf.getBuffer(RenderType.debugQuads());
+        VertexConsumer fvc = buf.getBuffer(RenderTypes.debugQuads());
         int r = ZONE_FACE_R, g = ZONE_FACE_G, b = ZONE_FACE_B, a = ZONE_FACE_A;
         quad(fvc, pose, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, r, g, b, a); // bottom
         quad(fvc, pose, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, r, g, b, a); // top
@@ -130,21 +130,21 @@ public final class BuildingAreaRenderer {
         quad(fvc, pose, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, r, g, b, a); // right
         quad(fvc, pose, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, r, g, b, a); // front
         quad(fvc, pose, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, r, g, b, a); // left
-        buf.endBatch(RenderType.debugQuads());
+        buf.endBatch(RenderTypes.debugQuads());
 
         // Edges
-        VertexConsumer lvc = buf.getBuffer(RenderType.lines());
+        VertexConsumer lvc = buf.getBuffer(RenderTypes.lines());
         r = ZONE_LINE_R; g = ZONE_LINE_G; b = ZONE_LINE_B; a = ZONE_LINE_A;
         boxEdges(lvc, pose, x0, y0, z0, x1, y1, z1, r, g, b, a);
-        buf.endBatch(RenderType.lines());
+        buf.endBatch(RenderTypes.lines());
     }
 
-    private static void renderBoundary(MultiBufferSource.BufferSource buf, PoseStack.Pose pose,
+    private static void renderBoundary(WorldGeometry.Buffer buf, PoseStack.Pose pose,
                                         float x0, float y0, float z0, float x1, float y1, float z1) {
-        VertexConsumer lvc = buf.getBuffer(RenderType.lines());
+        VertexConsumer lvc = buf.getBuffer(RenderTypes.lines());
         int r = BOUND_LINE_R, g = BOUND_LINE_G, b = BOUND_LINE_B, a = BOUND_LINE_A;
         boxEdges(lvc, pose, x0, y0, z0, x1, y1, z1, r, g, b, a);
-        buf.endBatch(RenderType.lines());
+        buf.endBatch(RenderTypes.lines());
     }
 
     // ── Drawing helpers ──

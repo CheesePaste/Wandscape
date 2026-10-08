@@ -5,13 +5,14 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.Identifier;
-public class WizardHatLayer extends RenderLayer<WandscapeNpc, HumanoidModel<WandscapeNpc>> {
+public class WizardHatLayer extends RenderLayer<WandscapeNpcRenderer.State, HumanoidModel<WandscapeNpcRenderer.State>> {
 
     private static final Identifier HAT_TEXTURE =
             Identifier.fromNamespaceAndPath("wandscape", "textures/entity/wizard_hat.png");
@@ -20,7 +21,7 @@ public class WizardHatLayer extends RenderLayer<WandscapeNpc, HumanoidModel<Wand
     private final ModelPart hatBrimInner;
     private final ModelPart hatBody;
 
-    public WizardHatLayer(RenderLayerParent<WandscapeNpc, HumanoidModel<WandscapeNpc>> parent,
+    public WizardHatLayer(RenderLayerParent<WandscapeNpcRenderer.State, HumanoidModel<WandscapeNpcRenderer.State>> parent,
                           WizardHatModel hatModel) {
         super(parent);
         this.hatBrimEdge = hatModel.getHatBrimEdge();
@@ -29,29 +30,17 @@ public class WizardHatLayer extends RenderLayer<WandscapeNpc, HumanoidModel<Wand
     }
 
     @Override
-    public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-                       WandscapeNpc entity, float limbSwing, float limbSwingAmount,
-                       float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (entity.isInvisible()) return;
-
-        int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0f);
-        VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(HAT_TEXTURE));
-
+    public void submit(PoseStack poseStack, SubmitNodeCollector collector, int packedLight,
+                       WandscapeNpcRenderer.State state, float netHeadYaw, float headPitch) {
+        if (state.isInvisible) return;
+        int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0f);
+        RenderType renderType = RenderTypes.entityCutout(HAT_TEXTURE);
         poseStack.pushPose();
         getParentModel().head.translateAndRotate(poseStack);
-
-        int color = entity.getHatColor();
-        if (color == 0) {
-            color = 0xFF5030A0;
-        }
-
-        // Brim edge: untinted gold from texture
-        hatBrimEdge.render(poseStack, vc, packedLight, overlay, 0xFFFFFFFF);
-        // Brim inner: tinted with hat color
-        hatBrimInner.render(poseStack, vc, packedLight, overlay, color);
-        // Hat body: tinted
-        hatBody.render(poseStack, vc, packedLight, overlay, color);
-
+        int color = state.hatColor == 0 ? 0xFF5030A0 : state.hatColor;
+        collector.submitModelPart(hatBrimEdge, poseStack, renderType, packedLight, overlay, null, 0xFFFFFFFF, null);
+        collector.submitModelPart(hatBrimInner, poseStack, renderType, packedLight, overlay, null, color, null);
+        collector.submitModelPart(hatBody, poseStack, renderType, packedLight, overlay, null, color, null);
         poseStack.popPose();
     }
 }
