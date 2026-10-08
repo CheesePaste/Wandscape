@@ -37,8 +37,10 @@ public class TouristRenderer extends HumanoidMobRenderer<TouristEntity, TouristR
 
     private static Identifier[] detectTextures(String subPath) {
         try {
-            Path dir = Path.of(ModList.get().getModFileById(Wandscape.MODID).getFile()
-                    .getContents().findFile("assets/wandscape/" + subPath).orElseThrow());
+            Path dir = ModList.get().getModFileById(Wandscape.MODID).getFile()
+                    .getContents().getContentRoots().stream()
+                    .map(root -> root.resolve("assets/wandscape/" + subPath))
+                    .filter(Files::isDirectory).findFirst().orElseThrow();
             try (Stream<Path> files = Files.list(dir)) {
                 List<String> names = files
                         .map(p -> p.getFileName().toString())

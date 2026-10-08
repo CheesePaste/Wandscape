@@ -26,9 +26,12 @@ public final class BuildingGhostVboCache {
     public static void extract(Minecraft mc, WorldGeometry.Frame frame, Vec3 camera, BlockPos anchor,
                                BuildingConfig config, int rotationSteps, boolean skipBuilt) {
         int steps=rotationSteps & 3;
-        Cached[] rotations=CACHE.computeIfAbsent(config, ignored -> new Cached[4]);
-        Cached cached=rotations[steps];
-        if (cached == null) rotations[steps]=cached=bake(mc, config, steps);
+        Cached cached;
+        synchronized (CACHE) {
+            Cached[] rotations=CACHE.computeIfAbsent(config, ignored -> new Cached[4]);
+            cached=rotations[steps];
+            if (cached == null) rotations[steps]=cached=bake(mc, config, steps);
+        }
         WorldGeometry.Mesh visible=cached.full;
         if (skipBuilt && mc.level != null) {
             var meshes=new ArrayList<WorldGeometry.Mesh>();
@@ -60,5 +63,5 @@ public final class BuildingGhostVboCache {
         return new Cached(immutable,WorldGeometry.Mesh.combine(immutable.stream().map(Cell::mesh).toList()));
     }
     /** Called on resource/config reload so cached atlas UVs and models cannot survive a reload. */
-    public static void closeAll() { CACHE.clear(); }
+    public static void closeAll() { synchronized (CACHE) { CACHE.clear(); } }
 }

@@ -46,8 +46,10 @@ public class WandscapeNpcRenderer extends HumanoidMobRenderer<WandscapeNpc, Wand
 
     private static Identifier[] detectTextures() {
         try {
-            Path dir = Path.of(ModList.get().getModFileById(Wandscape.MODID).getFile()
-                    .getContents().findFile("assets/wandscape/textures/entity/wizard").orElseThrow());
+            Path dir = ModList.get().getModFileById(Wandscape.MODID).getFile()
+                    .getContents().getContentRoots().stream()
+                    .map(root -> root.resolve("assets/wandscape/textures/entity/wizard"))
+                    .filter(Files::isDirectory).findFirst().orElseThrow();
             try (Stream<Path> files = Files.list(dir)) {
                 List<String> names = files
                         .map(p -> p.getFileName().toString())

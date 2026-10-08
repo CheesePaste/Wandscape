@@ -201,8 +201,10 @@ public final class WorldGeometry {
                 float length=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
                 if (length > 0) { dx/=length; dy/=length; dz/=length; }
                 else { dx=1; }
-                if (a.nx==0 && a.ny==0 && a.nz==0) vertices.set(i,a.normal(dx,dy,dz));
-                if (b.nx==0 && b.ny==0 && b.nz==0) vertices.set(i+1,b.normal(dx,dy,dz));
+                // The line shader consumes a segment direction, not a surface normal.
+                // Older overlay helpers often supplied a constant upward normal.
+                vertices.set(i,a.normal(dx,dy,dz));
+                vertices.set(i+1,b.normal(dx,dy,dz));
             }
             return List.copyOf(vertices);
         }

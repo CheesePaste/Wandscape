@@ -7,20 +7,13 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 
 /**
- * 游客模型：按当前 Activity 插值姿态（浏览/用餐/泡澡/看展/冥想/取现），进出平滑。
+ * 游客模型：按提取的 Activity 应用姿态（浏览/用餐/泡澡/看展/冥想/取现）。
  *
  * <p>{@link ActivityVisuals} 定义每个活动的骨骼目标角度（相对原版基础姿态的偏移）；
- * 本模型用 blend 进度（活动开始 10 tick 渐入、结束渐出）做平滑过渡，不瞬移。
+ * 模型只消费当前渲染状态；相同状态重复提交保持相同姿态。
  * 未知动作由 ActivityVisuals 兜底 BROWSE，渲染不崩。
  */
 public class TouristHumanoidModel extends HumanoidModel<TouristRenderer.State> {
-
-    private static final float BLEND_STEP = 0.1f;
-
-    /** 上一个活动（变化时重置 blend 进度）。 */
-    private Activity lastActivity;
-    /** 当前活动姿态混合进度 0..1。 */
-    private float blend;
 
     public TouristHumanoidModel(ModelPart root) {
         super(root);
@@ -31,19 +24,10 @@ public class TouristHumanoidModel extends HumanoidModel<TouristRenderer.State> {
         super.setupAnim(state);
         float ageInTicks = state.ageInTicks;
         Activity activity = state.activity;
-        if (activity != lastActivity) {
-            lastActivity = activity;
-            // 活动开始/结束瞬间 blend 已落后 → 直接跳到目标比例，避免整段缓慢爬升
-            blend = activity == null ? 0f : 1f;
-        }
-        if (activity != null) {
-            blend = Math.min(1f, blend + BLEND_STEP);
-        } else {
-            blend = Math.max(0f, blend - BLEND_STEP);
-        }
-        if (blend <= 0f) return;
-
-        float t = (float) Mth.smoothstep(blend);
+        if (activity == null) return;
+        // The previous code immediately selected 0 or 1 on every activity change.
+        // Keep that visible pose while making repeated setupAnim calls state-only.
+        float t = 1f;
         ActivityVisuals.Visuals v = ActivityVisuals.safeFor(activity);
         head.xRot += v.headXRot() * t;
         head.yRot += v.headYRot() * t;
