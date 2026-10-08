@@ -333,14 +333,14 @@
 
 ## 19. CurioApi（新增 2026-09-01：法师 Curios 饰品槽位/装备契约）
 
-> 面向整合包/附属："给法师加/减饰品槽、查已佩戴饰品、装备/卸下"。**零 Curios import**（仅 vanilla 类型），避免未装 Curios 的 addon 加载即崩。实现方在 `compat/curios`（仅 Curios 已加载时装配）；未安装时 `getCurioApi()` 抛 / `getCurioApiSilently()` 返 null。接入点已存在于 `CuriosCommand`（`/wandscape curios list/set/add/remove`）：槽位读 `ICuriosItemHandler.getCurios()`、增删 `growSlotType/shrinkSlotType`（注意 `@SuppressWarnings("removal")`——Curios 1.22 将移除，1.21 可用）。
+> 面向整合包/附属："给法师加/减饰品槽、查已佩戴饰品、装备/卸下"。**零 Curios import**（仅 vanilla 类型），避免未装 Curios 的 addon 加载即崩。实现方在 `compat/curios`（仅 Curios 已加载时装配）；未安装时 `getCurioApi()` 抛 / `getCurioApiSilently()` 返 null。接入点已存在于 `CuriosCommand`（`/wandscape curios list/set/add/remove`）：槽位读 `ICuriosItemHandler.getCurios()`、增删使用 Curios 15 的 `ICurioStacksHandler.addPermanentModifier`，仅替换 `wandscape:npc_curios_command` 修改器；菜单打开包传输实际实例槽数。
 
 | 方法 | 用途 | 状态 | dogfood |
 |---|---|---|---|
 | `Map<String,List<ItemStack>> getCurioContents(UUID)` | 槽类型→各槽物品 | 🔶 桩 | 🔧 本体绕开：`handler.getCurios()`+`IDynamicStackHandler`（CuriosCommand/menu） |
 | `Map<String,Integer> getSlotCounts(UUID)` / `int getSlotCount(UUID,String)` | 槽类型→槽数 | 🔶 桩 | 🔧 本体绕开：`getStacksHandler(...).getSlots()`（CuriosCommand list） |
 | `isEquipped(UUID, Item/Predicate)` | 是否佩戴某物 | 🔶 桩 | 🔧 本体已有 `CuriosCompat.isEquipped(LivingEntity,...)`，加 UUID 重载 |
-| `boolean addSlots/removeSlots/setSlots(UUID,String,int)` | 增/减/设槽（实例级持久化） | 🔶 桩 | 🔧 本体绕开：`CuriosCommand` `grow/shrinkSlotType` |
+| `boolean addSlots/removeSlots/setSlots(UUID,String,int)` | 增/减/设槽（实例级持久化） | 🔶 桩 | 🔧 本体绕开：`CuriosCommand` 永久 ADD_VALUE 修改器 |
 | `boolean equipCurio(UUID, ItemStack, String)` / `@Nullable ItemStack unequipCurio(UUID,String,int)` | 装备/卸下（经 Curios 校验） | 🔶 桩 | 🔧 本体绕开：`IDynamicStackHandler.setStackInSlot/extractItem`（menu） |
 
 本体自消费：`getCurioApi` 未接（实现层未落地，接入点在 CuriosCompatImpl）。**命名注**：取单数 `CurioApi` 避开 Curios 自身 `top.theillusivec4.curios.api.CuriosApi` 撞名。

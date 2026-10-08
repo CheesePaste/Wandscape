@@ -4,11 +4,11 @@ import com.wsteam.wandscape.content.task.component.NpcInventory;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.CuriosSlotTypes;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 
@@ -33,8 +33,8 @@ public class NpcCurioSlot extends SlotItemHandler {
         this.identifier = identifier;
         this.slotContext = new SlotContext(identifier, owner, index, false,
                 renders.size() > index && renders.get(index));
-        CuriosApi.getSlot(identifier, owner.level())
-                .ifPresent(slotType -> this.setBackground(slotType.getIcon()));
+        var slotType = CuriosSlotTypes.getSlotType(identifier, owner.level().isClientSide());
+        if (slotType != null) this.setBackground(slotType.getIcon());
     }
 
     @Override

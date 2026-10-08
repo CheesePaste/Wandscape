@@ -16,6 +16,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -36,6 +37,7 @@ import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.CuriosCapability;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.event.CurioChangeEvent;
+import top.theillusivec4.curios.api.event.SlotModifiersUpdatedEvent;
 import top.theillusivec4.curios.api.type.capability.ICurio;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
@@ -134,6 +136,19 @@ public final class CuriosCompatImpl {
     public static final class ServerHooks {
 
         private ServerHooks() {
+        }
+
+        /** 实例槽数改变时结束旧菜单；下次打开按新的服务器快照重新构建槽索引。 */
+        @SubscribeEvent
+        public static void onSlotModifiersUpdated(SlotModifiersUpdatedEvent evt) {
+            if (!(evt.getEntity() instanceof WandscapeNpc npc)
+                    || !(npc.level() instanceof ServerLevel level)) return;
+            for (ServerPlayer player : level.players()) {
+                if (player.containerMenu instanceof NpcCuriosMenu menu
+                        && menu.getEntityId() == npc.getId()) {
+                    player.closeContainer();
+                }
+            }
         }
 
         /** 饰品槽变化（换装/摘下/换入/存档读入后首次 tick 的 prevStack 对比）→ 重建铁魔法饰品属性桥。 */

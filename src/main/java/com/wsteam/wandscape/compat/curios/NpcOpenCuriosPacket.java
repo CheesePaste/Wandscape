@@ -72,6 +72,9 @@ public record NpcOpenCuriosPacket(int entityId) implements CustomPacketPayload {
         sp.openMenu(new SimpleMenuProvider(
                 (id, inv, p) -> new NpcCuriosMenu(id, inv, handler, npc),
                 I18n.name("gui.wandscape.curios.title", "Mage Trinkets")),
-                buf -> buf.writeInt(npc.getId()));
+                buf -> {
+                    buf.writeInt(npc.getId());
+                    NpcCuriosMenu.writeLayout(buf, handler);
+                });
     }
 }

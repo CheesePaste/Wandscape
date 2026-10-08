@@ -1,6 +1,4 @@
 package com.wsteam.wandscape.compat.curios;
-import com.wsteam.wandscape.content.task.ecs.World;
-import com.wsteam.wandscape.content.task.component.NpcInventory;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -10,6 +8,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import top.theillusivec4.curios.api.CuriosApi;
@@ -35,6 +35,8 @@ import java.util.List;
 public final class CuriosCommand {
 
     private static final String TAG = "CuriosCommand";
+    private static final Identifier SLOT_ADJUSTMENT =
+            Identifier.fromNamespaceAndPath("wandscape", "npc_curios_command");
 
     private CuriosCommand() {
     }
@@ -85,7 +87,6 @@ public final class CuriosCommand {
         return mages.size();
     }
 
-    @SuppressWarnings("removal") // ICuriosItemHandler.grow/shrinkSlotType 计划 1.22 移除，1.21 可用
     private static int adjust(CommandSourceStack src, String op, String slot, int amount,
                               @Nullable Entity target) {
         List<WandscapeNpc> mages = resolveMages(src, target);
@@ -95,24 +96,25 @@ public final class CuriosCommand {
         }
         int touched = 0;
         for (WandscapeNpc npc : mages) {
-            CuriosApi.getCuriosInventory(npc).ifPresent(handler -> {
-                switch (op) {
-                    case "set" -> {
-                        int current = handler.getStacksHandler(slot)
-                                .map(sh -> sh.getSlots()).orElse(0);
-                        int diff = amount - current;
-                        if (diff > 0) {
-                            handler.growSlotType(slot, diff);
-                        } else if (diff < 0) {
-                            handler.shrinkSlotType(slot, -diff);
-                        }
-                    }
-                    case "add" -> handler.growSlotType(slot, amount);
-                    case "remove" -> handler.shrinkSlotType(slot, amount);
-                    default -> {
-                    }
-                }
-            });
+            var stacks = CuriosApi.getCuriosInventory(npc)
+                    .flatMap(handler -> handler.getStacksHandler(slot)).orElse(null);
+            if (stacks == null) continue;
+            // Curios 15 以永久 ADD_VALUE 修改器保存命令调整；由其 update 处理移出的物品与同步。
+            // 保留数据包基数和其他模组的修改器，仅替换 Wandscape 自己的调整项。
+            double delta = switch (op) {
+                case "set" -> amount - stacks.getSlots();
+                case "add" -> amount;
+                case "remove" -> -amount;
+                default -> throw new IllegalArgumentException("Unknown slot operation: " + op);
+            };
+            AttributeModifier previous = stacks.getModifiers().get(SLOT_ADJUSTMENT);
+            if (previous != null) {
+                delta += previous.amount();
+                stacks.removeModifier(SLOT_ADJUSTMENT);
+            }
+            stacks.addPermanentModifier(new AttributeModifier(
+                    SLOT_ADJUSTMENT, delta, AttributeModifier.Operation.ADD_VALUE));
+            stacks.update();
             touched++;
         }
         Log.info(TAG, "/wandscape curios {} '{}' x{} on {} mage(s)", op, slot, amount, touched);
