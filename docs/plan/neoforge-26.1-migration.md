@@ -77,4 +77,4 @@
 
 <!-- ISSUE: 2026-10-08 gather-synthesize 真服runId20261008T070921Z-764940b0在workstation1物理完整性检查失败，三个位置因旧minecraft:chain未解析而保持空气。WandscapeBlockOps.setBlock静默跳过resolveBlockState返回null，构建通过未发现此资源问题。 -->
 
-26.1.2当前Blocks源码注册 `iron_chain`；已将所有建筑JSON中的完整旧铁链key（含blockstate语法）及其元素映射改为 `minecraft:iron_chain`，保留原78metal成本。chainmail装备不受影响。保留元素映射文件名以稳定资源路径；内容引用使用新registry key。真实工作站/仓庫重跑由独立smoke记录，修复后物理完整性尚待本轮通过证据。
+26.1.2当前Blocks源码注册 `iron_chain`；已将所有建筑JSON中的完整旧铁链key（含blockstate语法）及其元素映射改为 `minecraft:iron_chain`，保留原78metal成本。chainmail装备不受影响。保留元素映射文件名以稳定资源路径；内容引用使用新registry key。真实重跑20261008T071936Z-8e1f2858已通过56断言，workstation1/warehouse1物理完整性、67建筑1987种方块规格实际注册表检查均通过；同一worker自然完成采集和合成。该资源问题已验证解决；完整trace见[游戏验证](./neoforge-26.1-game-verification.md)。
