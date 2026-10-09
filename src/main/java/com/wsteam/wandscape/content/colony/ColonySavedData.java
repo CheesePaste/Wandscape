@@ -162,27 +162,32 @@ public class ColonySavedData extends SavedData {
     }
 
     /**
-     * Write colony data to disk synchronously, bypassing NeoForge's async IO
-     * worker. Call this immediately after {@link #addColony} to guarantee the
-     * colony survives a crash or quick exit.
+     * Write the current colony state synchronously after previously queued SavedData IO.
+     * The target is the same namespaced dimension path used by normal loading.
+     * Failure keeps the state dirty for a later save. This is an ordinary game save,
+     * not a power-loss guarantee or a DreamLand handoff acknowledgement.
      *
      * @param level      the overworld (used to locate the data folder)
      * @param registries the server registry access
      */
     public void saveNow(Level level, HolderLookup.Provider registries) {
-        if (!isDirty()) return;
-
+        // Explicit force-save also retries values whose earlier async write cleared
+        // dirty before an IOException. Keep retry eligibility until this write succeeds.
+        setDirty();
+        var storage = level.getServer().overworld().getDataStorage();
+        // scheduleSave()/saveAndJoin() return a fresh completed future when no tags
+        // are dirty. Join the actual predecessor chain so an older snapshot cannot
+        // overwrite this explicit write after it returns.
+        storage.pendingWriteFuture.join();
         CompoundTag root = new CompoundTag();
         root.put("data", this.save(new CompoundTag(), registries));
         NbtUtils.addCurrentDataVersion(root);
         CompoundTag copied = root.copy();
 
-        Path filePath = level.getServer().getWorldPath(
-                net.minecraft.world.level.storage.LevelResource.ROOT)
-                .resolve("data")
-                .resolve(DATA_NAME + ".dat");
+        Path filePath = storage.getDataFile(FACTORY.id());
 
         try {
+            java.nio.file.Files.createDirectories(filePath.getParent());
             net.neoforged.neoforge.common.IOUtilities.writeNbtCompressed(
                     copied, filePath);
         } catch (IOException e) {
