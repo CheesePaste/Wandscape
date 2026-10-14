@@ -128,7 +128,7 @@ class ProductionBoundaryTest {
         var taskExecutor = f.world.get(f.worker, TaskExecutor.class);
         taskExecutor.npcQueue.startPackage(com.wsteam.wandscape.content.task.runtime.NpcTaskPackage.of(
                 "personal:rule-test", TaskSequence.of("gather", f.gather), TARGET, 1));
-        var system = new com.wsteam.wandscape.content.task.scheduler.TaskExecutionSystem(null);
+        var system = new com.wsteam.wandscape.content.task.scheduler.TaskExecutionSystem(null, null);
         system.update(f.world, 1);
         assertNull(taskExecutor.globalTaskId);
         assertNotNull(taskExecutor.pendingFuture);

@@ -1,15 +1,20 @@
 package com.wsteam.wandscape.foundation.ui.settings;
 
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.ClientConfig;
 import com.wsteam.wandscape.Config;
+import com.wsteam.wandscape.content.colony.network.ColonySettingUpdatePacket;
+import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
+import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 import com.wsteam.wandscape.foundation.ui.settings.network.ConfigUpdatePacket;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Represents a single configurable setting item in the Wandscape Settings Center.
@@ -51,13 +56,35 @@ public interface SettingItem {
     /**
      * 本项现在能不能改。**客户端专属项只影响本机、从不发包，因此不受管理员门控**；
      * 通用配置以服务端为准，非 OP 改了也会被拒，索性先在本地拦下。
+     * **本镇设置（{@link #isColonyScoped()}）人人可改**，只要求面板当前绑定了一个小镇。
      */
     default boolean canModify() {
+        if (isColonyScoped()) {
+            return WandscapePanelState.getColonyId() != null;
+        }
         return isClientOnly() || SettingsOverlay.canModifySettings();
+    }
+
+    /**
+     * 本项作用于「玩家自己的小镇」（殖民地存档里的每镇数据），而非全局 config。
+     * 这类项走 {@link ColonySettingUpdatePacket}：任何玩家都能改，但服务端只认他自己的小镇。
+     */
+    default boolean isColonyScoped() {
+        return false;
     }
 
     default void onModified(String stringValue) {
         if (!canModify()) {
+            return;
+        }
+        if (isColonyScoped()) {
+            // 本镇设置由服务端落盘：值已由取值器乐观写进客户端缓存（点完即刻反馈），
+            // 服务端写入后回推殖民地快照做权威覆盖——被拒时同一路径把值改回来。
+            try {
+                Net.toServer(new ColonySettingUpdatePacket(key(), stringValue));
+            } catch (Throwable t) {
+                Log.warn("SettingItem", "Failed to send colony setting {}: {}", key(), t.getMessage());
+            }
             return;
         }
         if (isClientOnly()) {
@@ -70,7 +97,7 @@ public interface SettingItem {
         // 通用配置以服务端为准：这里只把请求发出去，落盘与最终值等服务端回包。
         // 若先本地 save，服务端拒绝（无权限 / 值非法）时本地文件已经被写脏，两端就此不一致。
         try {
-            ClientPacketDistributor.sendToServer(new ConfigUpdatePacket(key(), stringValue));
+            Net.toServer(new ConfigUpdatePacket(key(), stringValue));
         } catch (Throwable t) {
             // 未连接服务端（主菜单等）没有可校验的一方，退化为本地落盘，至少不丢改动。
             if (Config.SPEC.isLoaded()) {
@@ -90,6 +117,15 @@ public interface SettingItem {
         }
     }
 
+    /**
+     * 「{@code <}> 循环切换」这一类取值项：{@link OptionsSetting} 的字符串表、{@link IntOptionsSetting} 的整数档位表。
+     * UI 只认这一条契约——左右箭头 = {@link #cycle(boolean)}，显示 = {@link #formatValue()}，
+     * 所以再加一种离散取值项不必往 {@code SettingsOverlay} 的 switch 里塞分支，报 {@link Type#OPTIONS} 就够。
+     */
+    interface CyclicSetting extends SettingItem {
+        void cycle(boolean forward);
+    }
+
     // ── Concrete implementations ──
 
     class BooleanSetting implements SettingItem {
@@ -101,11 +137,12 @@ public interface SettingItem {
         private final java.util.function.Supplier<Boolean> getter;
         private final java.util.function.Consumer<Boolean> setter;
         private final boolean defaultValue;
+        private final boolean colonyScoped;
 
         public BooleanSetting(String key, String title, SettingTab tab,
                               boolean clientOnly, boolean hotReloadable, ModConfigSpec.BooleanValue configValue) {
             this(key, title, tab, clientOnly, hotReloadable,
-                    configValue::get, configValue::set, configValue.getDefault());
+                    configValue::get, configValue::set, configValue.getDefault(), false);
         }
 
         public BooleanSetting(String key, String title, SettingTab tab,
@@ -113,6 +150,13 @@ public interface SettingItem {
                               java.util.function.Supplier<Boolean> getter,
                               java.util.function.Consumer<Boolean> setter,
                               boolean defaultValue) {
+            this(key, title, tab, clientOnly, hotReloadable, getter, setter, defaultValue, false);
+        }
+
+        private BooleanSetting(String key, String title, SettingTab tab,
+                               boolean clientOnly, boolean hotReloadable,
+                               Supplier<Boolean> getter, Consumer<Boolean> setter,
+                               boolean defaultValue, boolean colonyScoped) {
             this.key = key;
             this.title = title;
             this.tab = tab;
@@ -121,6 +165,14 @@ public interface SettingItem {
             this.getter = getter;
             this.setter = setter;
             this.defaultValue = defaultValue;
+            this.colonyScoped = colonyScoped;
+        }
+
+        /** 本镇设置项：值读写客户端殖民地缓存，改动发给服务端（人人可改，但只改自己的小镇）。 */
+        public static BooleanSetting colony(String key, String title, SettingTab tab,
+                                           Supplier<Boolean> getter, Consumer<Boolean> setter,
+                                           boolean defaultValue) {
+            return new BooleanSetting(key, title, tab, false, true, getter, setter, defaultValue, true);
         }
 
         @Override public String key() { return key; }
@@ -129,6 +181,7 @@ public interface SettingItem {
         @Override public Type type() { return Type.BOOLEAN; }
         @Override public boolean isClientOnly() { return clientOnly; }
         @Override public boolean isHotReloadable() { return hotReloadable; }
+        @Override public boolean isColonyScoped() { return colonyScoped; }
 
         public boolean get() { return getter.get(); }
         public void set(boolean value) {
@@ -332,25 +385,134 @@ public interface SettingItem {
         }
     }
 
-    class OptionsSetting implements SettingItem {
+    class OptionsSetting implements CyclicSetting {
         private final String key;
         private final String title;
         private final SettingTab tab;
         private final boolean clientOnly;
         private final boolean hotReloadable;
-        private final ModConfigSpec.ConfigValue<String> configValue;
+        private final Supplier<String> getter;
+        private final Consumer<String> setter;
+        private final String defaultValue;
         private final List<String> options;
         private final List<String> optionLabels;
+        private final boolean colonyScoped;
 
         public OptionsSetting(String key, String title, SettingTab tab,
                               boolean clientOnly, boolean hotReloadable, ModConfigSpec.ConfigValue<String> configValue,
                               List<String> options, List<String> optionLabels) {
+            this(key, title, tab, clientOnly, hotReloadable,
+                    configValue::get, configValue::set, configValue.getDefault(),
+                    options, optionLabels, false);
+        }
+
+        private OptionsSetting(String key, String title, SettingTab tab,
+                               boolean clientOnly, boolean hotReloadable,
+                               Supplier<String> getter, Consumer<String> setter, String defaultValue,
+                               List<String> options, List<String> optionLabels, boolean colonyScoped) {
+            this.key = key;
+            this.title = title;
+            this.tab = tab;
+            this.clientOnly = clientOnly;
+            this.hotReloadable = hotReloadable;
+            this.getter = getter;
+            this.setter = setter;
+            this.defaultValue = defaultValue;
+            this.options = options;
+            this.optionLabels = optionLabels;
+            this.colonyScoped = colonyScoped;
+        }
+
+        /** 本镇设置项：值读写客户端殖民地缓存，改动发给服务端（人人可改，但只改自己的小镇）。 */
+        public static OptionsSetting colony(String key, String title, SettingTab tab,
+                                            Supplier<String> getter, Consumer<String> setter,
+                                            String defaultValue,
+                                            List<String> options, List<String> optionLabels) {
+            return new OptionsSetting(key, title, tab, false, true, getter, setter, defaultValue,
+                    options, optionLabels, true);
+        }
+
+        @Override public String key() { return key; }
+        @Override public String title() { return title; }
+        @Override public SettingTab tab() { return tab; }
+        @Override public Type type() { return Type.OPTIONS; }
+        @Override public boolean isClientOnly() { return clientOnly; }
+        @Override public boolean isHotReloadable() { return hotReloadable; }
+        @Override public boolean isColonyScoped() { return colonyScoped; }
+
+        public String get() { return getter.get(); }
+
+        public void set(String value) {
+            if (!canModify()) return;
+            setter.accept(value);
+            onModified(value);
+        }
+
+        @Override public void cycle(boolean forward) {
+            int idx = options.indexOf(get());
+            if (idx < 0) idx = 0;
+            int next = forward ? (idx + 1) % options.size() : (idx - 1 + options.size()) % options.size();
+            set(options.get(next));
+        }
+
+        @Override public String rawValue() { return get(); }
+
+        @Override public boolean applyFromString(String raw) {
+            setter.accept(raw);
+            return true;
+        }
+
+        @Override public String formatValue() {
+            int idx = options.indexOf(get());
+            return (idx >= 0 && idx < optionLabels.size()) ? optionLabels.get(idx) : get();
+        }
+
+        @Override public String defaultHint() {
+            int defIdx = options.indexOf(defaultValue);
+            String defLabel = (defIdx >= 0 && defIdx < optionLabels.size()) ? optionLabels.get(defIdx) : defaultValue;
+            return I18n.string("gui.wandscape.settings.default_hint", "默认: %s", defLabel);
+        }
+
+        @Override public boolean isDefault() {
+            return defaultValue.equalsIgnoreCase(get());
+        }
+
+        @Override public void resetToDefault() {
+            set(defaultValue);
+        }
+    }
+
+    /**
+     * 离散**整数**档位（例：建筑预览分辨率 128/256/512/1024）。与 {@link OptionsSetting} 共用同一套 UI
+     * （`{@code <}` {@code >} 循环切换），所以 {@link #type()} 也报 {@link Type#OPTIONS}，UI 侧零分支。
+     *
+     * <p>只用于「本来就该是几档」的项；连续可调的项请用 {@link IntSetting}（那才是加减步进 + 手填）。
+     */
+    class IntOptionsSetting implements CyclicSetting {
+        private final String key;
+        private final String title;
+        private final SettingTab tab;
+        private final boolean clientOnly;
+        private final boolean hotReloadable;
+        private final ModConfigSpec.IntValue configValue;
+        private final int min;
+        private final int max;
+        private final List<Integer> options;
+        private final List<String> optionLabels;
+
+        public IntOptionsSetting(String key, String title, SettingTab tab,
+                                 boolean clientOnly, boolean hotReloadable,
+                                 ModConfigSpec.IntValue configValue,
+                                 List<Integer> options, List<String> optionLabels) {
             this.key = key;
             this.title = title;
             this.tab = tab;
             this.clientOnly = clientOnly;
             this.hotReloadable = hotReloadable;
             this.configValue = configValue;
+            ModConfigSpec.Range<Integer> range = SettingItem.declaredRange(configValue);
+            this.min = range != null ? range.getMin() : Integer.MIN_VALUE;
+            this.max = range != null ? range.getMax() : Integer.MAX_VALUE;
             this.options = options;
             this.optionLabels = optionLabels;
         }
@@ -362,41 +524,58 @@ public interface SettingItem {
         @Override public boolean isClientOnly() { return clientOnly; }
         @Override public boolean isHotReloadable() { return hotReloadable; }
 
-        public String get() { return configValue.get(); }
+        public int get() { return configValue.get(); }
 
-        public void set(String value) {
+        public void set(int value) {
             if (!canModify()) return;
-            configValue.set(value);
-            onModified(value);
+            int clamped = Math.max(min, Math.min(max, value));
+            configValue.set(clamped);
+            onModified(String.valueOf(clamped));
         }
 
-        public void cycle(boolean forward) {
+        @Override public void cycle(boolean forward) {
             int idx = options.indexOf(get());
-            if (idx < 0) idx = 0;
+            if (idx < 0) {
+                // 只有手改 TOML 才可能落在表外：向前取第一个更大的档，向后取第一个更小的档，
+                // 都没命中就绕回表头 / 表尾。
+                int value = get();
+                idx = forward ? options.size() : -1;
+                for (int i = 0; i < options.size(); i++) {
+                    if (forward ? options.get(i) > value : options.get(i) < value) {
+                        idx = forward ? i - 1 : i + 1;
+                        break;
+                    }
+                }
+            }
             int next = forward ? (idx + 1) % options.size() : (idx - 1 + options.size()) % options.size();
             set(options.get(next));
         }
 
-        @Override public String rawValue() { return get(); }
+        @Override public String rawValue() { return String.valueOf(get()); }
 
         @Override public boolean applyFromString(String raw) {
-            configValue.set(raw);
-            return true;
+            try {
+                configValue.set(Math.max(min, Math.min(max, Integer.parseInt(raw))));
+                return true;
+            } catch (NumberFormatException e) {
+                return false;
+            }
         }
 
         @Override public String formatValue() {
             int idx = options.indexOf(get());
-            return (idx >= 0 && idx < optionLabels.size()) ? optionLabels.get(idx) : get();
+            return (idx >= 0 && idx < optionLabels.size()) ? optionLabels.get(idx) : get() + " px";
         }
 
         @Override public String defaultHint() {
             int defIdx = options.indexOf(configValue.getDefault());
-            String defLabel = (defIdx >= 0 && defIdx < optionLabels.size()) ? optionLabels.get(defIdx) : configValue.getDefault();
+            String defLabel = (defIdx >= 0 && defIdx < optionLabels.size())
+                    ? optionLabels.get(defIdx) : String.valueOf(configValue.getDefault());
             return I18n.string("gui.wandscape.settings.default_hint", "默认: %s", defLabel);
         }
 
         @Override public boolean isDefault() {
-            return configValue.getDefault().equalsIgnoreCase(get());
+            return get() == configValue.getDefault();
         }
 
         @Override public void resetToDefault() {

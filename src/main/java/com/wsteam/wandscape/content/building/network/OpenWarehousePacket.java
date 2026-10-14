@@ -1,4 +1,6 @@
 package com.wsteam.wandscape.content.building.network;
+
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.component.Position;
 
 import com.wsteam.wandscape.content.building.internal.BuildingInteractHandler;
@@ -11,7 +13,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.UUID;
 
@@ -40,8 +41,7 @@ public record OpenWarehousePacket(BlockPos buildingPos)
     }
 
     /** Server-side handler. */
-    public static void handleServer(OpenWarehousePacket pkt, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer sp)) return;
+    public static void handleServer(OpenWarehousePacket pkt, ServerPlayer sp) {
 
         sp.level().getServer().execute(() -> {
             var level = sp.level();
@@ -64,14 +64,19 @@ public record OpenWarehousePacket(BlockPos buildingPos)
                         buildingId);
                 return;
             }
-            // 完全平行隔离：只能打开自己小镇仓库的界面。
-            if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(colonyId, sp)) {
-                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "仓库");
+            // 档位：仓库存取 = MEMBER（映射「仓库存取」），非成员与档位不足一律拒止。
+            if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                    .hasRole(sp, colonyId, ColonyRole.MEMBER)) {
+                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "warehouse", "仓库");
                 return;
             }
 
+            // 本包是「从别的建筑屏跳到本镇仓库」的快捷入口（法师小屋/合成站/工作台），
+            // buildingPos 是那座建筑而不是仓库——刻意不给建筑上下文：否则面板会把复原/拆除
+            // 挂到法师小屋身上。只有右键仓库建筑本体（BuildingInteractHandler 的 storage 分支）
+            // 才带 buildingId。
             BuildingInteractHandler.openWarehouseMenu(sp, colonyId, pkt.buildingPos(),
-                    BuildingInteractHandler.resolveCreator(level, pkt.buildingPos()));
+                    BuildingInteractHandler.resolveCreator(level, pkt.buildingPos()), null);
         });
     }
 

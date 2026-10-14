@@ -11,7 +11,7 @@
 > ⑩ `WarehouseApi` 补 `addItem/removeItem/clearItems/clearElements/clearAll`（`clearAll` 桩→真）+ `getItemCapacity/getUsedItemCapacity`，`warehouse/element` 指令改走 API（§8）；
 > ⑪ `ColonyApi` 全部未实现方法补齐（`getColonyName/setColonyName/getMaxLevel/getExpToNext/isActive/setActive/setColonyLevel`），`colony level/exp/name` 指令 + 内部全部读/写点（NpcApi/MageHut/Recipe/BuildUnlock/Interact/Status/Achievement/Tourist*）改走 API，`ColonyActivation` 加 per-colony 强制冻结覆盖（§4）。
 > 同步：`docs/plan/command-refactor-api-gaps.md` 状态更新。
-> 更新：2026-09-12。⑫ 新增 ColonyWorkerApi（§23）：把**任意 `Mob` 登记为殖民地工人**的对外契约——与法师共用同一条工作链（ECS 派活 → 原子操作执行器）与同一块任务面板。前置是内部抽出的 `ColonyWorker` 解析缝（`refactor(npc) 081af89f`，行为不变）：任务执行链此前写死 `WandscapeNpc`，现统一经 `ColonyWorker` 解析实体。同批还补了**施法者能力位** `canCastColonyMagic` + 任务 `params["caster_only"]`，在调度侧挡住不具备施法能力的工作者接守卫/祭坛任务（否则执行器拿不到法师会把任务瞬间判完成并空转）。详见 `docs/plan/touhou-little-maid-compat.md`。
+> 更新：2026-09-12。⑫ 新增 ColonyWorkerApi（§23）：把**任意 `Mob` 登记为殖民地工人**的对外契约——与法师共用同一条工作链（ECS 派活 → 原子操作执行器）与同一块任务面板。前置是内部抽出的 `ColonyWorker` 解析缝（`refactor(npc) 081af89f`，行为不变）：任务执行链此前写死 `WandscapeNpc`，现统一经 `ColonyWorker` 解析实体。同批还补了**施法者能力位** `canCastColonyMagic` + 任务 `params["caster_only"]`，在调度侧挡住不具备施法能力的工作者接守卫/祭坛任务（否则执行器拿不到法师会把任务瞬间判完成并空转）。该批的 TLM 兼容层已于 2026-09-24 删除，`ColonyWorkerApi` 与施法能力位保留（见 §23）。
 
 ## 图例
 
@@ -77,7 +77,7 @@
 
 ## 2b. NpcSpawnSpec（生成规格，`api` 包——新增 2026-09-04）
 
-> 生成殖民地法师时的**可选覆盖规格**（全字段 `@Nullable`，null=不覆盖/走默认）。供 `NpcApi.spawnNpc` 与酒馆招募（`TavernApi`）使用——整合包/附属可借此生成指定属性/等级/皮肤/帽色/名字/习得魔法/策略的法师（更强的自定义 NPC）；或 `fromCandidate(RecruitmentCandidate)` 由 `roll` 真档案生成"真实掷点"法师。`attributes` 是**基础值**（非 effective），缺席的键走按小镇等级掷点默认。
+> 生成殖民地法师时的**可选覆盖规格**（全字段 `@Nullable`，null=不覆盖/走默认）。供 `NpcApi.spawnNpc` 与酒馆招募（`TavernApi`）使用——整合包/附属可借此生成指定属性/等级/皮肤/帽色/名字/习得魔法/策略的法师（更强的自定义 NPC）；或 `fromCandidate(RecruitmentCandidate)` 由 `roll` 真档案生成"真实掷点"法师。`attributes` 是**基础值**（非 effective），缺席的键按 `level` 掷点（`level` 也缺席时按小镇等级掷点）。
 
 | 成员 | 用途 |
 |---|---|
@@ -106,7 +106,10 @@
 | 方法 | 用途 | 状态 | dogfood |
 |---|---|---|---|
 | `createColony(BlockPos[, UUID founder])` | 建殖民地，回 UUID | ✅ | `ColonyApiImpl` |
-| `getFounder(UUID)` / `getColonyByFounder(UUID)` | 创始人双向 | ✅ | — |
+| `getFounder(UUID)` | 创始人**正向**查（colonyId → founder）。反向查 `getColonyByFounder` **已删除**：一人多镇下必然歧义，改用 `getColoniesOf` / 当前镇 | ✅ | — |
+| `getRole(UUID, UUID)` / `getRoster(UUID)` / `getColoniesOf(UUID)` | 花名册读：某人档位 / 全镇花名册 / 我参与的所有镇 | ✅ | 权限判定与面板全走 `ColonyOwnership` |
+| `setRole(UUID, UUID, ColonyRole)` / `removeMember(UUID, UUID)` / `transferOwner(UUID, UUID)` | 花名册写：调档（**拒 OWNER**）/ 移出（**拒 OWNER**）/ 转让（新 OWNER，前任降 MANAGER） | ✅ | `ColonyMemberActionPacket`（侧边栏「小镇」面板的成员动作，含【转让镇长】） |
+| `getActiveColony(UUID)` / `setActiveColony(UUID, UUID)` | 当前操作的小镇（v3 起跨重连持久化；只做存储读写，**不判权限**） | ✅ | `ActiveColonyTracker` 是唯一真源 |
 | `getColonyId(BlockPos)` | 位置→最近殖民地 | ✅ | `WandscapeApis.colonyAt` |
 | `deleteColony(UUID)` | 删殖民地 | ✅ | `ColonyCommand` |
 | `isColonyOrigin(BlockPos)` | 是否殖民地原点 | ✅ | — |
@@ -142,6 +145,9 @@
 
 本体自消费：`getBuildingApi` 35（最重之一）。**无新桩**——这是当前最"活"的 API。
 
+**公开事件（域事件留域 `content/building/event`，广播于 `NeoForge.EVENT_BUS`）**：
+- `WonderCompletedEvent`（奇观建筑落成，带 `buildingId/colonyId/buildingTypeId/config/state/level/firstCompletion`）
+
 ---
 
 ## 6. ScepterApi（权杖庇护/强制仇恨域）
@@ -151,7 +157,7 @@
 | `boolean isSheltered(UUID colonyId, UUID entityUuid, Level)` | 是否被殖民地庇护 | ✅ | `WandscapeNpc.isFriendlyForce`（:261）已走 |
 | `boolean isShelteredForAny(UUID, Level)` | 是否被任意殖民地庇护 | ✅ | `GuardTaskSource`（:90）已走 |
 | `LivingEntity forcedHostile(ServerLevel, UUID)` | 殖民地强制仇恨目标 | ✅ | guard 已走 |
-| `double getScepterHostileRange()` / `setScepterHostileRange(double)` | 权杖敌对触发集火距离（平衡） | ✅ | `BalanceValues` 委托 |
+| `double getScepterHostileRange()` / `setScepterHostileRange(double)` | 庇护/敌对模式触发集火距离（平衡；法杖与权杖共用） | ✅ | `BalanceValues` 委托 |
 | `void setSheltered(UUID, UUID, boolean)` | 设/撤庇护（**要补的写侧**） | 🔶 桩 | 🔧 **本体绕开**：`ScepterMarks.toggleShelter`（`ScepterMarks.java:60`，经 `ScepterService` 右键触发）——**这就是只读 bug 的根源** |
 | `void setForcedHostile(UUID, UUID)` | 设强制仇恨目标 | 🔶 桩 | 🔧 本体绕开：`ScepterMarks.toggleForcedHostile`（`:94`） |
 | `UUID clearForcedHostile(UUID)` | 清强制仇恨目标 | 🔶 桩 | 🔧 本体绕开：`ScepterMarks.clearForcedHostile`（`:116`） |
@@ -215,7 +221,7 @@
 
 | 方法 | 用途 | 状态 | dogfood |
 |---|---|---|---|
-| `get/setWorkstationCraftTicksPerUnit`、`get/setCraftingStationCraftTicksPerUnit` | 工作站/合成台耗时（平衡） | ✅ | BalanceValues |
+| `get/setWorkstationCraftTicksPerUnit`、`get/setCraftingStationCraftTicksPerUnit` | 物品工坊/合成台耗时（平衡） | ✅ | BalanceValues |
 | `List<String> getUnlockedRecipes(UUID)` | 殖民地已解锁配方 | 🔶 桩 | 🔧 本体绕开：`RecipeUnlockChecker.isUnlocked`（internal）+ `ColonyLevelManager` |
 | `Map<ElementType,Long> getRecipeCost(String)` | 配方元素成本 | 🔶 桩 | 🔧 本体绕开：`CraftRecipeView.resolve`（`CraftRecipeView.java:30`） |
 | `boolean enqueueSynthesize(UUID buildingId, recipeId, int)` | 程序化发起一次合成 | 🔶 桩 | 🔧 本体绕开：`ResourceSupplySystem.enqueueSynthesize`（`:179`） |
@@ -246,11 +252,11 @@
 | `MageResume recruitMage(UUID tavernId, UUID, index)` | 招一份简历并**真生成法师**（经 `NpcApi.spawnNpc`，酒馆门口落点；生成成功才消耗简历） | ✅ 由隐式桩转真 | ✅ GUI 包 `TavernRecruitPacket.handleRecruitMage` 走 |
 | `MageResume recruitMage(UUID tavernId, UUID, index, NpcSpawnSpec)` | 简历招募 + spec 覆盖（属性/名字/皮肤等，覆盖优先） | ✅ | 🔧 纯 addon 能力 |
 | `rejectMage(UUID, index)` | 拒绝简历 | ✅ | 酒馆 GUI |
-| `getRecruitCount(UUID)` | 招募次数 | ✅ | — |
-| `canAffordRecruit(UUID)` / `chargeRecruit(UUID)` | 能否/扣费招募 | ✅ | — |
-| `chargeRecruit(UUID, int costPerElement)` | 按自定义花费扣费（首次免费） | ✅ | 🔧 纯 addon 能力（整合包调价） |
-| `UUID recruitForColony(UUID, BlockPos)` | 付费招募（默认掷点+默认花费，生成+计数） | ✅ | ✅ GUI 付费招募分支 + `tavern recruit` 命令走 |
-| `UUID recruitForColony(UUID, BlockPos, NpcSpawnSpec, int cost)` | 付费招募 + 自定义 NPC/花费（更强的特殊 NPC） | ✅ | 🔧 纯 addon 能力 |
+| `getRecruitCount(UUID)` | 招募次数（仅供 GUI 展示累计） | ✅ | — |
+| `canAffordRecruit(UUID)` / `chargeRecruit(UUID)` | 能否/扣费招募（无首次免费，每次都收费） | ✅ | — |
+| `chargeRecruit(UUID, int costPerElement)` | 按自定义花费扣费 | ✅ | 🔧 纯 addon 能力（整合包调价） |
+| `UUID recruitForColony(UUID, BlockPos)` | 付费招募：固定 1 级法师（等级与属性均按 1 级掷，不随小镇等级走）+ 默认花费 | ✅ | ✅ GUI 付费招募分支 + `tavern recruit` 命令走 |
+| `UUID recruitForColony(UUID, BlockPos, NpcSpawnSpec, int cost)` | 付费招募 + 自定义 NPC/花费（更强的特殊 NPC；`spec.level` 缺席时才按小镇等级掷点） | ✅ | 🔧 纯 addon 能力 |
 | `void addResume(UUID colonyId, MageResume)` | 向简历池注入 | 🔶 桩 | 🔧 本体绕开：`TavernRecruitStorage.addResume`（`test tavern add_resume` 用） |
 
 本体自消费：`getTavernApi` 7。**⚠️ recruitMage 不产实体**。
@@ -319,7 +325,7 @@
 | `onInteractNpc(ServerPlayer, Mob, InteractionHand)` | 非潜行右键法师 | 🔌 回调接口（addon 实现） | 本体经 `WandscapeNpc.mobInteract:1402` instanceof 派发 |
 | `onShiftClickNpc(ServerPlayer, Mob, InteractionHand)` | 潜行右键法师 | 🔌 回调接口 | 同上 `:1396` |
 
-**优点**：addon 物品实现这两个接口即自动获得右键殖民法师行为，无需注册表。**边界**：只对 `WandscapeNpc`；非殖民地生物走 `ScepterInteractHandler`（只认 scepter 物品）。
+**优点**：addon 物品实现这两个接口即自动获得右键殖民法师行为，无需注册表。**边界**：只对 `WandscapeNpc`；非殖民地生物走事件 handler（`ScepterInteractHandler` 认权杖物品，`WandInteractHandler` 认法杖物品——法杖的庇护/敌对模式即经此接管非殖民地生物）。
 
 ---
 
@@ -357,9 +363,8 @@
 | `boolean forceBind(UUID buildingId, UUID npcId)` | 强绑：顶替+自动解旧+保留 colony 校验+活体 | ✅ | 🔧 本体绕开：`MageHutServerHandler.onAssign`（含全部校验，GUI 路径）——API 为其程序化版，本体保留 GUI 软绑 |
 | `boolean forceUnbind(UUID buildingId)` | 解绑（hut 原语） | ✅ | 🔧 本体绕开：`NpcDismissPacket:74-76`（离职清理） |
 | `boolean forceUnbindNpc(UUID)` | 解绑（npc 便捷，先反查再解） | ✅ | 🔧 同上 |
-| `int getMageHutRestTicks()` / `setMageHutRestTicks(int)` | 法师小屋休息时长（平衡） | ✅ | `BalanceValues` 委托 |
 
-本体自消费：`getMageHutApi` 未接（新建纯 addon 能力；本体 GUI/离职路径保留原逻辑）。**2026-09-02：**`get/setMageHutRestTicks` 从 NpcApi 归位（BalanceValues 委托）。
+本体自消费：`getMageHutApi` 未接（新建纯 addon 能力；本体 GUI/离职路径保留原逻辑）。**2026-09-02：**`get/setMageHutRestTicks` 从 NpcApi 归位（BalanceValues 委托）。**2026-09-26：**小屋「休息」功能整体删除（无实际作用），该对 get/set 连同 `BalanceValues.mageHutRestTicks` 一并真删。
 
 ---
 
@@ -393,11 +398,11 @@
 
 > 面向 addon/其它模组：把己方生物登记为**殖民地工人**，与殖民地法师共用同一条工作链（`SchedulerSystem` 派活 → `TaskExecutionSystem` 执行原子操作），并一并出现在任务与法师管理面板里。实现 `content/npc/internal/ColonyWorkerApiImpl`；内部适配器 `content/npc/worker/MobColonyWorker`（通用）与 `WandscapeNpc`；ECS 登记走 `EntityComponentBridge.onWorkerJoinWorld`。
 >
-> 内部 `ColonyWorker` 接口（`content/npc/worker/`）**公开面只留 5 个登记方法**，以后好改；但那句"刻意不公开"只是**意图、没有机制**——它是 `public interface` 且 javadoc 主动招呼第三方在 `compat/` 下实现它，全仓无 `@ApiStatus.Internal`，也拦不住别人 import `content.npc.worker` + `content.npc.internal.EntityComponentBridge`。**复核（2026-09-12）：唯一已知的非平凡适配器（车万女仆）走的是直接驱动 `getNavigation()`（不是 `WALK_TARGET` 记忆——那条路被实测否决，见 `compat/tlm/MaidColonyWorker` 的 javadoc），且它绕过本 API、直调 `EntityComponentBridge.onWorkerJoinWorld`。**
+> 内部 `ColonyWorker` 接口（`content/npc/worker/`）**公开面只留 5 个登记方法**，以后好改；但那句"刻意不公开"只是**意图、没有机制**——它是 `public interface` 且 javadoc 主动招呼第三方在 `compat/` 下实现它，全仓无 `@ApiStatus.Internal`，也拦不住别人 import `content.npc.worker` + `content.npc.internal.EntityComponentBridge`。**复核（2026-09-24）：当前无任何非平凡适配器**——`ColonyWorkerApi` 零外部消费者，`MobColonyWorker` 是接口唯一的现成实现。此前唯一那个适配器（车万女仆）走的是直接驱动 `getNavigation()`（不是 `WALK_TARGET` 记忆——那条路被实测否决，理由见 `ColonyWorker` 的 javadoc），且它绕过本 API、直调 `EntityComponentBridge.onWorkerJoinWorld`；该兼容层已于 2026-09-24 删除。**
 
 | 方法 | 用途 | 状态 | dogfood |
 |---|---|---|---|
-| `boolean enlist(UUID colonyId, LivingEntity)` | 登记为某殖民地的工作者（幂等；已登记但换镇则改归属） | ✅ `ColonyWorkerApiImpl` | ⚠️ **零外部消费者**（2026-09-12 复核）：纯 addon 能力，骨架已就位但**尚无任何调用方**——车万女仆走 `compat/` 直调 `EntityComponentBridge`，不经过这里。**只能在服务端调用**（客户端 `World.getActive()` 为 null → warn + false） |
+| `boolean enlist(UUID colonyId, LivingEntity)` | 登记为某殖民地的工作者（幂等；已登记但换镇则改归属） | ✅ `ColonyWorkerApiImpl` | ⚠️ **零外部消费者**（2026-09-24 复核，与 2026-09-12 首次复核结论一致）：纯 addon 能力，骨架已就位但**尚无任何调用方**。**只能在服务端调用**（客户端 `World.getActive()` 为 null → warn + false） |
 | `void dismiss(LivingEntity)` | 解除登记：注销 ECS、释放全局任务、取消在途运输、恢复该生物自身 AI 移动 | ✅ | 🔧 同上 |
 | `boolean isEnlisted(LivingEntity)` | 是否已登记 | ✅ | 🔧 同上 |
 | `UUID getWorkerColony(LivingEntity)` | 所属殖民地；未登记 null | ✅ | 🔧 同上 |
@@ -407,9 +412,25 @@
 
 ⚠️ 登记要求：目标底层须为 `Mob`（需原版寻路，`ColonyWorker#entity()` 的类型就是 `Mob`）；殖民地须为**已注册的真实殖民地**（占位/已删殖民地会被调度器 `isColonyRegistered` 挡住，登记了也拿不到任务，故当场拒绝）。**首次派活**（首次启动工作导航）时会关掉该生物 `goalSelector` 的 MOVE 控制位（代价：不再自主追击/逃跑），`dismiss` 时恢复——注意是**惰性**的，登记到第一次接活之间它照常自主游荡。
 
-⚠️ **扩展性缺口**：`enlist` 写死 `new MobColonyWorker(...)`，没有工厂/注册点，接口也不在 `api/`。想接自带属性成长 / 魔力 / 殖民地法术 / 自定义导航的实体，只能来本仓库 `compat/` 下写适配器（先例：车万女仆），**不能在自己的 jar 里完成**。是否补一个适配器供体、还是先把本 API 收回内部，等真有第三方需求时再定（硬规则 6：不给投机性 API）。
+⚠️ **扩展性缺口**：`enlist` 写死 `new MobColonyWorker(...)`，没有工厂/注册点，接口也不在 `api/`。想接自带属性成长 / 魔力 / 殖民地法术 / 自定义导航的实体，只能来本仓库 `compat/` 下写适配器，**不能在自己的 jar 里完成**。是否补一个适配器供体、还是先把本 API 收回内部，等真有第三方需求时再定（硬规则 6：不给投机性 API）。
 
 ⚠️ 施法类任务（守卫 `guard:attack` / 祭坛施法）由只认本模组法师的执行器实现（`GuardAttackExecutor` / `AltarCastExecutor`），第三方工作者接取会「瞬间完成并空转」。故调度侧按任务 `params["caster_only"]` + `ColonyWorker#canCastColonyMagic()` 提前挡掉候选。第三方工作者若要承担这类任务，等阶段二把该能力位翻成 true。
+
+---
+
+## 24. 探索宝箱奖励（新增 2026-09-15：结算前可变事件契约）
+
+> 面向 addon/整合包：玩家在野外发现未开封的自然宝箱、且其属于某个殖民地时，奖励在入账与 HUD 上屏**之前**经过这个事件，订阅者可以改数值、追加产出或整个拦掉。定义在 `content/colony/exploration/event/ExplorationChestRewardEvent`（域事件留域，同 §8 的惯例），广播于 `NeoForge.EVENT_BUS`（`ExplorationRewardService.processReward` 内 post）。实现 `ICancellableEvent`——取消后后续监听者不再收到（NeoForge 语义），本次不入账、不发 HUD。
+
+| 成员 | 用途 |
+|---|---|
+| `player()` / `colonyId()` / `lootTable()` / `pos()` / `regionName()` / `degenerate()` | 只读上下文；`degenerate()` = 本次是算不出价值的兜底值 |
+| `exp()` / `setExp(int)` | 即将发给殖民地的经验（负数被夹到 0） |
+| `elements()` / `setElements(Map)` / `addElement(ElementType, long)` | 即将存入金库的元素（非正值被丢弃、空即不发元素） |
+
+**定位（硬规则 6）**：数据包能表达的一律不进代码——改数值走 region JSON 的 `reward` 块（`mode` / `value` / `exp_ratio` / `variance` / `loot_share`）。这个事件只补数据包做不到的三件事：按运行时状态决定、追加非元素产出（自己给物品/发命令）、整个拦掉。
+
+本体自消费：无（纯对外能力）。**无殖民地路径不触发**：玩家没有殖民地时直接走 Action Bar 提示分支并保留原版战利品，不 post 事件——那时没有任何东西可改。
 
 ---
 
@@ -465,7 +486,7 @@
 ### ✅ 确认全走 API（无绕过）
 - **ScepterApi 3 读**：`isSheltered`/`isShelteredForAny`/`forcedHostile` 全部经 `WandscapeApis.getScepterApiSilently()`（`WandscapeNpc.isFriendlyForce`、`GuardTaskSource:91`、`GuardAttackExecutor:139`、`SelfDefenseExecutor:173`）。`ScepterMarks` 直读仅限 scepter 子系统自身。
 - **NpcApi 查询**：`NpcData.from`（record 静态工厂）只在 `NpcApiImpl`；`EntityComponentBridge.allNpcs()` 用户全为各子系统内部活体逻辑。
-- **TouristApi 读**、**TavernApi 读/招/拒**、**GuideProgressApi.sendToPlayer**、**RoadApi 增/减/撤**、**ElementApi 命名方法**、**BuildingApi 拆/撤/快照**、**ColonyApi getAllColonyIds/getColonyByFounder/setNamingStyle**。
+- **TouristApi 读**、**TavernApi 读/招/拒**、**GuideProgressApi.sendToPlayer**、**RoadApi 增/减/撤**、**ElementApi 命名方法**、**BuildingApi 拆/撤/快照**、**ColonyApi getAllColonyIds/setNamingStyle**。
 
 ### ⚠️ 真绕过 → 已修正
 | 接口 | 绕过点（修正前） | 修正 |
@@ -476,7 +497,7 @@
 
 ### 裁定不动（审计证明非缺陷）
 - **FillBuildingCommand/StressTestCommand 不路由 placeBuilding**：两调试命令**故意走低层**（无视解锁/disabled/firstFree 堆建筑/灌任务）；且 `EnqueueHelper.registerIfAbsent` **本身就带重叠校验**（placeBuilding:892 同用它），核心校验未绕过。路由会改变调试用途。判定"API 不完整"不成立。
-- **BuildingApiImpl 其余 impl-only 留 content/building，不搬 API**：getQueue/removeFromQueue/moveUp/moveDown/dequeueWorkEligible/setCurrentTask/clearCurrentTask/getBuildingsWithPendingWork/registerBuilding/unregisterBuilding 全是**建筑队列调度核心**（任务源轮询/队列 UI/跨域 ResourceSupplySystem），接口故意不暴露（Step 2e 裁）。跨域直调正常（CLAUDE.md 铁律）。
+- **BuildingApiImpl 其余 impl-only 留 content/building，不搬 API**：getQueue/removeFromQueue/moveUp/moveDown/dequeueWorkEligible/setCurrentTask/clearCurrentTask/getBuildingsWithPendingWork/registerBuilding/unregisterBuilding 全是**建筑队列调度核心**（任务源轮询/队列 UI/跨域 ResourceSupplySystem），接口故意不暴露（Step 2e 裁）。跨域直调正常（AGENTS.md 铁律）。
 - **ColonyApiImpl impl-only**（onBuildingIntact/onBuildingDestroyed/assignColonyIfPossible/rebuildFromSavedData/setColonyLevelManager）= building↔colony 钩子+装配，留内部。
 
 ### 死码清理（BuildingApiImpl）

@@ -28,6 +28,8 @@ public final class WandscapeTheme {
     // ── Icons ──
     public static final Identifier ICON_TAB_BUILD = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_build.png");
     public static final Identifier ICON_TAB_ROAD = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_road.png");
+    /** Sidebar tab: colony switcher (「我的小镇」列表与切换). */
+    public static final Identifier ICON_TAB_COLONY = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_colony.png");
     public static final Identifier ICON_TAB_EDITOR = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_editor.png");
     public static final Identifier ICON_TAB_SETTINGS = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_settings.png");
     public static final Identifier ICON_TAB_STATS = Identifier.fromNamespaceAndPath(Wandscape.MODID, "textures/gui/icons/tab_stats.png");
@@ -111,7 +113,11 @@ public final class WandscapeTheme {
      * Draws an icon tinted with the given color.
      */
     public static void drawIcon(GuiGraphicsExtractor g, Identifier icon, int x, int y, int width, int height, int color) {
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                icon, x, y, 0, 0, width, height, width, height, color);
+        float a = ((color >> 24) & 0xFF) / 255.0F;
+        float r = ((color >> 16) & 0xFF) / 255.0F;
+        float g_c = ((color >> 8) & 0xFF) / 255.0F;
+        float b = (color & 0xFF) / 255.0F;
+        // Draw the full icon scaled down to the requested size
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon, x, y, 0.0F, 0.0F, width, height, width, height);
     }
 }

@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.npc.client;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.content.task.ecs.World;
+import com.wsteam.wandscape.content.task.types.EntityId;
 
 import com.wsteam.wandscape.content.npc.component.EquippedMagicComponent;
 import com.wsteam.wandscape.content.magic.data.MagicDef;
@@ -7,6 +8,7 @@ import com.wsteam.wandscape.content.npc.NpcStrategyMenu;
 import com.wsteam.wandscape.content.npc.network.NpcDataPacket;
 import com.wsteam.wandscape.content.npc.network.NpcOpenEquipPacket;
 import com.wsteam.wandscape.content.npc.network.NpcStrategyPacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.ReplayProtectedScreen;
 import com.wsteam.wandscape.foundation.ui.component.HelpButton;
@@ -52,7 +54,8 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
     private String preset = "BALANCED";
     private int closeBtnX, closeBtnY;
     private HelpButton helpButton;
-    private final String helpDocumentPath = "strategy_guide";
+    /** 策略屏的 ? 键开《高级施法管理》（预设 / 锁 / 第三方门控都讲在那页）。 */
+    private final String helpDocumentPath = "advanced_casting_guide";
     private final java.util.Map<String, int[]> presetButtonBounds = new java.util.LinkedHashMap<>();
 
     /** 第三方魔法策略栏门控上限（NpcDataPacket 补设：-1 未收到；0 装备缺失禁用）。 */
@@ -103,7 +106,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
                     I18n.name("gui.wandscape.strategy.preset." + name, name),
                     () -> {
                 this.preset = p;
-                ClientPacketDistributor.sendToServer(new NpcStrategyPacket(
+                Net.toServer(new NpcStrategyPacket(
                         entityId, p, List.of(), NpcStrategyPacket.NO_CONSUME));
             });
             addRenderableWidget(btn);
@@ -126,7 +129,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
         int id = this.entityId >= 0 ? this.entityId : NpcScreenNavigator.getLastEntityId();
         if (id >= 0 && minecraft != null) {
             NpcScreenNavigator.prepareTransition(id);
-            ClientPacketDistributor.sendToServer(new NpcOpenEquipPacket(id));
+            Net.toServer(new NpcOpenEquipPacket(id));
         } else if (minecraft != null && minecraft.player != null) {
             minecraft.player.closeContainer();
         }
@@ -148,7 +151,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fillGradient(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight,
                 GLASS_TOP, GLASS_BOTTOM);
         drawGlowBorder(g, leftPos, topPos, imageWidth, imageHeight, MedievalColors.BORDER_GOLD);
@@ -175,7 +178,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
     /** 玩家背包区底（与 NPC 装备屏一致）。 */
     private void renderInventoryBackground(GuiGraphicsExtractor g) {
         int dstY = topPos + NpcStrategyMenu.PLAYER_INV_Y;
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, leftPos + 8, dstY, 8, 84, 9 * 18, 76, 256, 256);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, leftPos + 8, dstY, 8.0F, 84.0F, 9 * 18, 76, 256, 256);
     }
 
     /** 分类标签行（槽由 vanilla 渲染，位置见 {@link NpcStrategyMenu} 常量）。 */
@@ -194,7 +197,8 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
                     MedievalColors.TEXT_WARM_WHITE);
         }
         // 分隔线（槽区与背包之间）
-        g.fill(leftPos + 8, topPos + 132, leftPos + imageWidth - 8, topPos + 133, MedievalColors.BORDER_GOLD_DARK);
+        g.fill(leftPos + 8, topPos + 132, leftPos + imageWidth - 8, topPos + 133,
+                MedievalColors.BORDER_GOLD_DARK);
     }
 
     /** 右侧只读「特殊」面板：列出所有 NPC 天生固有的特殊魔法（teleport/heal），不可更换。 */
@@ -202,7 +206,9 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
         int colX = leftPos + 168;
         int startY = topPos + NpcStrategyMenu.SPELL_Y;
         // 槽区与特殊面板之间的竖向分隔线
-        g.fill(leftPos + 158, startY - 2, leftPos + 159, startY + 3 * NpcStrategyMenu.ROW_PITCH + NpcStrategyMenu.SLOT, MedievalColors.BORDER_GOLD_DARK);
+        g.fill(leftPos + 158, startY - 2,
+                leftPos + 159, startY + 3 * NpcStrategyMenu.ROW_PITCH + NpcStrategyMenu.SLOT,
+                MedievalColors.BORDER_GOLD_DARK);
         g.text(font,
                 I18n.name("gui.wandscape.strategy.category.special", "special").getString(),
                 colX, startY + (NpcStrategyMenu.SLOT - font.lineHeight) / 2,
@@ -401,10 +407,7 @@ public class NpcStrategyScreen extends AbstractContainerScreen<NpcStrategyMenu>
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
-        if (button == 0 && isInRect(mouseX, mouseY, closeBtnX, closeBtnY, CLOSE_W, CLOSE_H)) {
+        if (event.button() == 0 && isInRect(event.x(), event.y(), closeBtnX, closeBtnY, CLOSE_W, CLOSE_H)) {
             onClose();
             return true;
         }

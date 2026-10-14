@@ -3,11 +3,14 @@ import com.wsteam.wandscape.content.task.component.Position;
 
 import com.wsteam.wandscape.content.building.internal.BuildCompleteListener;
 import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
+import com.wsteam.wandscape.content.building.internal.BuildingDelegation;
 import com.wsteam.wandscape.content.building.internal.BuildingSavedData;
 import com.wsteam.wandscape.content.building.internal.BuildingState;
 import com.wsteam.wandscape.content.building.internal.ShopStockManager;
 import com.wsteam.wandscape.content.building.data.WorkItem;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.log.LogCategory;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -47,14 +50,15 @@ public record BuildingDebugRequestPacket(BlockPos pos) implements CustomPacketPa
 
         var state = sd.getBuildingAt(packet.pos());
         if (state == null) {
-            Log.info(TAG, "[Debug] No building at {} for player {}", packet.pos(), player.getGameProfile().name());
+            Log.debug(LogCategory.BUILDING, TAG, "[Debug] No building at {} for player {}",
+                    packet.pos(), player.getGameProfile().name());
             return;
         }
 
         var response = buildResponse(player.level(), state);
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, response);
+        Net.toPlayer(player, response);
 
-        Log.info(TAG, "[Debug] Sent debug data for '{}' at {} to {}",
+        Log.debug(LogCategory.BUILDING, TAG, "[Debug] Sent debug data for '{}' at {} to {}",
                 state.getBuildingTypeId(), packet.pos(), player.getGameProfile().name());
     }
 
@@ -85,6 +89,10 @@ public record BuildingDebugRequestPacket(BlockPos pos) implements CustomPacketPa
                 .findDamagedBlocks(level, state.getAnchor(), config, state.getRotationSteps())
                 .isEmpty();
 
+        // 委派法师的显示名（按钮态与悬停文案用；未委派为 null）
+        String delegatedName = com.wsteam.wandscape.content.building.internal.BuildingDelegation
+                .delegatedMageName(BuildingSavedData.get(level), state.getBuildingId());
+
         return new BuildingDebugResponsePacket(
                 state.getBuildingId(), typeId, displayName, state.getCategory(),
                 state.getColonyId(), state.getAnchor(),
@@ -92,7 +100,9 @@ public record BuildingDebugRequestPacket(BlockPos pos) implements CustomPacketPa
                 !state.hasEverCompleted(), state.isConstructionStarted(),
                 state.isDemolishing(),
                 comfort, magic, wonder,
-                queueSnapshot, state.getCurrentTaskId()
+                queueSnapshot, state.getCurrentTaskId(),
+                BuildingDelegation.supports(state),
+                delegatedName != null ? delegatedName : ""
         );
     }
 

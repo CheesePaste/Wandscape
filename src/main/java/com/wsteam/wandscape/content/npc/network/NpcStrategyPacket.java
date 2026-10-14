@@ -1,14 +1,16 @@
 package com.wsteam.wandscape.content.npc.network;
+
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.types.EntityId;
 
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -77,9 +79,11 @@ public record NpcStrategyPacket(int entityId, String preset, List<String> equipp
             Log.warn(TAG, "Strategy target entity {} is not a WandscapeNpc", packet.entityId());
             return;
         }
-        // 完全平行隔离：只能修改自己小镇法师的策略预设。
-        if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(npc.colonyId, player)) {
-            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "法师");
+        // 档位：改法师施法预设 = MANAGER（映射「法师调策略」）。
+        if (npc.colonyId != null
+                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                        .hasRole(player, npc.colonyId, ColonyRole.MANAGER)) {
+            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "mage", "法师");
             return;
         }
         // 预设切换经 MagicApi.setEquippedAndStrategy（校验一致的写入，装备态不变但重验）：
@@ -89,6 +93,6 @@ public record NpcStrategyPacket(int entityId, String preset, List<String> equipp
         Log.info(TAG, "NPC {} preset={}", npc.getUUID().toString().substring(0, 8), packet.preset());
 
         // 刷新策略屏 / 信息屏（权威状态）
-        PacketDistributor.sendToPlayer(player, NpcDataPacket.from(npc));
+        Net.toPlayer(player, NpcDataPacket.from(npc));
     }
 }

@@ -3,6 +3,7 @@ import com.wsteam.wandscape.content.task.component.Position;
 import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.content.building.data.BlockOffset;
+import com.wsteam.wandscape.content.building.data.BuildingPackage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -82,7 +83,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
     private BlockOffset boundaryMax = BlockOffset.of(1, 1, 1);
     private final List<BlockOffset> doorOffsets = new ArrayList<>();
     private String buildingId = "";
-    private String packageId = "default";
+    private String packageId = BuildingPackage.CUSTOM_ID;
     private String displayName = "";
     private String creator = "";
     private String category = "basic";
@@ -272,9 +273,13 @@ public class CreativeScannerBlockEntity extends BlockEntity {
     public String getBuildingId() { return buildingId; }
     public void setBuildingId(String id) { this.buildingId = id; }
 
-    public String getPackageId() { return (packageId == null || packageId.isBlank()) ? "default" : packageId; }
+    /**
+     * 导出目标建筑包：默认 {@link BuildingPackage#CUSTOM_ID}（玩家的地盘），
+     * 界面上仍可改成别处——整合包作者要往自建包里导出。
+     */
+    public String getPackageId() { return (packageId == null || packageId.isBlank()) ? BuildingPackage.CUSTOM_ID : packageId; }
     public void setPackageId(String id) {
-        this.packageId = (id == null || id.isBlank()) ? "default" : id.trim().toLowerCase(java.util.Locale.ROOT);
+        this.packageId = (id == null || id.isBlank()) ? BuildingPackage.CUSTOM_ID : id.trim().toLowerCase(java.util.Locale.ROOT);
     }
     public String getTargetPackage() { return getPackageId(); }
     public void setTargetPackage(String id) { setPackageId(id); }
@@ -497,7 +502,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
         boundaryMin = readOffsetArray(tag, KEY_BOUNDARY_MIN);
         boundaryMax = readOffsetArray(tag, KEY_BOUNDARY_MAX);
         doorOffsets.clear();
-        if (tag.getList(KEY_DOOR_OFFSETS).isPresent()) {
+        if (tag.contains(KEY_DOOR_OFFSETS)) {
             ListTag doorList = tag.getListOrEmpty(KEY_DOOR_OFFSETS);
             for (int i = 0; i < doorList.size(); i++) {
                 int[] arr = doorList.getIntArray(i).orElseGet(() -> new int[0]);
@@ -505,12 +510,13 @@ public class CreativeScannerBlockEntity extends BlockEntity {
                     doorOffsets.add(BlockOffset.of(arr[0], arr[1], arr[2]));
                 }
             }
-        } else if (tag.getIntArray(KEY_DOOR_OFFSET).isPresent()) {
+        } else if (tag.contains(KEY_DOOR_OFFSET)) {
             doorOffsets.add(readOffsetArray(tag, KEY_DOOR_OFFSET));
         }
         buildingId = tag.getStringOr(KEY_BUILDING_ID, "");
-        packageId = tag.contains(KEY_PACKAGE_ID) ? tag.getStringOr(KEY_PACKAGE_ID, "") : "default";
-        if (packageId.isBlank()) packageId = "default";
+        // 老档扫描器没存过包名，一律归到自定义包——导出默认目标就是它。
+        packageId = tag.contains(KEY_PACKAGE_ID) ? tag.getStringOr(KEY_PACKAGE_ID, "") : BuildingPackage.CUSTOM_ID;
+        if (packageId.isBlank()) packageId = BuildingPackage.CUSTOM_ID;
         displayName = tag.getStringOr(KEY_DISPLAY_NAME, "");
         creator = tag.getStringOr(KEY_CREATOR, "");
         category = tag.contains(KEY_CATEGORY) ? tag.getStringOr(KEY_CATEGORY, "") : "basic";
@@ -519,7 +525,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
         wonder = tag.getIntOr(KEY_WONDER, 0);
         scanned = tag.getBooleanOr(KEY_SCANNED, false);
         unlockMinLevel = Math.max(1, tag.getIntOr(KEY_UNLOCK_LEVEL, 0));
-        shopProfitRate = tag.getDoubleOr(KEY_SHOP_PROFIT, 0.0D);
+        shopProfitRate = tag.getDoubleOr(KEY_SHOP_PROFIT, 0.0);
         shopInteractionDurationTicks = tag.getIntOr(KEY_SHOP_DURATION, 0);
         serviceEnergyPerUse = tag.getIntOr(KEY_SERVICE_ENERGY, 0);
         serviceMaxOccupancy = tag.getIntOr(KEY_SERVICE_MAX_OCC, 0);
@@ -530,7 +536,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
         atmInteractionDurationTicks = tag.getIntOr(KEY_ATM_DURATION, 0);
 
         // Node config
-        if (tag.getCompound(KEY_NODE_CONFIG).isPresent()) {
+        if (tag.contains(KEY_NODE_CONFIG)) {
             CompoundTag ncTag = tag.getCompoundOrEmpty(KEY_NODE_CONFIG);
             nodeBlueprint = ncTag.getStringOr(KEY_NC_BLUEPRINT, "");
             nodeElement = ncTag.contains(KEY_NC_ELEMENT) ? ncTag.getStringOr(KEY_NC_ELEMENT, "") : "earth";
@@ -540,7 +546,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
 
         // Shop goods
         shopGoods.clear();
-        if (tag.getList(KEY_SHOP_GOODS).isPresent()) {
+        if (tag.contains(KEY_SHOP_GOODS)) {
             ListTag list = tag.getListOrEmpty(KEY_SHOP_GOODS);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag gt = list.getCompoundOrEmpty(i);
@@ -554,7 +560,7 @@ public class CreativeScannerBlockEntity extends BlockEntity {
 
         // Service element output
         serviceElementOutput.clear();
-        if (tag.getList(KEY_SERVICE_ELEMENT_OUTPUT).isPresent()) {
+        if (tag.contains(KEY_SERVICE_ELEMENT_OUTPUT)) {
             ListTag list = tag.getListOrEmpty(KEY_SERVICE_ELEMENT_OUTPUT);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag et = list.getCompoundOrEmpty(i);

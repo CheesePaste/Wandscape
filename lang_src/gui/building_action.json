@@ -3,6 +3,26 @@
     "zh_cn": "撤销",
     "en_us": "Undo"
   },
+  "gui.wandscape.building_action.delegate": {
+    "zh_cn": "委派",
+    "en_us": "Delegate"
+  },
+  "gui.wandscape.building_action.delegate_set": {
+    "zh_cn": "已委派: %s（只做本建筑的任务）",
+    "en_us": "Delegated to %s (works only on this building)"
+  },
+  "gui.wandscape.building_action.delegate_unset": {
+    "zh_cn": "选择一名法师专职本建筑：它只接本建筑的任务，本建筑的任务也只派给它",
+    "en_us": "Pick one mage for this building — it takes only this building's tasks, and they go only to it"
+  },
+  "gui.wandscape.building_action.demolish_running": {
+    "zh_cn": "拆除任务执行中...",
+    "en_us": "Demolition in progress..."
+  },
+  "gui.wandscape.building_action.demolish_send": {
+    "zh_cn": "拆除该建筑并返还建材（需确认）",
+    "en_us": "Demolish this building and refund materials (needs confirmation)"
+  },
   "gui.wandscape.building_action.demolishing": {
     "zh_cn": "拆除中...",
     "en_us": "Demolishing..."
@@ -12,11 +32,27 @@
     "en_us": "Destroy"
   },
   "gui.wandscape.building_action.repair": {
-    "zh_cn": "修复",
-    "en_us": "Repair"
+    "zh_cn": "复原",
+    "en_us": "Restore"
+  },
+  "gui.wandscape.building_action.repair_cancel_construction": {
+    "zh_cn": "撤销建造施工并退还尚未建成的建材",
+    "en_us": "Cancel construction and return materials not yet built"
+  },
+  "gui.wandscape.building_action.repair_demolishing": {
+    "zh_cn": "建筑正在拆除中",
+    "en_us": "Building is being demolished"
+  },
+  "gui.wandscape.building_action.repair_not_needed": {
+    "zh_cn": "建筑与蓝图一致，无需复原",
+    "en_us": "Matches the blueprint — nothing to restore"
+  },
+  "gui.wandscape.building_action.repair_send": {
+    "zh_cn": "下发复原任务，把建筑还原为蓝图原样",
+    "en_us": "Queue a restore task to return the building to its blueprint"
   },
   "gui.wandscape.building_action.repair_sent": {
-    "zh_cn": "已下发修复任务",
-    "en_us": "Repair task issued"
+    "zh_cn": "已下发复原任务",
+    "en_us": "Restore task issued"
   }
 }

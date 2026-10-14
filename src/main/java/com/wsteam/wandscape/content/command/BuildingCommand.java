@@ -37,7 +37,7 @@ public final class BuildingCommand {
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_CATEGORIES = (ctx, builder) ->
             SharedSuggestionProvider.suggest(
                     java.util.List.of("government", "storage", "production", "node",
-                            "altar", "mage_hut", "tavern", "shop", "hotel", "relax"),
+                            "altar", "mage_hut", "tavern", "shop", "hotel", "relax", "wonder"),
                     builder);
 
     public static CommandNode<CommandSourceStack> node() {
@@ -107,7 +107,7 @@ public final class BuildingCommand {
         }
         boolean ok = api.cancelBuilding(buildingId);
         src.sendSuccess(() -> Component.literal(
-                "[魔法小镇] " + (ok ? "已取消在建建筑（材料已退还）" : "取消失败：建筑不存在或已建成")),
+                "[魔法小镇] " + (ok ? "已取消在建建筑（已扣未建成的建材已退还）" : "取消失败：建筑不存在或已建成")),
                 true);
         return Command.SINGLE_SUCCESS;
     }

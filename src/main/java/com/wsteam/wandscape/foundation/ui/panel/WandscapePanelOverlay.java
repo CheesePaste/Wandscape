@@ -1,8 +1,12 @@
 package com.wsteam.wandscape.foundation.ui.panel;
 import com.wsteam.wandscape.content.building.ui.BuildingSelectionOverlay;
+import com.wsteam.wandscape.content.colony.network.ColonyPanelClientState;
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.ui.TaskManagementOverlay;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.wsteam.wandscape.content.building.projection.client.BuildPopPanelOverlay;
+import com.wsteam.wandscape.content.building.projection.client.BuildingDebugClientState;
 import com.wsteam.wandscape.content.building.projection.client.ProjectionClientState;
 import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.foundation.ui.I18n;
@@ -14,6 +18,13 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,6 +40,11 @@ public final class WandscapePanelOverlay {
     public static final int SIDEBAR_W = 28;
     public static final int SIDEBAR_ICON_S = 24;
     public static final int SIDEBAR_GAP = 8;
+    /**
+     * Sidebar tab count — single source for rendering, hit-testing and the 1..N number keys.
+     * Order: 0 建造 / 1 道路 / 2 小镇 / 3 任务 / 4 设置.
+     */
+    public static final int SIDEBAR_TAB_COUNT = 5;
 
     private static final int BAR_BG = 0xEE14161C;
     private static final int SIDEBAR_BG = 0xAA111214;
@@ -61,8 +77,11 @@ public final class WandscapePanelOverlay {
         double mx = mc.mouseHandler.xpos() / guiScale;
         double my = mc.mouseHandler.ypos() / guiScale;
 
-        // Extract the panel into a separate layer above the existing HUD.
-        g.nextStratum();
+        // Flush any pending HUD batches (chat text etc.) BEFORE rendering the panel, so the
+        // panel content composites above them instead of sharing a sorted text buffer.
+
+        // Clear the depth buffer so depth-tested panel elements (sidebar icons, 3D previews)
+        // are not culled by depth written by earlier HUD/chat batches.
 
         // Building selection bar
         BuildingSelectionOverlay.render(g, mc.font, screenW, screenH, mx, my);
@@ -70,17 +89,21 @@ public final class WandscapePanelOverlay {
         // Build mode right pop panel
         BuildPopPanelOverlay.render(g, mc.font, screenW, screenH, mx, my);
 
+        // Colony Management Hub (dedicated spacious overlay — hides top bar & sidebar)
+        if (WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.COLONY) {
+            com.wsteam.wandscape.content.colony.ui.ColonyManagementOverlay.render(g, mc.font, screenW, screenH, mx, my);
+            return;
+        }
+
         // Task & Mage Management Hub (dedicated spacious overlay — hides top bar & sidebar)
         if (WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.TASKS) {
             TaskManagementOverlay.render(g, mc.font, screenW, screenH, mx, my);
-            g.nextStratum();
             return;
         }
 
         // Settings Center Hub (dedicated spacious overlay — hides top bar & sidebar)
         if (WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.SETTINGS) {
             com.wsteam.wandscape.foundation.ui.settings.SettingsOverlay.render(g, mc.font, screenW, screenH, mx, my);
-            g.nextStratum();
             return;
         }
 
@@ -88,7 +111,6 @@ public final class WandscapePanelOverlay {
         renderTexts(g, mc.font, screenW, screenH, mx, my);
 
         // Push the panel's remaining text/previews out in this pass so they stay above chat.
-        g.nextStratum();
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -124,6 +146,7 @@ public final class WandscapePanelOverlay {
         net.minecraft.resources.Identifier[] tabIcons = {
             WandscapeTheme.ICON_TAB_BUILD,
             WandscapeTheme.ICON_TAB_ROAD,
+            WandscapeTheme.ICON_TAB_COLONY,
             WandscapeTheme.ICON_TAB_EDITOR,
             WandscapeTheme.ICON_TAB_SETTINGS
         };
@@ -131,8 +154,8 @@ public final class WandscapePanelOverlay {
         WandscapePanelState.SubMode activeMode = WandscapePanelState.getActiveSubMode();
         int hoveredIcon = getSidebarHoveredIcon(mx, my, screenH);
 
-        // 建造 / 道路 / 任务 / 设置四个 tab（位置 0-3 对齐 1/2/3/4 数字键）
-        for (int i = 0; i < 4; i++) {
+        // 建造 / 道路 / 小镇 / 任务 / 设置五个 tab（位置 0-4 对齐 1/2/3/4/5 数字键）
+        for (int i = 0; i < tabIcons.length; i++) {
             int iy = startY + i * totalIconH;
             int ix = (SIDEBAR_W - SIDEBAR_ICON_S) / 2;
             int color = isTabActive(i, activeMode) ? WandscapeTheme.COLOR_TEXT_ACTIVE : WandscapeTheme.COLOR_TEXT_NORMAL;
@@ -173,8 +196,9 @@ public final class WandscapePanelOverlay {
             net.minecraft.network.chat.Component tip = switch (hoveredIcon) {
                 case 0 -> I18n.name("gui.wandscape.panel.tab.build", "建造 (1)");
                 case 1 -> I18n.name("gui.wandscape.panel.tab.road", "道路 (2)");
-                case 2 -> I18n.name("gui.wandscape.panel.tab.tasks", "任务 (3)");
-                case 3 -> I18n.name("gui.wandscape.panel.tab.settings", "设置中心 (4)");
+                case 2 -> I18n.name("gui.wandscape.panel.tab.colony", "小镇 (3)");
+                case 3 -> I18n.name("gui.wandscape.panel.tab.tasks", "任务 (4)");
+                case 4 -> I18n.name("gui.wandscape.panel.tab.settings", "设置中心 (5)");
                 default -> null;
             };
             if (tip != null) {
@@ -182,6 +206,8 @@ public final class WandscapePanelOverlay {
             }
         }
     }
+
+
 
     // ═══════════════════════════════════════════════════════════════
     // ── Top bar HUD ──
@@ -348,7 +374,7 @@ public final class WandscapePanelOverlay {
     // ═══════════════════════════════════════════════════════════════
 
     private static void drawText(GuiGraphicsExtractor g, Font font, String text, float x, float y, int color) {
-        g.text(font, text, (int) x, (int) y, color, false);
+        g.text(font, text, (int) x, (int) y, color);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -363,8 +389,8 @@ public final class WandscapePanelOverlay {
         int startY = TOP_BAR_H + 8;
         int totalH = SIDEBAR_ICON_S + SIDEBAR_GAP;
 
-        // 建造 / 道路 / 任务 / 设置四个 tab（编号 0-3 对齐 1/2/3/4 数字键）
-        for (int i = 0; i < 4; i++) {
+        // 建造 / 道路 / 小镇 / 任务 / 设置五个 tab（编号 0-4 对齐 1/2/3/4/5 数字键）
+        for (int i = 0; i < SIDEBAR_TAB_COUNT; i++) {
             int iy = startY + i * totalH;
             if (my >= iy && my <= iy + SIDEBAR_ICON_S) return i;
         }
@@ -380,8 +406,9 @@ public final class WandscapePanelOverlay {
         return switch (tabIndex) {
             case 0 -> activeMode == WandscapePanelState.SubMode.BUILD_PROJECTION;
             case 1 -> activeMode == WandscapePanelState.SubMode.ROAD_PROJECTION;
-            case 2 -> activeMode == WandscapePanelState.SubMode.TASKS;
-            case 3 -> activeMode == WandscapePanelState.SubMode.SETTINGS;
+            case 2 -> activeMode == WandscapePanelState.SubMode.COLONY;
+            case 3 -> activeMode == WandscapePanelState.SubMode.TASKS;
+            case 4 -> activeMode == WandscapePanelState.SubMode.SETTINGS;
             default -> false;
         };
     }

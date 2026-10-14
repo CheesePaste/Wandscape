@@ -13,11 +13,13 @@ import com.wsteam.wandscape.content.task.component.ColonyMember;
 import com.wsteam.wandscape.content.task.component.TaskExecutor;
 import com.wsteam.wandscape.content.task.ecs.World;
 import com.wsteam.wandscape.content.npc.attributes.NpcAttributes.AttributeType;
+import com.wsteam.wandscape.content.npc.internal.ColonyDeathRegistry;
+import com.wsteam.wandscape.content.npc.data.DeathRecord;
 import com.wsteam.wandscape.content.task.types.ResourceStack;
 import com.wsteam.wandscape.content.production.ProductionEligibility;
 import com.wsteam.wandscape.content.npc.worker.ColonyWorker;
 import com.wsteam.wandscape.content.npc.internal.EntityComponentBridge;
-import com.wsteam.wandscape.api.ColonyApi;
+import com.wsteam.wandscape.content.colony.ownership.ColonyOwnership;
 import com.wsteam.wandscape.api.WarehouseApi;
 import com.wsteam.wandscape.content.element.data.ElementType;
 import com.wsteam.wandscape.content.building.data.WorkItem;
@@ -26,6 +28,7 @@ import com.wsteam.wandscape.content.task.engine.pool.BuildingTaskPool;
 import com.wsteam.wandscape.content.task.engine.pool.GlobalTask;
 import com.wsteam.wandscape.content.task.runtime.ExecutorState;
 import com.wsteam.wandscape.content.task.runtime.TaskState;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -34,7 +37,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.*;
@@ -96,20 +98,21 @@ public final class TaskPanelSyncTracker {
     }
 
     private static void syncPlayer(ServerPlayer player) {
-        ColonyApi colonyApi = WandscapeApis.getColonyApiSilently();
-        if (colonyApi == null) return;
-
-        UUID colonyId = colonyApi.getColonyByFounder(player.getUUID());
+        // 任务面板只描述玩家**当前操作的小镇**（可切换，不再等于「我创始的那座」）。
+        // 这里曾有一个 `getColonyId(blockPosition())` 的「空间最近小镇」兜底，正是跨镇泄密的
+        // 根因（站在别人的镇边上就会看到别人的任务），已删除并**不得修回**：
+        // 无当前镇 = 建镇引导态，发空快照清客户端缓存，绝不按位置就近解析。
+        UUID colonyId = ColonyOwnership.activeColony(player);
         if (colonyId == null) {
-            colonyId = colonyApi.getColonyId(player.blockPosition());
+            Net.toPlayer(player, new TaskManagementSyncPacket(null, List.of(), List.of(), List.of(), 0, 0, 0));
+            return;
         }
-        if (colonyId == null) return;
 
         World world = com.wsteam.wandscape.content.task.ecs.World.getActive();
         if (world == null || world.taskPool == null) return;
 
         TaskManagementSyncPacket packet = buildSnapshot(world, colonyId, player);
-        PacketDistributor.sendToPlayer(player, packet);
+        Net.toPlayer(player, packet);
     }
 
     public static TaskManagementSyncPacket buildSnapshot(World world, UUID colonyId, ServerPlayer player) {
@@ -151,6 +154,7 @@ public final class TaskPanelSyncTracker {
             String category = extractCategory(task);
             String title = extractTitle(task, buildingData);
             String buildingName = extractBuildingName(task, buildingData);
+            String buildingTypeId = extractBuildingTypeId(task, buildingData);
 
             long assignedNpcId = task.assignedNpcId != null ? task.assignedNpcId : -1;
             UUID assignedNpcUuid = null;
@@ -202,7 +206,7 @@ public final class TaskPanelSyncTracker {
             taskDtos.add(new TaskSummaryDto(
                     task.id, category, title,
                     task.blueprintId != null ? task.blueprintId : "",
-                    task.buildingId, buildingName,
+                    task.buildingId, buildingName, buildingTypeId,
                     stateStr, task.priority, task.stepIndex, totalSteps,
                     task.channelRemainingTicks, 0,
                     assignedNpcId, assignedNpcUuid, assignedNpcName,
@@ -227,15 +231,13 @@ public final class TaskPanelSyncTracker {
 
             TaskExecutor exec = world.get(ecsId, TaskExecutor.class);
             boolean isIdle = exec == null || (exec.state == ExecutorState.IDLE && exec.npcQueue.isIdle() && exec.globalTaskId == null);
-            if (isIdle && !worker.isFollowMode() && !worker.isResting()) {
+            if (isIdle && !worker.isFollowMode()) {
                 idleMageCount++;
             }
 
             String state = "IDLE";
             if (worker.isFollowMode()) {
                 state = "FOLLOWING";
-            } else if (worker.isResting()) {
-                state = "RESTING";
             } else if (exec != null && exec.state != ExecutorState.IDLE) {
                 state = exec.pendingFutureIsNav ? "MOVING" : "CASTING";
             }
@@ -278,6 +280,38 @@ public final class TaskPanelSyncTracker {
             ));
         }
 
+        // 3.5. Collect Deceased Mages from ColonyDeathRegistry
+        ColonyDeathRegistry deathRegistry = ColonyDeathRegistry.get(serverLevel);
+        List<DeathRecord> deathRecords = deathRegistry.getRecordsInColony(colonyId);
+        for (DeathRecord r : deathRecords) {
+            mageDtos.add(new MageSummaryDto(
+                    -1L,
+                    r.npcId(),
+                    -1,
+                    r.name(),
+                    "DEAD",
+                    0.0f,
+                    r.maxHp(),
+                    0.0f,
+                    r.maxMana(),
+                    r.spellPower(),
+                    r.workSpeed(),
+                    r.spellSpeed(),
+                    r.armorValue(),
+                    "",
+                    -1L,
+                    "",
+                    r.x() + 0.5,
+                    r.y(),
+                    r.z() + 0.5,
+                    false,
+                    false,
+                    "npc",
+                    r.dimension() != null ? r.dimension() : "",
+                    r.deathCause() != null ? r.deathCause() : ""
+            ));
+        }
+
         // 4. Collect Production Groups (Workstations, Alchemy, Magic Workshops, Nodes)
         List<ProductionGroupDto> productionGroups = buildProductionGroups(world, buildingData, colonyId, warehouseApi);
 
@@ -297,17 +331,19 @@ public final class TaskPanelSyncTracker {
         return "task";
     }
 
+    /**
+     * 任务标题：发 lang 键或原文，客户端按本地语言解析（{@code TaskText#taskTitle}）。
+     * 序列标签本身就是键（见 {@code BlueprintDefaults#label}）；建筑队列任务发空串——
+     * 客户端手上有建筑类型 id 与兜底名，自己拼「建筑名 + 任务」；都认不出时才发裸蓝图 id。
+     */
     private static String extractTitle(GlobalTask task, BuildingSavedData buildingData) {
         if (task.sequence != null && task.sequence.label() != null && !task.sequence.label().isEmpty()) {
             return task.sequence.label();
         }
-        if (task.buildingId != null) {
-            BuildingState bs = buildingData.getBuilding(task.buildingId);
-            if (bs != null) {
-                return formatBuildingName(bs) + " 任务";
-            }
+        if (task.buildingId != null && buildingData.getBuilding(task.buildingId) != null) {
+            return "";
         }
-        return task.blueprintId != null ? task.blueprintId : "未知任务 #" + task.id;
+        return task.blueprintId != null ? task.blueprintId : "";
     }
 
     private static String extractBuildingName(GlobalTask task, BuildingSavedData buildingData) {
@@ -315,6 +351,17 @@ public final class TaskPanelSyncTracker {
             BuildingState bs = buildingData.getBuilding(task.buildingId);
             if (bs != null) {
                 return formatBuildingName(bs);
+            }
+        }
+        return "";
+    }
+
+    /** 客户端按本地语言取名要的是类型 id——实例 UUID 认不出是哪种建筑。 */
+    private static String extractBuildingTypeId(GlobalTask task, BuildingSavedData buildingData) {
+        if (task.buildingId != null) {
+            BuildingState bs = buildingData.getBuilding(task.buildingId);
+            if (bs != null) {
+                return bs.getBuildingTypeId();
             }
         }
         return "";
@@ -328,6 +375,7 @@ public final class TaskPanelSyncTracker {
         return bs.getBuildingTypeId();
     }
 
+    /** 元素 id → 中文兜底名；客户端优先按 {@code element.wandscape.<id>} 取名，这里只是兜底。 */
     private static String formatResourceName(String elementId) {
         return switch (elementId) {
             case "earth" -> "地元素";
@@ -352,7 +400,7 @@ public final class TaskPanelSyncTracker {
                 if (m != null && colonyId.equals(m.colonyId())) {
                     TaskExecutor exec = world.get(entry.getKey(), TaskExecutor.class);
                     if (exec != null && exec.state == ExecutorState.IDLE && exec.npcQueue.isIdle() && exec.globalTaskId == null
-                            && !entry.getValue().isFollowMode() && !entry.getValue().isResting()) {
+                            && !entry.getValue().isFollowMode()) {
                         idleMages++;
                     }
                 }
@@ -439,7 +487,7 @@ public final class TaskPanelSyncTracker {
                         items.add(new ProductionItemDto(
                                 head.id, 0, cat, bid, itemOrRecipeId, displayName, count,
                                 "RUNNING", assignedNpcId, assignedNpcName, progress,
-                                List.of(), List.of(), "正在执行中", false
+                                List.of(), List.of(), "gui.wandscape.task.source.running", false
                         ));
                     }
                 }
@@ -490,9 +538,12 @@ public final class TaskPanelSyncTracker {
                     }
 
                     String status = isShort ? "MISSING_ELEMENTS" : "QUEUED";
+                    // 来源发键，客户端按本地语言解析；数据包自己塞的 reason 原样透传。
                     String reason = item.params() != null && item.params().containsKey("reason")
                             ? item.params().get("reason").getAsString()
-                            : (bid.startsWith("production:synthesize") ? "自动化供应链补料" : "工坊手动排队");
+                            : (bid.startsWith("production:synthesize")
+                                    ? "gui.wandscape.task.source.auto"
+                                    : "gui.wandscape.task.source.manual");
 
                     if (invalidAmount) reason = "生产数量或配方成本超出支持范围";
                     items.add(new ProductionItemDto(
@@ -506,7 +557,8 @@ public final class TaskPanelSyncTracker {
             if (!items.isEmpty()) {
                 BlockPos anchor = bs.getAnchor() != null ? bs.getAnchor() : BlockPos.ZERO;
                 groups.add(new ProductionGroupDto(
-                        bs.getBuildingId(), bName, category != null ? category : "workstation",
+                        bs.getBuildingId(), bName, bs.getBuildingTypeId(),
+                        category != null ? category : "workstation",
                         anchor.getX(), anchor.getY(), anchor.getZ(),
                         activeWorkers, items
                 ));

@@ -1,8 +1,8 @@
 package com.wsteam.wandscape.foundation.ui.tutorial;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.tutorial.network.TutorialProgressSyncPacket;
 
 import com.wsteam.wandscape.content.tutorial.network.TutorialProgressUpdatePacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import net.minecraft.client.Minecraft;
 
@@ -35,7 +35,7 @@ public final class TutorialSession {
             toastShown = true;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                mc.player.sendOverlayMessage(
+                mc.player.sendSystemMessage(
                         I18n.name("message.wandscape.tutorial.toast", "§e[新手引导] §f跟随引导，逐步建设你的魔法小镇！"));
             }
         }
@@ -54,6 +54,6 @@ public final class TutorialSession {
     /** Dismiss the guide (× button); persisted via the server. */
     public static void dismiss() {
         dismissed = true;
-        ClientPacketDistributor.sendToServer(new TutorialProgressUpdatePacket(true));
+        Net.toServer(new TutorialProgressUpdatePacket(true));
     }
 }

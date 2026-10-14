@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.content.road.client.studio;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.content.task.component.Position;
+import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.content.road.network.DestroyFillPacket;
 import com.wsteam.wandscape.content.road.network.FillBoxPacket;
@@ -12,7 +13,9 @@ import com.wsteam.wandscape.content.road.core.SplinePoint;
 import com.wsteam.wandscape.content.road.core.SplineVec3;
 import com.wsteam.wandscape.content.road.data.RoadPreset;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
+import com.wsteam.wandscape.foundation.ui.util.CursorGrab;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -95,7 +98,7 @@ public final class RoadStudioOverlay {
         SplineEditorController.resetInputState();
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.mouseHandler != null) {
-            mc.mouseHandler.releaseMouse();
+            CursorGrab.release(mc);
         }
         Log.info(TAG, "[RoadStudio] Native overlay opened");
     }
@@ -109,7 +112,7 @@ public final class RoadStudioOverlay {
         SplineEditorController.resetInputState();
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.mouseHandler != null) {
-            mc.mouseHandler.grabMouse();
+            CursorGrab.grab(mc);
         }
         Log.info(TAG, "[RoadStudio] Native overlay closed");
     }
@@ -354,7 +357,7 @@ public final class RoadStudioOverlay {
         List<RoadPreset> presets = RoadPlacementState.getPresets();
         int currentIdx = RoadPlacementState.getSelectedPresetIndex();
         String[] names = presets.stream()
-                .map(p -> I18n.name("gui.wandscape.road.preset." + p.id(), p.displayName()).getString())
+                .map(RoadStudioOverlay::presetLabel)
                 .toArray(String[]::new);
 
         int newIdx = StudioWidgets.combo("##preset", names, currentIdx, 22);
@@ -399,6 +402,15 @@ public final class RoadStudioOverlay {
             "minecraft:bricks"
     };
 
+    /**
+     * 预设显示名的唯一出口：lang 键 → 数据包自带多语言 → 预设字面量，三段兜底。
+     * 面板、评估文案一律走这里，别再直接读 {@link RoadPreset#displayName()}。
+     */
+    private static String presetLabel(RoadPreset preset) {
+        if (preset == null) return "";
+        return I18n.datapackName(preset.langKey(), preset.displayName(), preset.displayNames()).getString();
+    }
+
     private static String formatBlockName(String blockId) {
         try {
             var rl = net.minecraft.resources.Identifier.parse(blockId);
@@ -416,10 +428,10 @@ public final class RoadStudioOverlay {
             if (!itemStack.isEmpty() && itemStack.getItem() instanceof net.minecraft.world.item.BlockItem bi) {
                 String blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bi.getBlock()).toString();
                 RoadPlacementState.addProceduralEntry(blockId, 3);
-                mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.add_held",
+                mc.player.sendSystemMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.add_held",
                         "§a[混合调色板] 已添加手中方块: %s", formatBlockName(blockId)).getString()));
             } else {
-                mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.no_block",
+                mc.player.sendSystemMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.no_block",
                         "§c[混合调色板] 主手未持有可放置的方块物品").getString()));
             }
         }
@@ -433,7 +445,7 @@ public final class RoadStudioOverlay {
                 String blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString();
                 RoadPlacementState.addProceduralEntry(blockId, 3);
                 if (mc.player != null) {
-                    mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.add_feet",
+                    mc.player.sendSystemMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.palette.add_feet",
                             "§a[混合调色板] 已添加脚下方块: %s", formatBlockName(blockId)).getString()));
                 }
             }
@@ -586,7 +598,7 @@ public final class RoadStudioOverlay {
             StudioWidgets.spacing();
             StudioWidgets.textColored(
                     I18n.name("gui.wandscape.roadstudio.cost_estimate",
-                            "• 本次预计消耗: %d × %s", area, RoadPlacementState.getActivePreset().displayName()).getString(),
+                            "• 本次预计消耗: %d × %s", area, presetLabel(RoadPlacementState.getActivePreset())).getString(),
                     StudioColors.TEXT_GOLD);
             StudioWidgets.textColored(
                     I18n.name("gui.wandscape.roadstudio.output_estimate",
@@ -650,7 +662,7 @@ public final class RoadStudioOverlay {
             StudioWidgets.spacing();
             StudioWidgets.textColored(
                     I18n.name("gui.wandscape.roadstudio.cost_estimate",
-                            "• 本次预计消耗: %d × %s", volume, RoadPlacementState.getActivePreset().displayName()).getString(),
+                            "• 本次预计消耗: %d × %s", volume, presetLabel(RoadPlacementState.getActivePreset())).getString(),
                     StudioColors.TEXT_GOLD);
             StudioWidgets.textColored(
                     I18n.name("gui.wandscape.roadstudio.output_estimate",
@@ -1135,7 +1147,7 @@ public final class RoadStudioOverlay {
                 StudioColors.BUTTON_BLUE, StudioColors.BUTTON_HOVER, StudioColors.BUTTON_ACTIVE)) {
             SplineEditorClientState.saveTemplate("native_export");
             if (mc.player != null) {
-                mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.tpl_saved",
+                mc.player.sendSystemMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.tpl_saved",
                         "§a已保存到 config/wandscape/splines/native_export.json").getString()));
             }
         }
@@ -1175,7 +1187,7 @@ public final class RoadStudioOverlay {
                 I18n.name("gui.wandscape.roadstudio.tpl_help",
                         "打开操作指南 (H)").getString(),
                 22, StudioColors.BUTTON_NORMAL, StudioColors.BUTTON_HOVER)) {
-            com.wsteam.wandscape.foundation.ui.guidebook.GuideFacade.open("road_spline_guide");
+            com.wsteam.wandscape.foundation.ui.guidebook.GuideFacade.open("panel_road_guide");
         }
 
         StudioWidgets.spacing();
@@ -1246,11 +1258,11 @@ public final class RoadStudioOverlay {
         BlockPos start = RoadPlacementState.getStartPos();
         BlockPos end = RoadPlacementState.getEndPos();
         String presetId = RoadPlacementState.getActivePresetId();
-        ClientPacketDistributor.sendToServer(
+        Net.toServer(
                 new RoadPlacePacket(presetId, start, end));
         Log.info(TAG, "[RoadReplace] Published: preset={} start={} end={}", presetId, start, end);
         if (mc.player != null) {
-            mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_road",
+            mc.player.sendSystemMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_road",
                     "[道路] §a铺设任务已下发").getString()));
         }
         RoadPlacementState.clearAll();
@@ -1261,11 +1273,11 @@ public final class RoadStudioOverlay {
         BlockPos start = RoadPlacementState.getStartPos();
         BlockPos end = RoadPlacementState.getEndPos();
         String presetId = RoadPlacementState.getActivePresetId();
-        ClientPacketDistributor.sendToServer(
+        Net.toServer(
                 new FillBoxPacket(presetId, start, end));
         Log.info(TAG, "[FillBox] Published: preset={} start={} end={}", presetId, start, end);
         if (mc.player != null) {
-            mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_fill",
+            mc.player.sendSystemMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_fill",
                     "[填充] §a填充任务已下发").getString()));
         }
         RoadPlacementState.clearAll();
@@ -1276,11 +1288,11 @@ public final class RoadStudioOverlay {
         BlockPos start = RoadPlacementState.getStartPos();
         BlockPos end = RoadPlacementState.getEndPos();
         boolean fillDep = RoadPlacementState.isFillDepressions();
-        ClientPacketDistributor.sendToServer(
+        Net.toServer(
                 new DestroyFillPacket(start, end, fillDep));
         Log.info(TAG, "[DestroyFill] Published: start={} end={} fillDep={}", start, end, fillDep);
         if (mc.player != null) {
-            mc.player.sendOverlayMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_flatten",
+            mc.player.sendSystemMessage(Component.literal(I18n.name("gui.wandscape.roadstudio.task_submitted_flatten",
                     "[平整] §a地形平整任务已下发").getString()));
         }
         RoadPlacementState.clearAll();

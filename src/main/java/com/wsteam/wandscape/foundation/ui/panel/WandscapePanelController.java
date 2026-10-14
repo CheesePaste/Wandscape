@@ -1,5 +1,6 @@
 package com.wsteam.wandscape.foundation.ui.panel;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.content.task.component.Position;
+import com.wsteam.wandscape.content.task.ecs.World;
 import com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket;
 import com.wsteam.wandscape.content.building.ui.BuildingSelectionOverlay;
 import com.wsteam.wandscape.content.task.ui.TaskManagementOverlay;
@@ -9,14 +10,18 @@ import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
 import com.wsteam.wandscape.content.building.internal.BuildingUnlockChecker;
 import com.wsteam.wandscape.content.building.projection.client.BuildPopPanelOverlay;
 import com.wsteam.wandscape.content.building.projection.client.ProjectionFlightController;
+import com.wsteam.wandscape.content.colony.network.ColonyMemberActionPacket;
 import com.wsteam.wandscape.content.colony.overview.client.OverviewClientState;
 import com.wsteam.wandscape.content.colony.overview.network.OverviewInteractPacket;
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.road.client.SplineEditorClientState;
 import com.wsteam.wandscape.content.road.client.SplineEditorController;
 import com.wsteam.wandscape.content.road.network.RoadInteractPacket;
 import com.wsteam.wandscape.content.building.projection.client.ProjectionClientState;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.ui.util.CursorGrab;
 import com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.world.level.ClipContext;
@@ -28,6 +33,9 @@ import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.List;
+import java.util.UUID;
 
 
 /**
@@ -58,6 +66,19 @@ public final class WandscapePanelController {
     private static double savedCursorY;
     private static boolean hasSavedCursor = false;
 
+    // ── 光标归属「意图」的唯一发布点 ──
+    // 由下面的对账器每 tick 算一次；别的任何地方都不许自己推。MixinMouseHandler 的光标兜底只读这里，
+    // 判断「外来调用」则靠 CursorGrab.isSelfCall()（本仓自己发的抓/放一律豁免）。
+    private static volatile boolean cursorIntentFree = false;
+    private static volatile boolean cursorIntentGrabbed = false;
+    // 「争抢闩」：只有观察到「我们要求抓取、却每 tick 被外部放掉」才武装 release 否决。
+    // 不做成无条件，是因为「别的模组想为自己的非 Screen 覆盖层抓着光标」是合法需求，
+    // 无条件否决等于我们单方面宣告优先级；持续对撞才反击。
+    private static final int RELEASE_VETO_ARM_TICKS = 3;
+    private static final int RELEASE_VETO_HOLD_TICKS = 200;
+    private static int foreignReleaseTicks = 0;
+    private static int releaseVetoLatch = 0;
+
     private WandscapePanelController() {}
 
     public static void register() {
@@ -86,6 +107,10 @@ public final class WandscapePanelController {
         var input = event.getInput();
         input.moveVector = net.minecraft.world.phys.Vec2.ZERO;
         input.keyPresses = net.minecraft.world.entity.player.Input.EMPTY;
+
+
+
+
     }
 
     static void onClientTickPost(ClientTickEvent.Post event) {
@@ -94,6 +119,11 @@ public final class WandscapePanelController {
             lastScreenOpen = false;
             lastDesiredLifted = false;
             hasSavedCursor = false;
+            // 面板关了 → 收回「光标归本仓」的宣告，兜底随之失效。
+            cursorIntentFree = false;
+            cursorIntentGrabbed = false;
+            foreignReleaseTicks = 0;
+            releaseVetoLatch = 0;
             return;
         }
 
@@ -139,12 +169,21 @@ public final class WandscapePanelController {
 
         // A Screen owns cursor visibility; only re-assert right after it closes
         // (vanilla grabs the mouse when a Screen closes).
-        if (screenOpen) return;
+        if (screenOpen) {
+            // Screen 期间光标归 Screen：本仓既不要自由也不要求抓取，兜底不介入。
+            cursorIntentFree = false;
+            cursorIntentGrabbed = false;
+            foreignReleaseTicks = 0;
+            return;
+        }
 
         // The spline editor's right-drag camera grab owns the cursor while active —
         // reconciling here would release it and break camera rotation.
         if (splineCam) {
             lastDesiredLifted = false;   // force a restore transition when it releases
+            // 样条相机（RMB 旋转）期间光标必须锁住，被外部放掉会打断连续 delta → 宣告「本仓要抓取」。
+            cursorIntentFree = false;
+            cursorIntentGrabbed = true;
             return;
         }
 
@@ -153,17 +192,46 @@ public final class WandscapePanelController {
         // RMB 按住时视为 grabbed（视角旋转需要锁鼠标拿增量），松开后恢复 cursorLifted 意图。
         boolean desired = cursorLifted && !rightDown;
         boolean justTransitioned = (desired != lastDesiredLifted);
+
+        // 发布意图 —— 这几行是 MixinMouseHandler 兜底判据的唯一真源。
+        cursorIntentFree = desired;
+        cursorIntentGrabbed = !desired;
+        if (releaseVetoLatch > 0) releaseVetoLatch--;
+
         if (desired) {
-            mc.mouseHandler.releaseMouse();
+            foreignReleaseTicks = 0;
+            CursorGrab.release(mc);
             // On a fresh grab→free transition (or right after a Screen closed), put
             // the cursor back where it last was instead of window center.
             if ((justTransitioned || screenJustClosed) && hasSavedCursor) {
                 GLFW.glfwSetCursorPos(window, savedCursorX, savedCursorY);
             }
         } else {
-            mc.mouseHandler.grabMouse();
+            // 我们要求抓取：若上一 tick 也是这个意图、而此刻鼠标却没被抓着，说明有人在我们后面放掉了它。
+            // 连续命中才武装 release 否决（见 vetoForeignRelease 的注释）。
+            if (!lastDesiredLifted && !mc.mouseHandler.isMouseGrabbed()) {
+                foreignReleaseTicks++;
+                if (foreignReleaseTicks == RELEASE_VETO_ARM_TICKS) {
+                    releaseVetoLatch = RELEASE_VETO_HOLD_TICKS;
+                    Log.warn(TAG, "[Panel][Cursor] 检测到外部持续释放光标，武装 release 否决 {} tick",
+                            RELEASE_VETO_HOLD_TICKS);
+                }
+            } else {
+                foreignReleaseTicks = 0;
+            }
+            CursorGrab.grab(mc);
         }
         lastDesiredLifted = desired;
+    }
+
+    /** 光标兜底（MixinMouseHandler）：此刻是否应否决外来的 {@code grabMouse()}。 */
+    public static boolean vetoForeignGrab() {
+        return cursorIntentFree;
+    }
+
+    /** 光标兜底：此刻是否应否决外来的 {@code releaseMouse()}（仅在争抢闩武装期内为真）。 */
+    public static boolean vetoForeignRelease() {
+        return releaseVetoLatch > 0;
     }
 
     static void onMouseButtonPre(InputEvent.MouseButton.Pre event) {
@@ -202,11 +270,30 @@ public final class WandscapePanelController {
             }
         }
 
+
+
         // ── Build mode right pop panel handling ──
         if (BuildPopPanelOverlay.isActive()) {
-            if (BuildPopPanelOverlay.isOverLockButton(mouseX, mouseY, screenW)) {
-                boolean curPinned = ProjectionClientState.isPinned();
-                ProjectionClientState.setPinned(!curPinned);
+            if (BuildPopPanelOverlay.isOverStageButton(mouseX, mouseY, screenW)) {
+                // 瞄准 → 确认位置（调整中）→ 定稿 → 重新瞄准：规则收敛在 advancePlacementStage
+                if (ProjectionClientState.isPinned() && !ProjectionClientState.isLocked()
+                        && ProjectionClientState.getGhostPos() == null) {
+                    mc.player.sendSystemMessage(
+                            net.minecraft.network.chat.Component.literal("§c")
+                                    .append(com.wsteam.wandscape.foundation.ui.I18n.name(
+                                            "message.wandscape.projection.no_target",
+                                            "没有可施工的位置 — 先对准地面")));
+                } else {
+                    ProjectionClientState.advancePlacementStage();
+                }
+                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+                event.setCanceled(true);
+                return;
+            }
+            // 「旋转」按钮：与左键同一入口（定稿后 rotateFromInput 自己会拒绝）
+            if (BuildPopPanelOverlay.isOverRotateButton(mouseX, mouseY, screenW)) {
+                ProjectionFlightController.rotateFromInput();
                 mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                         net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
                 event.setCanceled(true);
@@ -222,7 +309,7 @@ public final class WandscapePanelController {
             }
             if (BuildPopPanelOverlay.isOverSubmitButton(mouseX, mouseY, screenW)) {
                 if (ProjectionClientState.getGhostPos() == null) {
-                    mc.player.sendOverlayMessage(
+                    mc.player.sendSystemMessage(
                             net.minecraft.network.chat.Component.literal("§c")
                                     .append(com.wsteam.wandscape.foundation.ui.I18n.name(
                                             "message.wandscape.projection.no_target",
@@ -241,11 +328,17 @@ public final class WandscapePanelController {
             if (nudgeIdx >= 0) {
                 net.minecraft.core.BlockPos ghost = ProjectionClientState.getGhostPos();
                 if (ghost == null) {
-                    mc.player.sendOverlayMessage(
+                    mc.player.sendSystemMessage(
                             net.minecraft.network.chat.Component.literal("§c")
                                     .append(com.wsteam.wandscape.foundation.ui.I18n.name(
                                             "message.wandscape.projection.no_target",
                                             "没有可施工的位置 — 先对准地面")));
+                } else if (ProjectionClientState.isLocked()) {
+                    mc.player.sendSystemMessage(
+                            net.minecraft.network.chat.Component.literal("§6")
+                                    .append(com.wsteam.wandscape.foundation.ui.I18n.name(
+                                            "message.wandscape.projection.finalized",
+                                            "已定稿 — 面板可「重新瞄准」或「提交施工」")));
                 } else {
                     int[] d = BuildPopPanelOverlay.nudgeDelta(nudgeIdx);
                     net.minecraft.core.BlockPos nudgePos = ghost.offset(d[0], d[1], d[2]);
@@ -313,6 +406,13 @@ public final class WandscapePanelController {
                 event.setCanceled(true);
                 return;
             }
+        }
+
+        // ── Colony Management Hub ──
+        if (com.wsteam.wandscape.content.colony.ui.ColonyManagementOverlay.isActive()) {
+            com.wsteam.wandscape.content.colony.ui.ColonyManagementOverlay.handleMouseClick(mouseX, mouseY, screenW, screenH);
+            event.setCanceled(true);
+            return;
         }
 
         // ── Task & Mage Management Hub ──
@@ -388,12 +488,12 @@ public final class WandscapePanelController {
         if (Math.min(buildingDist, roadDist) >= blockDist) return;
 
         if (roadHit != null && roadDist <= buildingDist) {
-            ClientPacketDistributor.sendToServer(
+            Net.toServer(
                     new RoadInteractPacket(roadHit.pos()));
             Log.info(TAG, "[Panel] Ground right-click on under-construction road → open construction UI at {}",
                     roadHit.pos());
         } else {
-            ClientPacketDistributor.sendToServer(
+            Net.toServer(
                     new OverviewInteractPacket(boxHit.pos()));
             Log.info(TAG, "[Panel] Ground right-click on empty construction site → open building UI at {}",
                     boxHit.pos());
@@ -418,8 +518,8 @@ public final class WandscapePanelController {
         int startY = WandscapePanelOverlay.TOP_BAR_H + 8;
         int totalH = WandscapePanelOverlay.SIDEBAR_ICON_S + WandscapePanelOverlay.SIDEBAR_GAP;
 
-        // 建造 / 道路 / 任务 / 设置（编号 0-3 对齐 1/2/3/4 数字键）
-        for (int i = 0; i < 4; i++) {
+        // 建造 / 道路 / 小镇 / 任务 / 设置（编号 0-4 对齐 1/2/3/4/5 数字键）
+        for (int i = 0; i < WandscapePanelOverlay.SIDEBAR_TAB_COUNT; i++) {
             int iy = startY + i * totalH;
             if (mouseY >= iy && mouseY <= iy + WandscapePanelOverlay.SIDEBAR_ICON_S) return i;
         }
@@ -433,8 +533,9 @@ public final class WandscapePanelController {
         WandscapePanelState.SubMode targetMode = switch (tabIndex) {
             case 0 -> WandscapePanelState.SubMode.BUILD_PROJECTION;
             case 1 -> WandscapePanelState.SubMode.ROAD_PROJECTION;
-            case 2 -> WandscapePanelState.SubMode.TASKS;
-            case 3 -> WandscapePanelState.SubMode.SETTINGS;
+            case 2 -> WandscapePanelState.SubMode.COLONY;
+            case 3 -> WandscapePanelState.SubMode.TASKS;
+            case 4 -> WandscapePanelState.SubMode.SETTINGS;
             default -> null;
         };
 
@@ -454,6 +555,13 @@ public final class WandscapePanelController {
         // Switching to a different tab: exitCurrentSubMode inside enterSubMode handles cleanup.
         WandscapePanelState.enterSubMode(targetMode);
         Log.info(TAG, "[Panel] Tab {} clicked → SubMode {}", tabIndex, targetMode);
+    }
+
+
+
+    private static void playClickSound(Minecraft mc) {
+        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
     }
 
     // ── Building selection bar handlers ──
@@ -507,27 +615,27 @@ public final class WandscapePanelController {
             }
         }
 
-        // Enter key in Build mode: toggle Lock / Pinned state (Phase 1 ↔ Phase 2)
+        // Enter key in Build mode: 推进放置阶段（瞄准 → 确认位置 → 定稿 → 重新瞄准），
+        // 与面板那颗阶段按钮同源，是「确认」的键盘入口（左键已改回旋转）。
         if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)
                 && WandscapePanelState.isPanelOpen()
                 && WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.BUILD_PROJECTION
                 && ProjectionClientState.isProjecting()) {
-            boolean curPinned = ProjectionClientState.isPinned();
-            ProjectionClientState.setPinned(!curPinned);
+            ProjectionClientState.advancePlacementStage();
             mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                     net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
             return;
         }
 
         // Building areas overlay toggle (works whenever panel is open)
-        if (com.wsteam.wandscape.WandscapeClient.PANEL_AREAS_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, event.getModifiers()))
+        if (com.wsteam.wandscape.WandscapeClient.PANEL_AREAS_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, mods))
                 && WandscapePanelState.isPanelOpen()) {
             WandscapePanelState.toggleBuildingAreas();
             return;
         }
 
         // Guide key: open guide document (only when panel is open)
-        if (com.wsteam.wandscape.WandscapeClient.GUIDEBOOK_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, event.getModifiers()))
+        if (com.wsteam.wandscape.WandscapeClient.GUIDEBOOK_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, mods))
                 && WandscapePanelState.isPanelOpen()) {
             openPanelHelpDocument();
             return;
@@ -535,7 +643,7 @@ public final class WandscapePanelController {
 
         // Tab key: fold/expand the tutorial guide only (cursor raise is on C).
         // When no guide is showing, Tab does nothing to the panel.
-        if (com.wsteam.wandscape.WandscapeClient.TUTORIAL_FOLD_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, event.getModifiers()))
+        if (com.wsteam.wandscape.WandscapeClient.TUTORIAL_FOLD_TOGGLE.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, mods))
                 && WandscapePanelState.isPanelOpen()
                 && com.wsteam.wandscape.foundation.ui.tutorial.TutorialSession.shouldShow()) {
             com.wsteam.wandscape.foundation.ui.tutorial.TutorialSession.toggleCollapsed();
@@ -545,7 +653,7 @@ public final class WandscapePanelController {
         // C key: dedicated cursor-raise key — toggles. First press frees the cursor
         // for UI; a second press returns it to the game layer (grabbed). Stays
         // independent of the tutorial guide hijacking Tab (fold/expand) during onboarding.
-        if (com.wsteam.wandscape.WandscapeClient.RAISE_CURSOR.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, event.getModifiers()))
+        if (com.wsteam.wandscape.WandscapeClient.RAISE_CURSOR.matches(new net.minecraft.client.input.KeyEvent(key, scanCode, mods))
                 && WandscapePanelState.isPanelOpen()) {
             if (WandscapePanelState.isCursorLifted()) {
                 WandscapePanelState.releaseCursorToGame();
@@ -555,7 +663,7 @@ public final class WandscapePanelController {
             return;
         }
 
-        // 1/2/3/4: quick-switch into Build/Road/Tasks/Settings（吞掉原版快捷栏切换）。
+        // 1/2/3/4/5: quick-switch into Build/Road/Colony/Tasks/Settings（吞掉原版快捷栏切换）。
         // 面板开着才拦数字键切子模式，面板关着则保持原版快捷栏。
         if (WandscapePanelState.isPanelOpen()) {
             int tabIndex = switch (key) {
@@ -563,6 +671,7 @@ public final class WandscapePanelController {
                 case GLFW.GLFW_KEY_2 -> 1;
                 case GLFW.GLFW_KEY_3 -> 2;
                 case GLFW.GLFW_KEY_4 -> 3;
+                case GLFW.GLFW_KEY_5 -> 4;
                 default -> -1;
             };
             if (tabIndex >= 0) {
@@ -617,15 +726,16 @@ public final class WandscapePanelController {
         // 3. Sub-mode active → exit it, keep the panel open
         if (sub != WandscapePanelState.SubMode.NONE && sub != WandscapePanelState.SubMode.OVERVIEW) {
             WandscapePanelState.exitCurrentSubMode();
-            // Ground-mode / STATS / TASKS exit leaves the sub-mode set — drop to the bare panel
+            // Ground-mode / STATS / COLONY / TASKS / SETTINGS exit leaves the sub-mode set — drop to the bare panel
             WandscapePanelState.SubMode after = WandscapePanelState.getActiveSubMode();
             if (after == WandscapePanelState.SubMode.BUILD_PROJECTION
                     || after == WandscapePanelState.SubMode.ROAD_PROJECTION
                     || after == WandscapePanelState.SubMode.STATS
+                    || after == WandscapePanelState.SubMode.COLONY
                     || after == WandscapePanelState.SubMode.TASKS
                     || after == WandscapePanelState.SubMode.SETTINGS) {
                 WandscapePanelState.setSubMode(WandscapePanelState.SubMode.NONE);
-                // 地面/STATS/TASKS/SETTINGS 退出后子模式清空 → 回常态抓取
+                // 地面/STATS/COLONY/TASKS/SETTINGS 退出后子模式清空 → 回常态抓取
                 WandscapePanelState.syncCursorToState();
             }
             return;
@@ -660,6 +770,13 @@ public final class WandscapePanelController {
 
     static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
         if (WandscapePanelState.isPanelHidden()) return;
+
+        if (com.wsteam.wandscape.content.colony.ui.ColonyManagementOverlay.isActive()) {
+            if (com.wsteam.wandscape.content.colony.ui.ColonyManagementOverlay.handleMouseScroll(event.getScrollDeltaY())) {
+                event.setCanceled(true);
+                return;
+            }
+        }
 
         if (TaskManagementOverlay.isActive()) {
             if (TaskManagementOverlay.handleMouseScroll(event.getScrollDeltaY())) {
@@ -716,9 +833,9 @@ public final class WandscapePanelController {
     }
 
     public static void openPanelHelpDocument() {
-        String docPath = "overview_guide";
+        String docPath = "panel_guide";
         if (WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.ROAD_PROJECTION) {
-            docPath = "road_guide";
+            docPath = "panel_road_guide";
         }
         com.wsteam.wandscape.foundation.ui.guidebook.GuideFacade.open(docPath);
     }

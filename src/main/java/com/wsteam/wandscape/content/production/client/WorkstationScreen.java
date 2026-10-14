@@ -1,5 +1,5 @@
 package com.wsteam.wandscape.content.production.client;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.Config;
 import com.wsteam.wandscape.content.building.network.OpenWarehousePacket;
@@ -11,6 +11,7 @@ import com.wsteam.wandscape.content.production.network.WorkstationDataPacket.Dec
 import com.wsteam.wandscape.content.production.network.WorkstationDataPacket.SynthesizeEntry;
 import com.wsteam.wandscape.content.element.data.ElementType;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.util.ItemKey;
 import com.wsteam.wandscape.foundation.ui.component.*;
@@ -58,8 +59,8 @@ public class WorkstationScreen extends MedievalScreen {
     private TaskQueuePanel taskQueuePanel;
 
     public WorkstationScreen() {
-        super(Component.literal("Workstation"), PW, PH);
-        setTitleBar(I18n.name("gui.wandscape.workstation.title", "Workstation"));
+        super(Component.literal("Item Workshop"), PW, PH);
+        setTitleBar(I18n.name("gui.wandscape.workstation.title", "Item Workshop"));
         this.showCloseButton = true;
         this.showHelpButton = true;
         this.helpDocumentPath = "workstation_guide";
@@ -71,7 +72,11 @@ public class WorkstationScreen extends MedievalScreen {
         setCreator(packet.creator());
         setBuildingContext(null, packet.stationPos());
         this.decomposableItems = packet.decomposableEntries();
-        this.synthesizeRecipes = packet.synthesizeEntries();
+        // Unlocked recipes first, locked ones sink to the bottom. Stable sort keeps the
+        // data-pack order inside each group, so the list only reshuffles on unlock events.
+        this.synthesizeRecipes = packet.synthesizeEntries().stream()
+                .sorted((a, b) -> Boolean.compare(isLocked(a), isLocked(b)))
+                .toList();
         // Re-apply the current search filter to the refreshed data
         applySearch(searchInput != null ? searchInput.getValue() : "");
         // Reset slider on new data
@@ -90,7 +95,7 @@ public class WorkstationScreen extends MedievalScreen {
                 entries.add(new TaskQueuePanel.Entry(
                         qe.index(), qe.category(), qe.itemOrRecipeId(), qe.quantity(),
                         qe.blueprintId(), qe.summary(), qe.insufficient(), qe.missingElements(),
-                        qe.capacityBlocked()));
+                        qe.capacityBlocked(), qe.sourceType(), qe.sourceId(), qe.sourceName()));
             }
             taskQueuePanel.setEntries(entries);
             taskQueuePanel.setCurrents(toPanelCurrents(packet.currents()));
@@ -106,7 +111,8 @@ public class WorkstationScreen extends MedievalScreen {
             TaskQueueDataPacket.QueueEntry e = ct.entry();
             result.add(new TaskQueuePanel.CurrentInfo(
                     new TaskQueuePanel.Entry(e.index(), e.category(), e.itemOrRecipeId(),
-                            e.quantity(), e.blueprintId(), e.summary(), false, List.of(), false),
+                            e.quantity(), e.blueprintId(), e.summary(), false, List.of(), false,
+                            e.sourceType(), e.sourceId(), e.sourceName()),
                     ct.stepIndex(), ct.totalSteps(),
                     ct.channelRemainingTicks(), ct.channelTotalTicks(),
                     ct.pending()));
@@ -117,7 +123,7 @@ public class WorkstationScreen extends MedievalScreen {
     /** Send a REFRESH request to the server to get the current task queue. */
     private void requestQueueRefresh() {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "refresh", 0));
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "refresh", 0));
     }
 
     private int queueRefreshCounter;
@@ -193,8 +199,8 @@ public class WorkstationScreen extends MedievalScreen {
             @Override
             protected void renderRow(GuiGraphicsExtractor g, SynthesizeEntry item, int x, int y, int index,
                                      boolean selected, boolean hovered) {
-                boolean isLocked = "colony".equals(item.lockedReason());
-                boolean canAfford = !isLocked && item.maxAffordable() > 0;
+                boolean isRowLocked = isLocked(item);
+                boolean canAfford = !isRowLocked && item.maxAffordable() > 0;
 
                 var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(item.outputItem()));
                 if (registryItem != null && registryItem != Items.AIR) {
@@ -203,7 +209,7 @@ public class WorkstationScreen extends MedievalScreen {
 
                 // Name row
                 int nameColor;
-                if (isLocked) {
+                if (isRowLocked) {
                     nameColor = MedievalColors.TEXT_DIM;
                 } else if (canAfford) {
                     nameColor = selected ? MedievalColors.ACCENT_GOLD
@@ -225,7 +231,11 @@ public class WorkstationScreen extends MedievalScreen {
 
                 // Requirement / cost row
                 String reason = item.lockedReason();
-                if ("colony".equals(reason)) {
+                if ("recipe_locked".equals(reason) && Config.isRecipeLockEnabled()) {
+                    g.text(Minecraft.getInstance().font,
+                            I18n.name("gui.wandscape.recipe.locked_need_item", "Deposit into warehouse to unlock").getString(),
+                            x + 20, y + 10, MedievalColors.TEXT_DIM);
+                } else if ("colony".equals(reason)) {
                     StringBuilder costStr = new StringBuilder();
                     var req = item.unlockRequirement();
                     costStr.append(I18n.name("gui.wandscape.recipe.colony_level",
@@ -266,9 +276,18 @@ public class WorkstationScreen extends MedievalScreen {
         int queueY = topPos + headerHeight + 4;
         taskQueuePanel = new TaskQueuePanel(queueX, queueY, QUEUE_PW, queuePh);
         taskQueuePanel.setOnDelete(this::onQueueDelete);
-        taskQueuePanel.setOnMoveUp(this::onQueueMoveUp);
-        taskQueuePanel.setOnMoveDown(this::onQueueMoveDown);
+        taskQueuePanel.setOnMoveToTop(this::onQueueMoveToTop);
+        taskQueuePanel.setOnMoveToBottom(this::onQueueMoveToBottom);
+        taskQueuePanel.setOnCancelGroup(this::onQueueCancelGroup);
         addRenderableWidget(taskQueuePanel);
+    }
+
+    /** A synthesize entry is locked when the colony level is unmet or the recipe is not yet unlocked. */
+    private static boolean isLocked(SynthesizeEntry entry) {
+        if (!Config.isRecipeLockEnabled()) {
+            return "colony".equals(entry.lockedReason());
+        }
+        return "colony".equals(entry.lockedReason()) || "recipe_locked".equals(entry.lockedReason());
     }
 
     private void updateSliderForDecompose(DecomposableEntry entry) {
@@ -286,7 +305,7 @@ public class WorkstationScreen extends MedievalScreen {
         }
         // Locked recipes (colony level unmet) keep slider at 1.
         // Unlocked recipes allow ordering even if elements are currently insufficient.
-        boolean locked = "colony".equals(entry.lockedReason());
+        boolean locked = isLocked(entry);
         int max = locked ? 1 : Math.max(999, entry.maxAffordable());
         stepper.setTotalMax(max);
     }
@@ -315,7 +334,7 @@ public class WorkstationScreen extends MedievalScreen {
         if (tooltip != null) {
             g.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
         } else if (taskQueuePanel != null) {
-            taskQueuePanel.renderTooltip(g, mouseX, mouseY);
+            taskQueuePanel.extractTooltip(g, mouseX, mouseY);
         }
     }
 
@@ -324,13 +343,13 @@ public class WorkstationScreen extends MedievalScreen {
         if (activeTab == 0) {
             DecomposableEntry sel = decomposeList.getSelected();
             if (sel == null || sel.count() <= 0) return;
-            ClientPacketDistributor.sendToServer(new RequestProductionTaskPacket(
+            Net.toServer(new RequestProductionTaskPacket(
                     stationPos, "decompose", sel.itemId(), qty));
         } else {
             SynthesizeEntry sel = synthesizeList.getSelected();
-            // Block submission only when recipe is locked by colony level
-            if (sel == null || "colony".equals(sel.lockedReason())) return;
-            ClientPacketDistributor.sendToServer(new RequestProductionTaskPacket(
+            // Block submission when recipe is locked
+            if (sel == null || isLocked(sel)) return;
+            Net.toServer(new RequestProductionTaskPacket(
                     stationPos, "synthesize", sel.recipeId(), qty));
         }
         // Refresh queue after submitting a new task
@@ -340,7 +359,7 @@ public class WorkstationScreen extends MedievalScreen {
     /** Open the colony warehouse to check remaining element counts. */
     private void onOpenWarehouse() {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new OpenWarehousePacket(stationPos));
+        Net.toServer(new OpenWarehousePacket(stationPos));
     }
 
     // ── Task queue callbacks ──
@@ -348,19 +367,26 @@ public class WorkstationScreen extends MedievalScreen {
     private void onQueueDelete(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
         Log.info(TAG,"[TaskQueue] DELETE index={} pos={}", index, stationPos);
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "delete", index));
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "delete", index));
     }
 
-    private void onQueueMoveUp(int index) {
+    private void onQueueMoveToTop(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        Log.info(TAG,"[TaskQueue] MOVE_UP index={} pos={}", index, stationPos);
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_up", index));
+        Log.info(TAG,"[TaskQueue] MOVE_TO_TOP index={} pos={}", index, stationPos);
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "move_to_top", index));
     }
 
-    private void onQueueMoveDown(int index) {
+    private void onQueueMoveToBottom(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        Log.info(TAG,"[TaskQueue] MOVE_DOWN index={} pos={}", index, stationPos);
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_down", index));
+        Log.info(TAG,"[TaskQueue] MOVE_TO_BOTTOM index={} pos={}", index, stationPos);
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "move_to_bottom", index));
+    }
+
+    private void onQueueCancelGroup(String sourceType, String sourceId) {
+        if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
+        String targetGroup = (sourceType != null ? sourceType : "") + (sourceId != null && !sourceId.isEmpty() ? ":" + sourceId : "");
+        Log.info(TAG, "[TaskQueue] CANCEL_GROUP group={} pos={}", targetGroup, stationPos);
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "cancel_group", 0, targetGroup));
     }
 
     /** Filter both lists by the search query, keeping the lists in sync with selection indexes. */

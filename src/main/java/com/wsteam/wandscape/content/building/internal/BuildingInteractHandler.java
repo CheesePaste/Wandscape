@@ -1,5 +1,8 @@
 package com.wsteam.wandscape.content.building.internal;
+
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.component.Position;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.panel.PanelStateTracker;
 import com.wsteam.wandscape.content.colony.network.ColonyCreatePromptPacket;
 import com.wsteam.wandscape.content.npc.data.MageResume;
@@ -8,6 +11,7 @@ import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.content.building.data.BuildingConfig;
 import com.wsteam.wandscape.content.building.network.*;
 import com.wsteam.wandscape.content.building.network.*;
+import com.wsteam.wandscape.content.colony.ColonyActivation;
 import com.wsteam.wandscape.content.colony.ColonySavedData;
 import com.wsteam.wandscape.content.npc.internal.ReviveHandler;
 import com.wsteam.wandscape.content.production.network.CraftingStationPacket;
@@ -28,7 +32,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.LinkedHashMap;
@@ -86,6 +89,33 @@ public final class BuildingInteractHandler {
     }
 
     /**
+     * 建筑 GUI 的「要做什么 → 最低档位」映射（咽喉按意图分流，不是「谁建的」一刀切）。
+     *
+     * <ul>
+     *   <li>未完工的工地 → MEMBER：面板上的「一键制作」是下材料订单（档位映射把
+     *       ConstructionCraftAll 划给 MEMBER）；面板里的拆除/撤销由 {@code BuildingActionPacket}
+     *       单独按 MANAGER 把关。</li>
+     *   <li>storage / workstation / crafting_station / magic_station / node / shop → MEMBER：
+     *       仓库存取与下单；开商店面板 = MEMBER，改最大库存由 {@code ShopMaxStockPacket} 按 MANAGER 把关。</li>
+     *   <li>tavern / mage_hut / altar → MANAGER：招募、分配升级训练、祭坛施法等操作性入口。</li>
+     *   <li>government / service / relax / decoration / atm → ALLY：纯信息面板，含友军档。</li>
+     *   <li>其余分类不打开任何面板，不判档（返回 null）。</li>
+     * </ul>
+     */
+    @Nullable
+    private static ColonyRole requiredRole(String category, BuildingState state) {
+        if (!state.hasEverCompleted()) return ColonyRole.MEMBER;
+        if (category == null) return null;   // 无分类：不开任何面板，不判档（也别让 switch 吃 NPE）
+        return switch (category) {
+            case "storage", "workstation", "crafting_station", "magic_station", "node", "shop" ->
+                    ColonyRole.MEMBER;
+            case "tavern", "mage_hut", "altar" -> ColonyRole.MANAGER;
+            case "government", "service", "relax", "decoration", "atm" -> ColonyRole.ALLY;
+            default -> null;
+        };
+    }
+
+    /**
      * Central dispatch for building right-click interactions.
      * Called from both {@link #onRightClickBlock} (normal mode) and
      * {@code OverviewInteractPacket} (overview mode).
@@ -99,22 +129,26 @@ public final class BuildingInteractHandler {
         String category = state.getCategory();
         UUID colonyId = state.getColonyId();
 
-        // 完全平行隔离：建筑 GUI 的咽喉——目标建筑不属于操作者本人（且非无归属建镇/野建筑）则拒止。
-        if (colonyId != null
-                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwnColonyOf(colonyId, player)) {
-            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "建筑");
+        // 档位咽喉：建筑 GUI 的唯一入口，按「要做什么」定最低档位（见 requiredRole），
+        // 不再是「是不是我创始的镇」。colonyId == null 的野建筑（尚未归属的建镇市政厅）
+        // 无镇可判档，沿用原语义放行，建镇引导仍可达。
+        ColonyRole minRole = requiredRole(category, state);
+        if (colonyId != null && minRole != null
+                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                        .hasRole(player, colonyId, minRole)) {
+            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "building", "建筑");
             return;
         }
 
         // Sync building snapshot to client so building UI headers & action buttons have full context
         var debugPkt = com.wsteam.wandscape.content.building.projection.network.BuildingDebugRequestPacket.buildResponse(level, state);
-        PacketDistributor.sendToPlayer(player, debugPkt);
+        Net.toPlayer(player, debugPkt);
 
         // Town hall with no colony linked → ask the player to name & create one (even if under construction).
         if ("government".equals(category) && colonyId == null) {
             BuildingConfig promptCfg = BuildingConfigLoader.getInstance().get(state.getBuildingTypeId());
             String promptCreator = promptCfg != null ? promptCfg.creator() : "";
-            PacketDistributor.sendToPlayer(player,
+            Net.toPlayer(player,
                     new com.wsteam.wandscape.content.colony.network.ColonyCreatePromptPacket(pos, promptCreator));
             Log.info(TAG, "[Colony] Town hall at {} right-clicked with no colony — prompting for name", pos);
             return;
@@ -123,7 +157,7 @@ public final class BuildingInteractHandler {
         // Under-construction building → open the construction-site panel
         // (required materials, warehouse/synthesis status, time estimates).
         if (!state.hasEverCompleted()) {
-            PacketDistributor.sendToPlayer(player, ConstructionSiteDataPacket.from(level, state));
+            Net.toPlayer(player, ConstructionSiteDataPacket.from(level, state));
             return;
         }
 
@@ -143,14 +177,13 @@ public final class BuildingInteractHandler {
             String founderName = resolveFounderName(player, colonyId);
             boolean canUseWarehouse = com.wsteam.wandscape.api.WandscapeApis.getBuildingApi()
                     .getBuildingsByCategory(colonyId, "storage").isEmpty();
-            int namingStyle = colonyApi != null ? colonyApi.getNamingStyle(colonyId).ordinal() : 0;
-            boolean touristSpawning = ColonySavedData.getOrCreate(level)
-                    .isTouristSpawningEnabled(colonyId);
+            // 命名风格与游客生成开关不在这里下发：它们随殖民地走，走 ColonyStatsSyncPacket，
+            // 修改入口在设置中心的「本镇」页。
             // 保底复活按钮初值：全灭判定 + 该殖民地冷却（后续变化由 TownHallReviveStatePacket 推送）
-            PacketDistributor.sendToPlayer(player,
+            Net.toPlayer(player,
                     new TownHallOpenPacket(
-                            pos, colonyId, name, lvl, exp, expNext, founderName, canUseWarehouse, namingStyle,
-                            creator, touristSpawning,
+                            pos, colonyId, name, lvl, exp, expNext, founderName, canUseWarehouse,
+                            creator,
                             ReviveHandler.aliveCount(colonyId),
                             ReviveHandler.deadCount(level, colonyId),
                             ReviveHandler.townHallReviveCooldownSeconds(level, colonyId)));
@@ -166,13 +199,14 @@ public final class BuildingInteractHandler {
             var guestNames = hotel != null
                     ? hotel.getGuestNames(state.getBuildingId(), level)
                     : java.util.List.<String>of();
-            PacketDistributor.sendToPlayer(player,
+            Net.toPlayer(player,
                     new HotelOpenPacket(state.getAnchor(), colonyId, state.getBuildingId(), creator, maxOcc, occupancy, guestNames));
             return;
         }
 
         switch (category) {
-            case "storage" -> openWarehouseMenu(player, colonyId, state.getAnchor(), creator);
+            case "storage" -> openWarehouseMenu(player, colonyId, state.getAnchor(), creator,
+                    state.getBuildingId());
             case "workstation" -> openWorkstationGui(level, colonyId, player, state.getAnchor(), creator);
             case "crafting_station" -> openCraftingStationGui(level, colonyId, player, state.getAnchor(), creator);
             case "node" -> openNodeGui(level, player, state.getAnchor(), state);
@@ -184,8 +218,8 @@ public final class BuildingInteractHandler {
                         ? shopStockManager.getStock(state.getBuildingId()) : Map.of();
                 Map<String, Integer> maxStocks = shopStockManager != null
                         ? shopStockManager.getAllMaxStocks(state.getBuildingId()) : Map.of();
-                PacketDistributor.sendToPlayer(player,
-                        new ShopOpenPacket(state.getAnchor(), colonyId, state.getBuildingId(), creator, stock, maxStocks));
+                Net.toPlayer(player,
+                        ShopOpenPacket.of(state.getAnchor(), colonyId, state.getBuildingId(), creator, stock, maxStocks));
                 // Opening a shop triggers its first restock — push onboarding progress (step 7).
                 var tutorialApi = com.wsteam.wandscape.api.WandscapeApis.getTutorialApiSilently();
                 if (tutorialApi != null) tutorialApi.sendToPlayer(player, colonyId);
@@ -198,7 +232,7 @@ public final class BuildingInteractHandler {
                     mageResumes = tavernApi.getMageResumes(colonyId);
                     recruitCount = tavernApi.getRecruitCount(colonyId);
                 } catch (IllegalStateException ignored) {}
-                PacketDistributor.sendToPlayer(player,
+                Net.toPlayer(player,
                         new TavernOpenPacket(state.getAnchor(), colonyId, recruitCount, mageResumes, creator));
             }
             case "mage_hut" -> {
@@ -209,7 +243,7 @@ public final class BuildingInteractHandler {
             case "magic_station" -> openMagicStationGui(level, colonyId, player, state.getAnchor(), creator);
             case "altar" -> {
                 if (level instanceof net.minecraft.server.level.ServerLevel sl) {
-                    PacketDistributor.sendToPlayer(player,
+                    Net.toPlayer(player,
                             new AltarOpenPacket(state.getAnchor(), colonyId, state.getBuildingId(), creator,
                                     AltarCastHandler.listSpells(sl, state.getBuildingId())));
                 }
@@ -217,10 +251,6 @@ public final class BuildingInteractHandler {
             case "service", "relax", "decoration", "atm" ->
                     openInfoPanel(player, state, category, bldConfig);
             default -> {
-                Log.info(TAG, "[Building] Right-click: type={} at={} intact={} queue={}",
-                        state.getBuildingTypeId(), state.getAnchor(),
-                        state.isStructureIntact(),
-                        state.getTaskQueue().size());
                 BuildingConfig config = BuildingConfigLoader.getInstance().get(state.getBuildingTypeId());
                 if (config != null) {
                     Component lockReason = BuildingUnlockChecker
@@ -233,18 +263,24 @@ public final class BuildingInteractHandler {
         }
     }
 
-    /** Open the warehouse container menu (vanilla flow) and push the initial data snapshot. */
+    /**
+     * Open the warehouse container menu (vanilla flow) and push the initial data snapshot.
+     *
+     * @param buildingId 这仓库对应的建筑；从仓库建筑进入时传该建筑 id（面板据此显示状态徽标与
+     *                   复原/拆除），便携终端与市政厅代开入口传 {@code null}
+     */
     public static void openWarehouseMenu(ServerPlayer player, UUID colonyId,
-                                         net.minecraft.core.BlockPos pos, String creator) {
+                                         net.minecraft.core.BlockPos pos, String creator,
+                                         @javax.annotation.Nullable UUID buildingId) {
         player.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                (id, inv, p) -> new WarehouseMenu(id, inv, colonyId, pos),
+                (id, inv, p) -> new WarehouseMenu(id, inv, colonyId, pos, buildingId),
                 Component.translatable("gui.wandscape.warehouse.title")));
         ColonyItemBank bank = ColonyItemBank.get(player.level());
         if (bank == null) return;
         Map<ItemKey, Long> snapshot = bank.getSnapshot(colonyId);
         Map<ElementType, Long> elemSnapshot = bank.getElementSnapshot(colonyId);
-        PacketDistributor.sendToPlayer(player,
-                WarehouseDataPacket.from(pos, colonyId, snapshot, elemSnapshot, creator));
+        Net.toPlayer(player,
+                WarehouseDataPacket.from(pos, colonyId, snapshot, elemSnapshot, creator, buildingId));
     }
 
     private static void openInfoPanel(ServerPlayer player, BuildingState state,
@@ -261,13 +297,28 @@ public final class BuildingInteractHandler {
             case "atm" -> atm != null ? atm.interactionDurationTicks() : 0;
             default -> svc != null ? svc.interactionDurationTicks() : 0;
         };
-        PacketDistributor.sendToPlayer(player, new BuildingInfoPacket(
+        Net.toPlayer(player, new BuildingInfoPacket(
                 state.getAnchor(), state.getBuildingTypeId(), category,
-                svc != null ? svc.elementOutput() : Map.of(),
+                svc != null ? displayServiceOutput(svc.elementOutput()) : Map.of(),
                 svc != null ? svc.energyPerUse() : 0,
                 relax != null ? relax.energyRestore() : 0,
                 duration,
                 config.creator()));
+    }
+
+    /**
+     * 建筑信息面板上的元素产出：只乘全局产出阀门，与游客实际入账口径对齐。
+     * 不含创始人离线的折减——那是随在线状态来回变的运行时量，写进静态面板只会误导。
+     */
+    private static Map<String, Integer> displayServiceOutput(Map<String, Integer> raw) {
+        double valve = ColonyActivation.serviceElementMultiplier();
+        if (raw.isEmpty() || valve == 1.0) return raw;
+        Map<String, Integer> scaled = new LinkedHashMap<>();
+        for (var entry : raw.entrySet()) {
+            long value = ColonyActivation.scaleOutput(entry.getValue(), valve);
+            if (value > 0) scaled.put(entry.getKey(), (int) Math.min(Integer.MAX_VALUE, value));
+        }
+        return scaled;
     }
 
     @SubscribeEvent
@@ -307,6 +358,11 @@ public final class BuildingInteractHandler {
         ColonyItemBank bank = ColonyItemBank.get(level);
         if (bank == null) return;
 
+        if (colonyId != null) {
+            com.wsteam.wandscape.content.production.ProductionRecipeManager
+                    .syncWarehouseItems(colonyId, bank);
+        }
+
         var elemLoader = Wandscape.ELEMENT_MAPPING_LOADER;
         Map<ItemKey, Long> decomposableItems = new LinkedHashMap<>();
         Map<String, Map<ElementType, Long>> itemElementValues = new LinkedHashMap<>();
@@ -326,7 +382,7 @@ public final class BuildingInteractHandler {
 
         Map<ElementType, Long> elemSnapshot = bank.getElementSnapshot(colonyId);
         var pkt = WorkstationDataPacket.from(pos, decomposableItems, synthRecipes, elemSnapshot, colonyId, itemElementValues, creator);
-        PacketDistributor.sendToPlayer(player, pkt);
+        Net.toPlayer(player, pkt);
     }
 
     private static void openNodeGui(Level level, ServerPlayer player,
@@ -340,12 +396,9 @@ public final class BuildingInteractHandler {
             return;
         }
         var nc = config.nodeConfig();
-        PacketDistributor.sendToPlayer(player,
+        Net.toPlayer(player,
                 new NodeDataPacket(pos, state.getBuildingTypeId(), nc.element(),
                         nc.amountPerHarvest(), nc.channelTicks(), config.creator()));
-        Log.info(TAG, "[Node] open GUI type={} at={} element={} amount={} ticks={}",
-                state.getBuildingTypeId(), pos, nc.element(),
-                nc.amountPerHarvest(), nc.channelTicks());
     }
 
     private static void openMagicStationGui(Level level, UUID colonyId,
@@ -361,7 +414,7 @@ public final class BuildingInteractHandler {
         Map<ElementType, Long> elemSnapshot = bank != null
                 ? bank.getElementSnapshot(colonyId) : Map.of();
         var pkt = MagicStationPacket.from(pos, spellRecipes, elemSnapshot, colonyId, creator);
-        PacketDistributor.sendToPlayer(player, pkt);
+        Net.toPlayer(player, pkt);
     }
 
     private static void openCraftingStationGui(Level level, UUID colonyId,
@@ -384,6 +437,6 @@ public final class BuildingInteractHandler {
                 ? bank.getElementSnapshot(colonyId) : Map.of();
         var pkt = CraftingStationPacket.from(pos, wandRecipes, potionRecipes, miscRecipes,
                 elemSnapshot, colonyId, creator);
-        PacketDistributor.sendToPlayer(player, pkt);
+        Net.toPlayer(player, pkt);
     }
 }

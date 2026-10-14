@@ -1,7 +1,6 @@
 package com.wsteam.wandscape.content.production.network;
 
-import com.wsteam.wandscape.content.production.ProductionRules;
-import com.wsteam.wandscape.content.production.ProductionEligibility;
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 
 import com.google.gson.JsonPrimitive;
 import com.wsteam.wandscape.Wandscape;
@@ -22,7 +21,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import javax.annotation.Nullable;
 import java.util.LinkedHashMap;
@@ -56,15 +54,9 @@ public record RequestProductionTaskPacket(
     }
 
     /** Server-side handler. */
-    public static void handleServer(RequestProductionTaskPacket pkt, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer sp)) return;
+    public static void handleServer(RequestProductionTaskPacket pkt, ServerPlayer sp) {
 
         sp.level().getServer().execute(() -> {
-            if (pkt.quantity <= 0) {
-                Log.warn(TAG, "RequestProductionTask: nonpositive quantity {} rejected", pkt.quantity);
-                sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("生产数量必须大于零"));
-                return;
-            }
             var level = sp.level();
             BuildingSavedData data = BuildingSavedData.get(level);
             UUID buildingId = data.getBuildingIdAt(pkt.stationPos);
@@ -78,10 +70,11 @@ public record RequestProductionTaskPacket(
                 Log.warn(TAG, "RequestProductionTask: building state null for {}", buildingId);
                 return;
             }
-            // 完全平行隔离：只能在自己小镇的生产站下发任务（消耗该镇元素/材料）。
+            // 档位：生产站下单 = MEMBER（映射「工坊下单」），非成员与档位不足一律拒止。
             if (state.getColonyId() != null
-                    && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(state.getColonyId(), sp)) {
-                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "生产");
+                    && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                            .hasRole(sp, state.getColonyId(), ColonyRole.MEMBER)) {
+                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "production", "生产");
                 return;
             }
 
@@ -112,6 +105,8 @@ public record RequestProductionTaskPacket(
                     case "synthesize" -> {
                         var recipe = loader.getSynthesizeRecipe(pkt.recipeOrItemId);
                         yield recipe != null
+                                && com.wsteam.wandscape.content.production.ProductionRecipeManager
+                                        .isSynthesizeUnlocked(colonyId, recipe.id())
                                 && RecipeUnlockChecker.isUnlocked(colonyId, recipe.unlockRequirement());
                     }
                     case "craft", "craft_spell" -> {
@@ -147,26 +142,19 @@ public record RequestProductionTaskPacket(
             params.put("count", new JsonPrimitive(pkt.quantity));
             // Channel duration scales with quantity: workstation 2 ticks/item（合成与分解统一，无低价值 0 tick 特判），
             // crafting station 1200 ticks/item (per unit).
-            int channelTicks;
-            try {
-                channelTicks = switch (pkt.action) {
-                    case "synthesize" -> loader != null
-                            ? loader.computeSynthesizeChannelTicks(pkt.recipeOrItemId, pkt.quantity)
-                            : ProductionRules.channelTicks(pkt.quantity,
-                                    com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
-                    case "decompose" -> ProductionRules.channelTicks(pkt.quantity,
-                            com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
-                    case "craft", "craft_spell" -> ProductionRules.channelTicks(pkt.quantity,
-                            com.wsteam.wandscape.foundation.util.BalanceValues.craftingStationCraftTicksPerUnit());
-                    default -> 120; // brew_potion, unchanged
-                };
-                ProductionEligibility.requiredElements(blueprintId, params);
-            } catch (ProductionRules.InvalidAmountException e) {
-                Log.warn(TAG, "RequestProductionTask rejected: {}", e.getMessage());
-                sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("生产数量或配方成本超出支持范围"));
-                return;
-            }
+            int channelTicks = switch (pkt.action) {
+                case "synthesize" ->
+                        loader != null
+                                ? loader.computeSynthesizeChannelTicks(pkt.recipeOrItemId, pkt.quantity)
+                                : com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * pkt.quantity;
+                case "decompose" ->
+                        com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * pkt.quantity;
+                case "craft", "craft_spell" ->
+                        com.wsteam.wandscape.foundation.util.BalanceValues.craftingStationCraftTicksPerUnit() * pkt.quantity;
+                default -> 120; // brew_potion, unchanged
+            };
             params.put("channel_ticks", new JsonPrimitive(channelTicks));
+            params.put("source_type", new JsonPrimitive("player"));
 
             // 玩家手动发布的生产任务进最高优先级段，排在补货/自动合成之前。
             WorkItem work = new WorkItem(blueprintId, params, WandscapeConstants.TASK_PRIORITY_PLAYER);

@@ -1,4 +1,6 @@
 package com.wsteam.wandscape.content.warehouse.network;
+
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.component.NpcInventory;
 
 import com.wsteam.wandscape.foundation.util.ItemKey;
@@ -10,7 +12,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import javax.annotation.Nullable;
 
@@ -67,8 +68,7 @@ public record WarehouseActionPacket(
     }
 
     /** Server-side handler. */
-    public static void handleServer(WarehouseActionPacket pkt, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer sp)) return;
+    public static void handleServer(WarehouseActionPacket pkt, ServerPlayer sp) {
 
         sp.level().getServer().execute(() -> {
             if (!(sp.containerMenu instanceof WarehouseMenu menu)
@@ -77,9 +77,11 @@ public record WarehouseActionPacket(
                         pkt.containerId, sp.containerMenu);
                 return;
             }
-            // 完全平行隔离：仓库动作（含取/销毁）只对本人的小镇仓库放行。
-            if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(menu.getColonyId(), sp)) {
-                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "仓库");
+            // 档位：仓库动作（含取/销毁）= MEMBER（映射「仓库存取」），非成员与档位不足一律拒止。
+            if (menu.getColonyId() != null
+                    && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                            .hasRole(sp, menu.getColonyId(), ColonyRole.MEMBER)) {
+                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "warehouse", "仓库");
                 return;
             }
 

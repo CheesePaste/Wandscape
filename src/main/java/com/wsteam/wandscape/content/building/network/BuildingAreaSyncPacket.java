@@ -10,7 +10,9 @@ import com.wsteam.wandscape.api.BuildingApi;
 import com.wsteam.wandscape.api.ColonyApi;
 import com.wsteam.wandscape.content.building.data.BuildingData;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.log.LogCategory;
 import com.wsteam.wandscape.api.WandscapeApis;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -20,7 +22,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -53,8 +54,23 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
     /** Client-side cache, updated each time the panel opens. */
     private static volatile List<BuildingEntry> cached = List.of();
 
-    /** Cached world-space occupancy of cached buildings, keyed "typeId|anchor|rotation". */
-    private static final Map<String, BuildingVoxels.Occupancy> entryOccupancies = new HashMap<>();
+    /**
+     * 已缓存建筑的世界占用表。键只取「建筑类型 + anchor + 旋转」三项——只有它们决定占用；
+     * 完工标志 / 边界框等粘性字段变了不该触发重算，也不该在表里留下第二条。
+     * 以前键是每查一次现拼的 {@code "typeId|anchor|rot"} 字符串，而一次冲突查询要遍历整张表。
+     */
+    private record OccupancyKey(String buildingTypeId, BlockPos anchor, int rotationSteps) {}
+
+    private static final Map<OccupancyKey, BuildingVoxels.PackedOccupancy> entryOccupancies = new HashMap<>();
+
+    /**
+     * 上一次查询的候选占用。准心不动（也没在拖拽）时，同一栋建筑同一个 anchor 会
+     * 每 tick 被问一遍——缓存这一条就把那种情况下的重建整个省掉。
+     */
+    private static BuildingConfig lastCandidateConfig;
+    private static BlockPos lastCandidateAnchor;
+    private static int lastCandidateRotation = -1;
+    private static BuildingVoxels.PackedOccupancy lastCandidate;
 
     public static List<BuildingEntry> getCached() {
         return cached;
@@ -64,6 +80,10 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
     public static void clear() {
         cached = List.of();
         entryOccupancies.clear();
+        lastCandidateConfig = null;
+        lastCandidateAnchor = null;
+        lastCandidateRotation = -1;
+        lastCandidate = null;
     }
 
     /**
@@ -77,7 +97,7 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
      */
     public static boolean voxelConflicts(@Nullable BuildingConfig config, BlockPos anchor, int rotationSteps) {
         if (config == null || config.pattern() == null || config.pattern().isEmpty()) return false;
-        BuildingVoxels.Occupancy mine = BuildingVoxels.compute(config, anchor, rotationSteps);
+        BuildingVoxels.PackedOccupancy mine = candidateOccupancy(config, anchor, rotationSteps);
         if (mine.isEmpty()) return false;
 
         for (BuildingEntry entry : cached) {
@@ -92,6 +112,22 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
         return false;
     }
 
+    /** 候选建筑的世界占用，带一条缓存：同一个 (配置, anchor, 旋转) 反复问时不必每次重建。 */
+    private static BuildingVoxels.PackedOccupancy candidateOccupancy(
+            BuildingConfig config, BlockPos anchor, int rotationSteps) {
+        int rot = rotationSteps & 3;
+        if (lastCandidate != null && lastCandidateConfig == config
+                && lastCandidateRotation == rot && anchor.equals(lastCandidateAnchor)) {
+            return lastCandidate;
+        }
+        BuildingVoxels.PackedOccupancy occ = BuildingVoxels.computePacked(config, anchor, rot);
+        lastCandidateConfig = config;
+        lastCandidateAnchor = anchor.immutable();
+        lastCandidateRotation = rot;
+        lastCandidate = occ;
+        return occ;
+    }
+
     /** Whether a voxel-extent AABB touches a cached entry's boundary box. */
     private static boolean extentHitsBoundary(@Nullable net.minecraft.world.level.levelgen.structure.BoundingBox ext,
                                               BuildingEntry entry) {
@@ -103,14 +139,14 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
     }
 
     /** Lazy, cached world-space occupancy of a cached building entry (rotation applied). */
-    private static BuildingVoxels.Occupancy entryOccupancy(BuildingEntry entry) {
-        String key = entry.buildingTypeId() + '|' + entry.anchor() + '|' + (entry.rotationSteps() & 3);
-        BuildingVoxels.Occupancy occ = entryOccupancies.get(key);
+    private static BuildingVoxels.PackedOccupancy entryOccupancy(BuildingEntry entry) {
+        OccupancyKey key = new OccupancyKey(entry.buildingTypeId(), entry.anchor(), entry.rotationSteps() & 3);
+        BuildingVoxels.PackedOccupancy occ = entryOccupancies.get(key);
         if (occ != null) return occ;
         BuildingConfig cfg = BuildingConfigLoader.getInstance().get(entry.buildingTypeId());
         occ = (cfg == null || cfg.pattern() == null || cfg.pattern().isEmpty())
-                ? BuildingVoxels.computeFromOffsets(List.of(), entry.anchor())
-                : BuildingVoxels.compute(cfg, entry.anchor(), entry.rotationSteps());
+                ? BuildingVoxels.computePackedFromOffsets(List.of(), entry.anchor())
+                : BuildingVoxels.computePacked(cfg, entry.anchor(), entry.rotationSteps());
         entryOccupancies.put(key, occ);
         return occ;
     }
@@ -224,7 +260,7 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
         // Entries changed — drop rebuilt occupancy caches so voxel-conflict previews
         // never compare against stale building shapes.
         entryOccupancies.clear();
-        Log.info(TAG, "[Area] Cached {} building areas", packet.buildings.size());
+        Log.debug(LogCategory.BUILDING, TAG, "[Area] Cached {} building areas", packet.buildings.size());
     }
 
     // ── Factory: server-side creation with pre-rotated boundary ──
@@ -287,7 +323,7 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
      */
     public static void sendToPlayer(ServerPlayer player, @Nullable UUID colonyId) {
         if (colonyId == null) {
-            PacketDistributor.sendToPlayer(player, new BuildingAreaSyncPacket(List.of()));
+            Net.toPlayer(player, new BuildingAreaSyncPacket(List.of()));
             return;
         }
         BuildingApi buildingApi = WandscapeApis.getBuildingApi();
@@ -296,8 +332,8 @@ public record BuildingAreaSyncPacket(List<BuildingEntry> buildings) implements C
         List<BuildingEntry> entries = buildingApi.getColonyBuildings(colonyId).stream()
                 .map(BuildingAreaSyncPacket::fromBuildingData)
                 .toList();
-        PacketDistributor.sendToPlayer(player, new BuildingAreaSyncPacket(entries));
-        Log.info(TAG, "[Area] Sent {} building areas to {}", entries.size(),
+        Net.toPlayer(player, new BuildingAreaSyncPacket(entries));
+        Log.debug(LogCategory.BUILDING, TAG, "[Area] Sent {} building areas to {}", entries.size(),
                 player.getGameProfile().name());
     }
 

@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  *     int ticks = 0;
  *     public boolean isComplete() { return ticks >= 60; }
  *     public void tick() { ticks++; }
- *     public void render(GuiGraphicsExtractor g, int mx, int my, float pt) { ... }
+ *     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float pt) { ... }
  * });
  * }</pre>
  */
@@ -24,5 +24,5 @@ public interface MedievalAnimation {
     void tick();
 
     /** Render the animation. Called after widgets. */
-    void render(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick);
+    void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick);
 }

@@ -30,14 +30,16 @@ public class ColonyDeathRegistry extends SavedData {
     private static final String DATA_NAME = "wandscape_npc_deaths";
     private static final String TAG_RECORDS = "records";
 
+    private static final int CURRENT_VERSION = 1;
+
     private final List<DeathRecord> records = new ArrayList<>();
 
     public static final SavedDataType<ColonyDeathRegistry> FACTORY = new SavedDataType<>(
-            net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
-            level -> new ColonyDeathRegistry(),
-            level -> CompoundTag.CODEC.xmap(
-                    tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
-                    data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
+        net.minecraft.resources.Identifier.fromNamespaceAndPath("wandscape", DATA_NAME),
+        level -> new ColonyDeathRegistry(),
+        level -> CompoundTag.CODEC.xmap(
+                tag -> load(tag, java.util.Objects.requireNonNull(level).registryAccess()),
+                data -> data.save(new CompoundTag(), java.util.Objects.requireNonNull(level).registryAccess())));
 
     public static ColonyDeathRegistry get(Level level) {
         return level.getServer().overworld()
@@ -66,10 +68,20 @@ public class ColonyDeathRegistry extends SavedData {
         return DeathRecord.nearest(records, pos.getX(), pos.getY(), pos.getZ(), range);
     }
 
-    /** 某小镇最近死去的死亡记录（按 deathTime 最新，不限位置）；colonyId 为 null 时不限小镇；无则 null。祭坛复活用。 */
+    /** 某小镇最近死去的死亡记录（按 deathTime 最新，不限位置）；{@code colonyId} 为 null 或无记录时返回 null。祭坛复活用。 */
     @Nullable
     public DeathRecord latestInColony(@Nullable UUID colonyId) {
         return DeathRecord.latestInColony(records, colonyId);
+    }
+
+    /** 某小镇待复活的所有死亡记录。colonyId 为 null 时返回空表。 */
+    public List<DeathRecord> getRecordsInColony(@Nullable UUID colonyId) {
+        if (colonyId == null) return List.of();
+        List<DeathRecord> list = new ArrayList<>();
+        for (DeathRecord r : records) {
+            if (colonyId.equals(r.colonyId())) list.add(r);
+        }
+        return list;
     }
 
     /** 某小镇待复活的死亡记录条数（不等同于人口——被解雇者不留记录）。colonyId 为 null 时返回 0。 */
@@ -93,10 +105,12 @@ public class ColonyDeathRegistry extends SavedData {
 
     // ── NBT ──
 
+    /** SavedDataType 的 xmap 回调；26.1 的 SavedData 无 save 覆盖点。 */
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("version", CURRENT_VERSION);
         ListTag list = new ListTag();
         for (DeathRecord r : records) {
-            list.add(toNbt(r));
+            list.add(toNbt(r, registries));
         }
         tag.put(TAG_RECORDS, list);
         return tag;
@@ -106,13 +120,13 @@ public class ColonyDeathRegistry extends SavedData {
         ColonyDeathRegistry reg = new ColonyDeathRegistry();
         ListTag list = tag.getListOrEmpty(TAG_RECORDS);
         for (int i = 0; i < list.size(); i++) {
-            DeathRecord r = fromNbt(list.getCompoundOrEmpty(i));
+            DeathRecord r = fromNbt(list.getCompoundOrEmpty(i), registries);
             if (r != null) reg.records.add(r);
         }
         return reg;
     }
 
-    private static CompoundTag toNbt(DeathRecord r) {
+    private static CompoundTag toNbt(DeathRecord r, HolderLookup.Provider registries) {
         CompoundTag t = new CompoundTag();
         t.store("npcId", net.minecraft.core.UUIDUtil.CODEC, r.npcId());
         t.putString("name", r.name());
@@ -149,11 +163,15 @@ public class ColonyDeathRegistry extends SavedData {
             }
             t.put("equippedMagic", magics);
         }
+        if (r.preservedInventory() != null) {
+            t.put("preservedInventory", r.preservedInventory().toNbt(registries));
+        }
+        t.putString("deathCause", r.deathCause());
         return t;
     }
 
     @Nullable
-    private static DeathRecord fromNbt(CompoundTag t) {
+    private static DeathRecord fromNbt(CompoundTag t, HolderLookup.Provider registries) {
         if (!t.read("npcId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) return null;
         List<ResourceStack> inv = new ArrayList<>();
         if (t.contains("inventory")) {
@@ -175,6 +193,12 @@ public class ColonyDeathRegistry extends SavedData {
                 if (!id.isEmpty()) equippedMagic.add(id);
             }
         }
+        com.wsteam.wandscape.content.npc.data.PreservedInventory preservedInventory = null;
+        if (t.contains("preservedInventory")) {
+            preservedInventory = com.wsteam.wandscape.content.npc.data.PreservedInventory.fromNbt(
+                    t.getCompoundOrEmpty("preservedInventory"), registries);
+        }
+        String deathCause = t.getStringOr("deathCause", "");
         return new DeathRecord(
                 t.read("npcId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
                 t.getStringOr("name", ""),
@@ -185,10 +209,12 @@ public class ColonyDeathRegistry extends SavedData {
                 t.getIntOr("skinVariant", 0),
                 t.getIntOr("hatColor", 0),
                 t.getBooleanOr("hasDefaultWand", false),
-                t.getFloatOr("maxHp", 0.0F), t.getFloatOr("moveSpeed", 0.0F), t.getFloatOr("spellPower", 0.0F),
-                t.getFloatOr("workSpeed", 0.0F), t.getFloatOr("spellSpeed", 0.0F), t.getFloatOr("armorValue", 0.0F),
-                t.getFloatOr("maxMana", 0.0F),
+                t.getFloatOr("maxHp", 0.0f), t.getFloatOr("moveSpeed", 0.0f), t.getFloatOr("spellPower", 0.0f),
+                t.getFloatOr("workSpeed", 0.0f), t.getFloatOr("spellSpeed", 0.0f), t.getFloatOr("armorValue", 0.0f),
+                t.getFloatOr("maxMana", 0.0f),
                 inv,
-                equippedMagic);
+                equippedMagic,
+                preservedInventory,
+                deathCause);
     }
 }

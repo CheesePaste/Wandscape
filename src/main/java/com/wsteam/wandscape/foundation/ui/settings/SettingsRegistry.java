@@ -1,10 +1,14 @@
 package com.wsteam.wandscape.foundation.ui.settings;
 
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.ClientConfig;
 import com.wsteam.wandscape.Config;
+import com.wsteam.wandscape.content.building.render.BuildingGhostVboCache;
+import com.wsteam.wandscape.content.colony.settings.ColonySettings;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
+import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
+import com.wsteam.wandscape.foundation.util.NameStyle;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -59,7 +63,31 @@ public final class SettingsRegistry {
         }
 
         // ═══════════════════════════════════════════════════════════════
-        // Tab 0: 视效控制 (VISUAL)
+        // Tab 0: 本镇 (SETTLEMENT) —— 随殖民地存档走，人人可改，但服务端只认他自己的小镇
+        // ═══════════════════════════════════════════════════════════════
+
+        register(SettingItem.OptionsSetting.colony(
+                ColonySettings.KEY_NAMING_STYLE,
+                title(ColonySettings.KEY_NAMING_STYLE, "命名风格"),
+                SettingTab.SETTLEMENT,
+                () -> String.valueOf(WandscapePanelState.getNamingStyle()),
+                raw -> WandscapePanelState.setNamingStyle(parseNamingStyle(raw)),
+                ColonySettings.defaultRaw(ColonySettings.KEY_NAMING_STYLE),
+                namingStyleValues(),
+                namingStyleLabels()
+        ));
+
+        register(SettingItem.BooleanSetting.colony(
+                ColonySettings.KEY_TOURIST_SPAWN,
+                title(ColonySettings.KEY_TOURIST_SPAWN, "生成游客"),
+                SettingTab.SETTLEMENT,
+                WandscapePanelState::isTouristSpawning,
+                WandscapePanelState::setTouristSpawning,
+                ColonySettings.DEFAULT_TOURIST_SPAWN
+        ));
+
+        // ═══════════════════════════════════════════════════════════════
+        // Tab 1: 视效控制 (VISUAL)
         // ═══════════════════════════════════════════════════════════════
 
         register(new SettingItem.DoubleSetting(
@@ -102,24 +130,33 @@ public final class SettingsRegistry {
                 ClientConfig.SHOW_SPEECH_BUBBLES
         ));
 
-        register(new SettingItem.IntSetting(
+        register(new SettingItem.BooleanSetting(
+                "render.buildingGhost",
+                title("render.buildingGhost", "建筑虚影"),
+                SettingTab.VISUAL,
+                true, true,
+                ClientConfig.BUILDING_GHOST
+        ) {
+            @Override
+            public void onModified(String stringValue) {
+                super.onModified(stringValue);
+                // 本项的用途就是「弱显卡别爆显存」，所以关掉的那一刻把已烘好的虚影 VBO 一并还回去
+                //（这份缓存的唯一清空入口 closeAll 在此之前没有任何调用方，会一直占到关服）。
+                // 只挂客户端 UI 路径：本项 clientOnly，服务端既不会应用也不会改它。
+                if (!ClientConfig.BUILDING_GHOST.get()) {
+                    BuildingGhostVboCache.closeAll();
+                }
+            }
+        });
+
+        register(new SettingItem.IntOptionsSetting(
                 "preview.resolution",
                 title("preview.resolution", "建筑预览清晰度"),
                 SettingTab.VISUAL,
                 true, false,
                 ClientConfig.PREVIEW_RESOLUTION,
-                16, 32,
-                val -> val + " px"
-        ));
-
-        register(new SettingItem.IntSetting(
-                "preview.fps",
-                title("preview.fps", "建筑预览帧率"),
-                SettingTab.VISUAL,
-                true, false,
-                ClientConfig.PREVIEW_FPS,
-                2, 4,
-                val -> val + " FPS"
+                List.of(128, 256, 512, 1024),
+                List.of("128 px", "256 px", "512 px", "1024 px")
         ));
 
         register(new SettingItem.BooleanSetting(
@@ -140,7 +177,7 @@ public final class SettingsRegistry {
         });
 
         // ═══════════════════════════════════════════════════════════════
-        // Tab 1: 城镇经营 (COLONY)
+        // Tab 2: 城镇经营 (COLONY)
         // ═══════════════════════════════════════════════════════════════
 
         register(new SettingItem.DoubleSetting(
@@ -191,6 +228,32 @@ public final class SettingsRegistry {
                 val -> String.format("%.1f×", val)
         ));
 
+        register(new SettingItem.BooleanSetting(
+                "recipe.lockEnabled",
+                title("recipe.lockEnabled", "配方锁定机制"),
+                SettingTab.COLONY,
+                false, true,
+                Config.RECIPE_LOCK_ENABLED
+        ));
+
+        register(new SettingItem.BooleanSetting(
+                "building.multiWorkerEnabled",
+                title("building.multiWorkerEnabled", "多法师协同建造"),
+                SettingTab.COLONY,
+                false, true,
+                Config.CONSTRUCTION_MULTI_WORKER_ENABLED
+        ));
+
+        register(new SettingItem.IntSetting(
+                "building.constructionBatchSize",
+                title("building.constructionBatchSize", "协同建造单批方块数"),
+                SettingTab.COLONY,
+                false, true,
+                Config.CONSTRUCTION_BATCH_SIZE,
+                4, 16,
+                val -> unit("unit.blocks", "%s 方块", String.valueOf(val))
+        ));
+
         register(new SettingItem.IntSetting(
                 "tavern.recruitCostPerElement",
                 title("tavern.recruitCostPerElement", "酒馆法师招募单价"),
@@ -201,8 +264,53 @@ public final class SettingsRegistry {
                 val -> unit("unit.elements", "%s 元素", String.format("%,d", val))
         ));
 
+        // 探索宝箱的最终产出倍率。乘在结算的最后一步，所以它同时管「读权重算出来的」和
+        // 数据包手写的 reward.value——是管理员侧的全局旋钮，不是区域设定。
+        register(new SettingItem.DoubleSetting(
+                "exploration.chestExpMultiplier",
+                title("exploration.chestExpMultiplier", "探索宝箱经验倍率"),
+                SettingTab.COLONY,
+                false, true,
+                Config.EXPLORATION_CHEST_EXP_MULTIPLIER,
+                0.1, 0.5,
+                val -> String.format("%.1f×", val)
+        ));
+
+        register(new SettingItem.DoubleSetting(
+                "exploration.chestElementMultiplier",
+                title("exploration.chestElementMultiplier", "探索宝箱元素倍率"),
+                SettingTab.COLONY,
+                false, true,
+                Config.EXPLORATION_CHEST_ELEMENT_MULTIPLIER,
+                0.1, 0.5,
+                val -> String.format("%.1f×", val)
+        ));
+
+        // 游客经济的两个产出阀门。乘在结算最后一步（离线折减之后），与探索宝箱的
+        // elementMultiplier 同一口径——建筑 JSON 里的 profit_rate / element_output
+        // 仍逐个配，这两项只做全局缩放。
+        register(new SettingItem.DoubleSetting(
+                "shop.elementMultiplier",
+                title("shop.elementMultiplier", "商店元素产出倍率"),
+                SettingTab.COLONY,
+                false, true,
+                Config.SHOP_ELEMENT_MULTIPLIER,
+                0.1, 0.5,
+                val -> String.format("%.1f×", val)
+        ));
+
+        register(new SettingItem.DoubleSetting(
+                "service.elementMultiplier",
+                title("service.elementMultiplier", "服务设施元素产出倍率"),
+                SettingTab.COLONY,
+                false, true,
+                Config.SERVICE_ELEMENT_MULTIPLIER,
+                0.1, 0.5,
+                val -> String.format("%.1f×", val)
+        ));
+
         // ═══════════════════════════════════════════════════════════════
-        // Tab 2: 游客生态 (TOURIST)
+        // Tab 3: 游客生态 (TOURIST)
         // ═══════════════════════════════════════════════════════════════
 
         register(new SettingItem.BooleanSetting(
@@ -274,7 +382,7 @@ public final class SettingsRegistry {
         ));
 
         // ═══════════════════════════════════════════════════════════════
-        // Tab 3: 规则防护 (RULES)
+        // Tab 4: 规则防护 (RULES)
         // ═══════════════════════════════════════════════════════════════
 
         register(new SettingItem.BooleanSetting(
@@ -310,6 +418,43 @@ public final class SettingsRegistry {
         ));
     }
 
+    /** 起名风格的候选值：枚举 ordinal 的字符串形式，顺序与 {@link NameStyle} 一致。 */
+    private static List<String> namingStyleValues() {
+        List<String> values = new ArrayList<>();
+        for (NameStyle style : NameStyle.values()) {
+            values.add(String.valueOf(style.ordinal()));
+        }
+        return values;
+    }
+
+    private static List<String> namingStyleLabels() {
+        List<String> labels = new ArrayList<>();
+        for (NameStyle style : NameStyle.values()) {
+            labels.add(namingStyleLabel(style));
+        }
+        return labels;
+    }
+
+    private static String namingStyleLabel(NameStyle style) {
+        return switch (style) {
+            case FANTASY -> I18n.string("gui.wandscape.settings.option.naming_fantasy", "西幻");
+            case CHINESE -> I18n.string("gui.wandscape.settings.option.naming_chinese", "中文");
+            case ENGLISH -> I18n.string("gui.wandscape.settings.option.naming_english", "英文");
+        };
+    }
+
+    /** 面板缓存里的 raw → ordinal；非法值退回默认，免得手改缓存把枚举越界。 */
+    private static int parseNamingStyle(String raw) {
+        try {
+            int ordinal = Integer.parseInt(raw);
+            return (ordinal >= 0 && ordinal < NameStyle.values().length)
+                    ? ordinal
+                    : ColonySettings.DEFAULT_NAMING_STYLE.ordinal();
+        } catch (NumberFormatException e) {
+            return ColonySettings.DEFAULT_NAMING_STYLE.ordinal();
+        }
+    }
+
     private static void register(SettingItem item) {
         SettingItem previous = BY_KEY.put(item.key(), item);
         if (previous != null) {
@@ -341,9 +486,26 @@ public final class SettingsRegistry {
         return Collections.unmodifiableList(all);
     }
 
+    /**
+     * 配置同步用：已注册的、非客户端专属的设置项。
+     *
+     * <p>刻意不含 {@link #getPackageItems()} 那两条动态项——它们由客户端从建筑包列表现建
+     * （{@code ProjectionClientState}），服务端调它没有意义；整张建筑包页的状态由
+     * {@code building.disabledPackages} 这一个键派生，同步那一项即可。
+     */
+    public static List<SettingItem> getSyncableItems() {
+        init();
+        List<SettingItem> all = new ArrayList<>(ALL_ITEMS.size());
+        for (SettingItem item : ALL_ITEMS) {
+            if (!item.isClientOnly()) all.add(item);
+        }
+        return Collections.unmodifiableList(all);
+    }
+
     public static void resetTab(SettingTab tab) {
         init();
-        if (!SettingsOverlay.canModifySettings()) {
+        // 按「本页能不能恢复默认」判，而不是管理员门控：本镇页非 OP 也要能恢复默认。
+        if (!SettingsOverlay.canResetTab(tab)) {
             return;
         }
         if (tab == SettingTab.PACKAGES) {
@@ -354,7 +516,7 @@ public final class SettingsRegistry {
             try {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
                 if (mc != null && mc.getConnection() != null) {
-                    net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
+                    Net.toServer(
                             new com.wsteam.wandscape.foundation.ui.settings.network.ConfigUpdatePacket("building.disabledPackages", ""));
                 }
             } catch (Throwable ignored) {}
@@ -373,7 +535,7 @@ public final class SettingsRegistry {
             String pkgId = pkg.id();
             String rawName = pkg.name();
             String title = (rawName != null && !rawName.isEmpty())
-                    ? I18n.string(rawName, rawName)
+                    ? I18n.datapackName(rawName, rawName, pkg.names()).getString()
                     : pkgId;
             items.add(new SettingItem.BooleanSetting(
                     "building.package." + pkgId,

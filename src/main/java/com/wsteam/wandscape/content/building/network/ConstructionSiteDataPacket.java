@@ -6,6 +6,7 @@ import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
 import com.wsteam.wandscape.content.building.internal.BuildingState;
 import com.wsteam.wandscape.content.building.internal.EnqueueHelper;
 import com.wsteam.wandscape.content.warehouse.system.ResourceSupplySystem;
+import com.wsteam.wandscape.foundation.networking.ClientPayloadDispatcher;
 import com.wsteam.wandscape.foundation.util.ItemKey;
 import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.foundation.registry.WandscapeConstants;
@@ -18,7 +19,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 
 import java.util.*;
-import java.util.function.Consumer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 
@@ -52,8 +52,9 @@ public record ConstructionSiteDataPacket(
     public static final int KIND_ROAD = 1;
 
     public static final int STATUS_READY = 0;     // 已备齐：仓库储量充足
-    public static final int STATUS_CRAFTING = 1;  // 制作中：不足，但工作站正在合成
-    public static final int STATUS_PENDING = 2;   // 待制作：不足，且没有工作站在做
+    public static final int STATUS_CRAFTING = 1;  // 制作中：不足，但物品工坊正在合成
+    public static final int STATUS_PENDING = 2;   // 待制作：不足，且没有物品工坊在做
+    public static final int STATUS_LOCKED = 3;    // 配方未解锁：不足，且合成配方尚未解锁
 
     private static final String TAG = "ConstructionSiteDataPacket";
 
@@ -77,7 +78,7 @@ public record ConstructionSiteDataPacket(
             if (sumMissing <= 0) {
                 start = 0; // 材料已备齐，随时可开工
             } else if (workingCount <= 0) {
-                can = false; // 有缺口但无工作站在做 → 无法估算
+                can = false; // 有缺口但无物品工坊在做 → 无法估算
                 start = 0;
             } else {
                 start = (int) Math.ceil((double) sumMissing * craftCD / workingCount);
@@ -106,6 +107,14 @@ public record ConstructionSiteDataPacket(
     private static void pruneStaleCache() {
         long now = System.currentTimeMillis();
         SNAPSHOT_CACHE.entrySet().removeIf(e -> now - e.getValue().timestampMs() >= SNAPSHOT_CACHE_TTL_MS);
+    }
+
+    /**
+     * 丢掉某建筑的快照缓存。面板上的操作（如「一键制作」下发合成任务）改了工地状态后，
+     * 紧接着要把新状态发回客户端——不失效就会被 5 秒 CD 拦住，发回去的还是操作前的旧快照。
+     */
+    public static void invalidateSnapshot(UUID buildingId) {
+        SNAPSHOT_CACHE.remove(buildingId);
     }
 
     /**
@@ -138,13 +147,17 @@ public record ConstructionSiteDataPacket(
                 String pureId = e.getKey();
                 int required = e.getValue();
                 long stock = bank != null ? bank.count(colonyId, ItemKey.of(pureId, null)) : 0;
+                String bidStr = buildingId != null ? buildingId.toString() : null;
                 int inFlight = ResourceSupplySystem.countSynthesizeInFlight(
-                        pureId, colonyId, com.wsteam.wandscape.content.task.ecs.World.getActive());
+                        pureId, colonyId, com.wsteam.wandscape.content.task.ecs.World.getActive(),
+                        "building", bidStr);
                 int status;
                 if (stock >= required) {
                     status = STATUS_READY;
                 } else if (inFlight > 0) {
                     status = STATUS_CRAFTING;
+                } else if (!com.wsteam.wandscape.content.production.ProductionRecipeManager.isSynthesizeUnlocked(colonyId, pureId)) {
+                    status = STATUS_LOCKED;
                 } else {
                     status = STATUS_PENDING;
                 }
@@ -171,18 +184,10 @@ public record ConstructionSiteDataPacket(
 
     // ── Client handler ──
 
-    private static Consumer<ConstructionSiteDataPacket> clientHandler;
 
-    public static void setClientHandler(Consumer<ConstructionSiteDataPacket> handler) {
-        clientHandler = handler;
-    }
 
     public static void handleClient(ConstructionSiteDataPacket packet) {
-        if (clientHandler != null) {
-            clientHandler.accept(packet);
-        } else {
-            Log.warn(TAG, "ConstructionSiteDataPacket: no client handler registered");
-        }
+        ClientPayloadDispatcher.dispatch(packet);
     }
 
     // ── StreamCodec helpers ──

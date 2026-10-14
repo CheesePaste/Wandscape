@@ -2,12 +2,23 @@
   "name": "Mage Hut",
   "category": "wandscape:buildings",
   "icon": "minecraft:red_bed",
-  "sortnum": 8,
+  "sortnum": 9,
   "read_by_default": true,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(italic)$(#6b5a45)This page has not been written yet.$()"
+      "text": "A Mage Hut gives one mage you already have a home: pick a name from the town's mage list in the hut panel and assign it, and each mage lives in one hut."
+    },
+    {
+      "type": "patchouli:image",
+      "images": [
+        "wandscape:textures/guidebook/mage_hut_roster.png"
+      ],
+      "text": "Assign a mage from the roster; one mage per hut"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Only a resident mage can train its attributes or be promoted, and the panel is also where you look at its gear and strategy. Its rank cap follows the town level."
     }
   ]
 }

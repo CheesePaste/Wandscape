@@ -252,6 +252,10 @@ public final class EntityComponentBridge {
         if (ecsIdBoxed == null) return;
         long ecsId = ecsIdBoxed;
 
+        // 建筑委派解约：人没了，它专职的那座建筑不能留着一个永远不到岗的岗位
+        //（否则那座建筑的任务会一直等它，谁都不许接）。
+        com.wsteam.wandscape.content.building.internal.BuildingDelegation.onMageGone(worker.workerId());
+
         // Release global task for reassignment (preserve stepIndex)
         var exec = world.get(ecsId, TaskExecutor.class);
         if (exec != null && exec.globalTaskId != null) {
@@ -316,7 +320,7 @@ public final class EntityComponentBridge {
 
     /**
      * 按 ECS id 取工作者——**任务执行链（导航/挖放/搬运/仪式/属性）的唯一解析入口**。
-     * 第三方工作者（车万女仆等）由此进入同一套原子操作执行器。
+     * 第三方工作者由此进入同一套原子操作执行器。
      */
     @Nullable
     public ColonyWorker getWorker(long ecsId) {

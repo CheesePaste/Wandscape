@@ -1,9 +1,10 @@
 package com.wsteam.wandscape.content.building.projection.client;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.content.task.component.Position;
 
 import com.wsteam.wandscape.content.building.data.BuildingConfig;
 import com.wsteam.wandscape.content.building.projection.network.ProjectionPlacePacket;
 import com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
@@ -117,15 +118,29 @@ public class ConstructionScreen extends MedievalScreen {
             g.text(font, label, leftPos + LABEL_X, y + (BOX_H - font.lineHeight) / 2,
                     MedievalColors.ACCENT_GOLD);
             drawInsetField(g, leftPos + BOX_X, y, BOX_W, BOX_H);
+            EditBox currentBox = switch (row) {
+                case 0 -> xBox;
+                case 1 -> yBox;
+                default -> zBox;
+            };
+            if (currentBox != null && currentBox.isFocused()) {
+                int bx = leftPos + BOX_X;
+                g.fill(bx, y, bx + BOX_W, y + 1, MedievalColors.BORDER_GOLD_BRIGHT);
+                g.fill(bx, y + BOX_H - 1, bx + BOX_W, y + BOX_H, MedievalColors.BORDER_GOLD_BRIGHT);
+                g.fill(bx, y, bx + 1, y + BOX_H, MedievalColors.BORDER_GOLD_BRIGHT);
+                g.fill(bx + BOX_W - 1, y, bx + BOX_W, y + BOX_H, MedievalColors.BORDER_GOLD_BRIGHT);
+            }
         }
 
+        // Preview frame
+        drawInsetField(g, leftPos + PREVIEW_X - 1, topPos + PREVIEW_Y - 1, PREVIEW_W + 2, PREVIEW_H + 2);
+
         // Flush GUI batch so the cached building preview renders on top of the glass panel
-        g.nextStratum();
         BuildingPreviewGifCache.drawFrame(g, config,
                 leftPos + PREVIEW_X, topPos + PREVIEW_Y, PREVIEW_W, PREVIEW_H);
 
         if (status != null) {
-            g.centeredText(font, status, leftPos + PW / 2, topPos + STATUS_Y, 0xFFE06060);
+            g.text(font, status, leftPos + PW / 2 - font.width(status) / 2, topPos + STATUS_Y, MedievalColors.DANGER_RED);
         }
     }
 
@@ -136,6 +151,9 @@ public class ConstructionScreen extends MedievalScreen {
             status = null;
             return;
         }
+        // 改坐标即「重新进入调整」：否则瞄准阶段会每 tick 把虚影拉回准心、定稿态又拒绝改坐标。
+        ProjectionClientState.setPinned(true);
+        ProjectionClientState.setLocked(false);
         ProjectionClientState.setGhostPos(pos);
         boolean conflict = BuildingAreaSyncPacket.voxelConflicts(config, pos, rotationSteps);
         ProjectionClientState.setOverlapDetected(conflict);
@@ -153,9 +171,10 @@ public class ConstructionScreen extends MedievalScreen {
             return;
         }
 
-        ClientPacketDistributor.sendToServer(new ProjectionPlacePacket(
+        Net.toServer(new ProjectionPlacePacket(
                 buildingTypeId, pos, rotationSteps, ProjectionClientState.isClearBoxBeforeBuild()));
         ProjectionClientState.setPinned(false);
+        ProjectionClientState.setLocked(false);
         ProjectionClientState.setGhostPos(null); // placed building is now real; drop preview
 
         Minecraft mc = Minecraft.getInstance();

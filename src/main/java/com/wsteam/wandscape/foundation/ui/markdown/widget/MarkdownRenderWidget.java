@@ -8,6 +8,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -38,7 +39,16 @@ public class MarkdownRenderWidget extends AbstractWidget {
             FormattedCharSequence sequence
     ) {}
 
+    private record RenderedImage(
+            int x,
+            int y,
+            int width,
+            int height,
+            Identifier location
+    ) {}
+
     private final List<RenderedLine> renderedLines = new ArrayList<>();
+    private final List<RenderedImage> renderedImages = new ArrayList<>();
 
     public MarkdownRenderWidget(int x, int y, int width, int height, String rawMarkdown) {
         super(x, y, width, height, Component.empty());
@@ -146,6 +156,7 @@ public class MarkdownRenderWidget extends AbstractWidget {
         int renderW = Math.max(10, getWidth() - 12);
 
         renderedLines.clear();
+        renderedImages.clear();
 
         // Enable scissor clipping to prevent rendering outside widget frame
         g.enableScissor(getX(), getY(), getX() + getWidth(), getY() + getHeight());
@@ -173,15 +184,23 @@ public class MarkdownRenderWidget extends AbstractWidget {
             g.fill(sbX, thumbY, sbX + 2, thumbY + thumbH, MedievalColors.BORDER_GOLD);
         }
 
-        // Render Hover Tooltip for active link if mouse is hovered over a link
+        // Render Hover Tooltip for active link or image if mouse is hovered
         if (isMouseOver(mouseX, mouseY)
                 && mouseX >= getX() && mouseX <= getX() + getWidth()
                 && mouseY >= getY() && mouseY <= getY() + getHeight()) {
+            // Check image tooltip first
+            for (RenderedImage img : renderedImages) {
+                if (mouseX >= img.x() && mouseX <= img.x() + img.width()
+                        && mouseY >= img.y() && mouseY <= img.y() + img.height()) {
+                    g.setTooltipForNextFrame(font, Component.translatable("gui.wandscape.guidebook.click_to_zoom"), mouseX, mouseY);
+                    return;
+                }
+            }
             RenderedLine hoveredLine = getLineAt(mouseX, mouseY);
             if (hoveredLine != null) {
                 int relX = mouseX - hoveredLine.x();
                 Style style = styleAtWidth(font, hoveredLine.sequence(), relX);
-                if (style != null && style.getClickEvent() instanceof ClickEvent.RunCommand link) {
+                if (style != null && style.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand link) {
                     String action = link.command();
                     Component tooltip = formatLinkTooltip(action);
                     if (tooltip != null) {
@@ -242,8 +261,10 @@ public class MarkdownRenderWidget extends AbstractWidget {
                     Identifier tex = Identifier.parse(resourceLocation);
                     Identifier activeTex = com.wsteam.wandscape.foundation.ui.markdown.texture.MarkdownTextureManager.getActiveTexture(tex);
                     g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, activeTex, imgX, y, 0.0f, 0.0f, imgW, imgH, imgW, imgH);
-                    // Gold border frame
-                    g.outline(imgX - 1, y - 1, imgW + 2, imgH + 2, MedievalColors.BORDER_GOLD_DARK);
+                    boolean hovered = mouseX >= imgX && mouseX <= imgX + imgW && mouseY >= y && mouseY <= y + imgH;
+                    int borderColor = hovered ? MedievalColors.BORDER_GOLD : MedievalColors.BORDER_GOLD_DARK;
+                    g.outline(imgX - 1, y - 1, imgW + 2, imgH + 2, borderColor);
+                    renderedImages.add(new RenderedImage(imgX, y, imgW, imgH, tex));
                 } catch (Exception e) {
                     // Fallback placeholder text if image texture missing
                     g.fill(imgX, y, imgX + imgW, y + imgH, MedievalColors.PARCHMENT_DARK);
@@ -399,8 +420,8 @@ public class MarkdownRenderWidget extends AbstractWidget {
             if (span.linkAction() != null) {
                 style = style.withColor(MedievalColors.BORDER_GOLD)
                         .withUnderlined(true)
-                        .withClickEvent(new ClickEvent.RunCommand(span.linkAction()))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(span.linkAction())));
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(span.linkAction()))
+                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(span.linkAction())));
             }
 
             root.append(Component.literal(span.text()).withStyle(style));
@@ -427,6 +448,9 @@ public class MarkdownRenderWidget extends AbstractWidget {
             return Component.translatable("gui.wandscape.guidebook.action_tooltip", action.substring(7));
         } else if (action.startsWith("http://") || action.startsWith("https://")) {
             return Component.literal(action);
+        } else if (action.startsWith("category:")) {
+            // 分类页链接：标签本身就是分类名，飘出 `category:buildings` 只会添乱
+            return null;
         } else if (action.endsWith(".md") || action.startsWith("guidebook:")) {
             String doc = action.startsWith("guidebook:") ? action.substring("guidebook:".length()) : action;
             if (doc.endsWith(".md")) {
@@ -439,16 +463,21 @@ public class MarkdownRenderWidget extends AbstractWidget {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
-        if (button == 0 && isMouseOver(mouseX, mouseY)) {
-            RenderedLine line = getLineAt(mouseX, mouseY);
+        if (event.button() == 0 && isMouseOver(event.x(), event.y())) {
+            for (RenderedImage img : renderedImages) {
+                if (event.x() >= img.x() && event.x() <= img.x() + img.width()
+                        && event.y() >= img.y() && event.y() <= img.y() + img.height()) {
+                    Screen currentScreen = Minecraft.getInstance().screen;
+                    Minecraft.getInstance().setScreen(new com.wsteam.wandscape.foundation.ui.guidebook.GuideImagePreviewScreen(currentScreen, img.location()));
+                    return true;
+                }
+            }
+            RenderedLine line = getLineAt(event.x(), event.y());
             if (line != null) {
                 Font font = Minecraft.getInstance().font;
-                int relX = (int) (mouseX - line.x());
+                int relX = (int) (event.x() - line.x());
                 Style style = styleAtWidth(font, line.sequence(), relX);
-                if (style != null && style.getClickEvent() instanceof ClickEvent.RunCommand link) {
+                if (style != null && style.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand link) {
                     String action = link.command();
                     if (actionClickListener != null) {
                         actionClickListener.accept(action);
@@ -472,12 +501,12 @@ public class MarkdownRenderWidget extends AbstractWidget {
     @Override
     protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {}
     /** Resolve a link from the same shaped sequence used to lay out the line. */
-    private static Style styleAtWidth(Font font, FormattedCharSequence sequence, int x) {
+    private static Style styleAtWidth(Font font, net.minecraft.util.FormattedCharSequence sequence, int x) {
         if (x < 0) return null;
         float[] width = {0F};
         Style[] hit = {null};
         sequence.accept((index, style, codepoint) -> {
-            width[0] += font.getSplitter().stringWidth(FormattedCharSequence.codepoint(codepoint, style));
+            width[0] += font.getSplitter().stringWidth(net.minecraft.util.FormattedCharSequence.codepoint(codepoint, style));
             if (width[0] > x) {
                 hit[0] = style;
                 return false;
@@ -486,5 +515,4 @@ public class MarkdownRenderWidget extends AbstractWidget {
         });
         return hit[0];
     }
-
 }

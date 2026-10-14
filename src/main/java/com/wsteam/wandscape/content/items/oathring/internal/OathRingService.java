@@ -7,6 +7,7 @@ import com.wsteam.wandscape.content.items.oathring.network.OathRingDataPacket;
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import com.wsteam.wandscape.content.items.oathring.RingTier;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -39,7 +40,7 @@ public final class OathRingService {
      * 把法师存入戒指对应档位的首个空槽。先落存储再移除实体（原子性：存储失败则法师不动）。
      */
     public static void tryStore(ServerPlayer player, WandscapeNpc mage, RingTier tier) {
-        UUID playerColony = ownColony(player);
+        UUID playerColony = com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.ownColony(player);
         if (playerColony == null) {
             fail(player, "message.wandscape.ring.no_colony");
             return;
@@ -59,20 +60,13 @@ public final class OathRingService {
         }
 
         var output = com.wsteam.wandscape.foundation.util.NbtValues.output(player.registryAccess());
-        CompoundTag snapshot;
-        try {
-            if (!mage.save(output)) {
-                fail(player, "message.wandscape.ring.store_failed");
-                return;
-            }
-            snapshot = output.buildResult();
-        } catch (RuntimeException error) {
-            Log.warn(TAG, "Failed to store mage {}: {}", mage.getUUID(), error.toString());
+        if (!mage.save(output)) {
             fail(player, "message.wandscape.ring.store_failed");
             return;
         }
+        CompoundTag nbt = output.buildResult();
         Component name = mage.getDisplayName();
-        storage.put(slot, snapshot);
+        storage.put(slot, nbt);
         data.setDirty();
         mage.discard();
 
@@ -90,7 +84,7 @@ public final class OathRingService {
      * 从戒指对应档位取第一个已占槽的法师放到目标位置附近。
      */
     public static void tryRelease(ServerPlayer player, BlockPos start, RingTier tier) {
-        UUID playerColony = ownColony(player);
+        UUID playerColony = com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.ownColony(player);
         if (playerColony == null) {
             fail(player, "message.wandscape.ring.no_colony");
             return;
@@ -153,18 +147,6 @@ public final class OathRingService {
     //  辅助
     // ════════════════════════════════════════════════════════════
 
-    /** 玩家创建殖民地的 UUID；无殖民地（含 API 未就绪）返回 null。 */
-    @Nullable
-    private static UUID ownColony(ServerPlayer player) {
-        try {
-            var api = com.wsteam.wandscape.api.WandscapeApis.getColonyApiSilently();
-            return api != null ? api.getColonyByFounder(player.getUUID()) : null;
-        } catch (RuntimeException e) {
-            Log.warn(TAG, "Failed to resolve own colony for {}: {}", shortId(player.getUUID()), e.toString());
-            return null;
-        }
-    }
-
     /**
      * 目标点附近的安全落点：下落有碰撞体 + 站立两层空气 + chunk 已加载。
      * 先试目标点，再垂直向上最多 8 格，最后水平切比雪夫螺旋半径 6 格；全失败返回 null。
@@ -196,17 +178,17 @@ public final class OathRingService {
     }
 
     private static void ok(ServerPlayer player, String key, Object... args) {
-        player.sendSystemMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args));
     }
 
     private static void fail(ServerPlayer player, String key, Object... args) {
-        player.sendSystemMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args));
     }
 
     /** 推送玩家当前占用掩码到客户端（tooltip 实时数量）。 */
     private static void syncToClient(ServerPlayer player) {
         byte mask = OathRingSavedData.get(player.level().getServer()).maskFor(player.getUUID());
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+        Net.toPlayer(
                 player, new OathRingDataPacket(mask));
     }
 

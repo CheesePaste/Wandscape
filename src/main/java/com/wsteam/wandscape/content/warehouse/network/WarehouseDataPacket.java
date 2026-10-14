@@ -2,6 +2,7 @@ package com.wsteam.wandscape.content.warehouse.network;
 import com.wsteam.wandscape.content.task.component.Position;
 
 import com.wsteam.wandscape.content.element.data.ElementType;
+import com.wsteam.wandscape.foundation.networking.ClientPayloadDispatcher;
 import com.wsteam.wandscape.foundation.util.ItemKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -13,7 +14,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 import java.util.*;
-import java.util.function.Consumer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 /**
@@ -24,7 +24,8 @@ import static com.wsteam.wandscape.Wandscape.MODID;
  */
 public record WarehouseDataPacket(BlockPos buildingPos, UUID colonyId,
                                    ListTag items, ListTag elements, String creator,
-                                   long usedCapacity, long capacity)
+                                   long usedCapacity, long capacity,
+                                   @javax.annotation.Nullable UUID buildingId)
         implements CustomPacketPayload {
 
     public static final Type<WarehouseDataPacket> TYPE =
@@ -42,14 +43,20 @@ public record WarehouseDataPacket(BlockPos buildingPos, UUID colonyId,
     public static WarehouseDataPacket from(BlockPos buildingPos, UUID colonyId,
                                             Map<ItemKey, Long> itemSnapshot,
                                             Map<ElementType, Long> elementSnapshot) {
-        return from(buildingPos, colonyId, itemSnapshot, elementSnapshot, "");
+        return from(buildingPos, colonyId, itemSnapshot, elementSnapshot, "", null);
     }
 
-    /** Build packet from position, colony, and item/element snapshots, plus the building creator. */
+    /**
+     * Build packet from position, colony, and item/element snapshots, plus the building creator.
+     *
+     * @param buildingId 这仓库对应的建筑；从仓库建筑进入时带上（面板显示状态徽标与复原/拆除），
+     *                   便携终端与市政厅代开传 {@code null}
+     */
     public static WarehouseDataPacket from(BlockPos buildingPos, UUID colonyId,
                                             Map<ItemKey, Long> itemSnapshot,
                                             Map<ElementType, Long> elementSnapshot,
-                                            String creator) {
+                                            String creator,
+                                            @javax.annotation.Nullable UUID buildingId) {
         ListTag itemList = new ListTag();
         long used = 0;
         for (var entry : itemSnapshot.entrySet()) {
@@ -72,7 +79,8 @@ public record WarehouseDataPacket(BlockPos buildingPos, UUID colonyId,
         }
 
         return new WarehouseDataPacket(buildingPos, colonyId, itemList, elemList, creator,
-                used, com.wsteam.wandscape.content.warehouse.ColonyItemBank.capacityFor(colonyId));
+                used, com.wsteam.wandscape.content.warehouse.ColonyItemBank.capacityFor(colonyId),
+                buildingId);
     }
 
     /** Decode item list for client rendering. */
@@ -111,17 +119,11 @@ public record WarehouseDataPacket(BlockPos buildingPos, UUID colonyId,
     /** A single item entry for client rendering. */
     public record ItemEntry(String itemId, @javax.annotation.Nullable CompoundTag nbt, long count) {}
 
-    private static Consumer<WarehouseDataPacket> clientHandler;
 
-    public static void setClientHandler(Consumer<WarehouseDataPacket> handler) {
-        clientHandler = handler;
-    }
 
     /** Handle on client: dispatched via injected Consumer from WandscapeClient. */
     public static void handleClient(WarehouseDataPacket packet) {
-        if (clientHandler != null) {
-            clientHandler.accept(packet);
-        }
+        ClientPayloadDispatcher.dispatch(packet);
     }
 
     // ── StreamCodec helpers ──
@@ -135,6 +137,9 @@ public record WarehouseDataPacket(BlockPos buildingPos, UUID colonyId,
         wrapper.putString("creator", pkt.creator != null ? pkt.creator : "");
         wrapper.putLong("used", pkt.usedCapacity);
         wrapper.putLong("cap", pkt.capacity);
+        if (pkt.buildingId != null) {
+            wrapper.store("bld", net.minecraft.core.UUIDUtil.CODEC, pkt.buildingId);
+        }
         buf.writeNbt(wrapper);
     }
 
@@ -142,7 +147,7 @@ public record WarehouseDataPacket(BlockPos buildingPos, UUID colonyId,
         CompoundTag wrapper = buf.readNbt();
         if (wrapper == null) {
             return new WarehouseDataPacket(BlockPos.ZERO, new UUID(0, 0),
-                    new ListTag(), new ListTag(), "", 0, 0);
+                    new ListTag(), new ListTag(), "", 0, 0, null);
         }
         BlockPos buildingPos = BlockPos.of(wrapper.getLongOr("pos", 0L));
         UUID colonyId = wrapper.contains("colony") ? wrapper.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : new UUID(0, 0);
@@ -151,6 +156,7 @@ public record WarehouseDataPacket(BlockPos buildingPos, UUID colonyId,
         String creator = wrapper.getStringOr("creator", "");
         long used = wrapper.contains("used") ? wrapper.getLongOr("used", 0L) : 0;
         long cap = wrapper.contains("cap") ? wrapper.getLongOr("cap", 0L) : 0;
-        return new WarehouseDataPacket(buildingPos, colonyId, items, elems, creator, used, cap);
+        UUID buildingId = wrapper.contains("bld") ? wrapper.read("bld", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+        return new WarehouseDataPacket(buildingPos, colonyId, items, elems, creator, used, cap, buildingId);
     }
 }

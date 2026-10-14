@@ -1,10 +1,11 @@
 package com.wsteam.wandscape.content.building.client;
 
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.content.building.network.ConstructionCraftAllPacket;
 import com.wsteam.wandscape.content.building.network.ConstructionSiteDataPacket;
 import com.wsteam.wandscape.content.building.network.ConstructionSiteDataPacket.MaterialEntry;
 import com.wsteam.wandscape.content.building.projection.network.BuildingActionPacket;
 import com.wsteam.wandscape.content.road.network.RoadWithdrawPacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
@@ -80,7 +81,11 @@ public class ConstructionSiteScreen extends MedievalScreen {
         this.completed = packet.completed();
         this.kind = packet.kind();
         setCreator(packet.creator());
-        setTitleBar(I18n.name("building.wandscape." + buildingTypeId, buildingName));
+        // 路段的 buildingTypeId 装的是道路预设 id，查的是 road preset 那套键而不是建筑键。
+        setTitleBar(kind == ConstructionSiteDataPacket.KIND_ROAD
+                ? I18n.datapackName(com.wsteam.wandscape.content.road.data.RoadPreset.langKeyFor(buildingTypeId),
+                        buildingName, null)
+                : I18n.buildingName(buildingTypeId, buildingName));
         if (kind != ConstructionSiteDataPacket.KIND_ROAD) {
             setBuildingContext(packet.buildingId(), null);
         }
@@ -104,28 +109,52 @@ public class ConstructionSiteScreen extends MedievalScreen {
                 var font = Minecraft.getInstance().font;
                 var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(item.blockId()));
                 if (registryItem != null && registryItem != Items.AIR) {
-                    g.item(new ItemStack(registryItem), x, y + 1);
+                    g.item(new ItemStack(registryItem), x + 2, y + 2);
                 }
                 Component name = (registryItem != null && registryItem != Items.AIR)
                         ? new ItemStack(registryItem).getHoverName()
                         : Component.literal(item.blockId());
-                g.text(font, name, x + 20, y + 2,
-                        selected ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_MUTED);
+                g.text(font, name, x + 22, y + 6,
+                        selected ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE);
 
                 // Middle: required quantity, right-aligned to MID_COL_X.
-                String countText = "x" + item.required();
-                g.text(font, countText, x + MID_COL_X - font.width(countText), y + 2,
+                String countText = "×" + item.required();
+                g.text(font, countText, x + MID_COL_X - font.width(countText), y + 6,
                         MedievalColors.TEXT_MUTED);
 
-                // Right: supply status, right-aligned to the row edge.
+                // Right: supply status pill badge
                 String statusText = statusText(item.status());
-                g.text(font, statusText,
-                        x + getWidth() - scrollbarWidth - font.width(statusText) - 6, y + 2,
-                        statusColor(item.status()));
+                int stColor = statusColor(item.status());
+                int badgeW = font.width(statusText) + 8;
+                int badgeH = 12;
+                int badgeX = x + getWidth() - scrollbarWidth - badgeW - 6;
+                int badgeY = y + 4;
+                int badgeBg = switch (item.status()) {
+                    case ConstructionSiteDataPacket.STATUS_READY -> 0x3366BB6A;
+                    case ConstructionSiteDataPacket.STATUS_CRAFTING -> 0x33FFA726;
+                    case ConstructionSiteDataPacket.STATUS_LOCKED -> 0x33EF5350;
+                    default -> 0x33445068;
+                };
+                g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, badgeBg);
+                g.text(font, statusText, badgeX + 4, badgeY + 2, stColor);
             }
         };
+        list.setTooltipProvider((item, idx) -> {
+            var registryItem = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(item.blockId()));
+            return (registryItem != null && registryItem != Items.AIR) ? new ItemStack(registryItem) : null;
+        });
         list.setItems(materials);
         addRenderableWidget(list);
+
+        // 一键制作：按当前缺口把建材下成物品工坊合成任务。放下建筑/道路时已经自动补过一次，
+        // 玩家把那些任务删掉后不再自动重发（缺料也不会自己长回来），缺料就靠这个按钮补。
+        if (!completed) {
+            int btnW = 80, btnH = 18;
+            addRenderableWidget(new MedievalButton(
+                    leftPos + PW - 8 - btnW, topPos + headerHeight + 8, btnW, btnH,
+                    I18n.name("gui.wandscape.constructionsite.craft_all", "一键制作"),
+                    this::onCraftAll));
+        }
 
         // Withdraw button — road construction sites keep dedicated withdraw button;
         // buildings use MedievalScreen's unified cancel/demolish buttons.
@@ -140,30 +169,67 @@ public class ConstructionSiteScreen extends MedievalScreen {
         }
     }
 
+    private void onCraftAll() {
+        if (buildingId == null) return;
+        Net.toServer(new ConstructionCraftAllPacket(
+                buildingId, kind == ConstructionSiteDataPacket.KIND_ROAD));
+    }
+
     private void onWithdraw() {
         if (buildingId == null) return;
         if (kind == ConstructionSiteDataPacket.KIND_ROAD) {
-            ClientPacketDistributor.sendToServer(new RoadWithdrawPacket(buildingId));
+            Net.toServer(new RoadWithdrawPacket(buildingId));
         } else {
-            ClientPacketDistributor.sendToServer(new BuildingActionPacket(buildingId, "cancel"));
+            Net.toServer(new BuildingActionPacket(buildingId, "cancel"));
         }
         Minecraft.getInstance().setScreen(null);
     }
 
     @Override
+    protected void renderForeground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.renderForeground(g, mouseX, mouseY, partialTick);
+        if (list != null) {
+            ItemStack stack = list.hoveredTooltipStack();
+            if (stack != null && !stack.isEmpty()) {
+                g.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+            }
+        }
+    }
+
+    @Override
     protected void renderContent(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        int textX = leftPos + 8;
-        int lineY = topPos + headerHeight + TIME_LINE1_Y;
+        int cardX = leftPos + 8;
+        int cardY = topPos + headerHeight + 4;
+        int cardW = PW - 16;
+        int cardH = TIME_STRIP_H;
+
+        // Decorative background well for time estimate
+        g.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0x330D1018);
+        g.fill(cardX, cardY, cardX + cardW, cardY + 1, 0x553A455C);
+        g.fill(cardX, cardY + cardH - 1, cardX + cardW, cardY + cardH, 0x553A455C);
+        g.fill(cardX, cardY, cardX + 2, cardY + cardH, MedievalColors.ACCENT_GOLD);
+
+        int textX = cardX + 8;
+        int lineY = cardY + 5;
         g.text(font, I18n.name("gui.wandscape.constructionsite.start_time", "预计开工").getString()
-                + ": " + startLabel(), textX, lineY, MedievalColors.TEXT_WARM_WHITE);
+                + ": ", textX, lineY, MedievalColors.TEXT_MUTED);
+        g.text(font, startLabel(), textX + 54, lineY, MedievalColors.TEXT_WARM_WHITE);
+
         g.text(font, I18n.name("gui.wandscape.constructionsite.complete_time", "预计完工").getString()
-                + ": " + completeLabel(), textX, lineY + TIME_LINE_GAP, MedievalColors.TEXT_WARM_WHITE);
+                + ": ", textX, lineY + TIME_LINE_GAP + 2, MedievalColors.TEXT_MUTED);
+        g.text(font, completeLabel(), textX + 54, lineY + TIME_LINE_GAP + 2, MedievalColors.ACCENT_GOLD);
+
+        // 建材由殖民地物品工坊合成后送到工地，玩家常不知道来源；列表底与 creator 页脚之间正好一行。
+        g.text(font, I18n.name("gui.wandscape.constructionsite.craft_hint",
+                        "Materials can be crafted at the workstation"),
+                leftPos + 16, topPos + PH - CREATOR_FOOTER_H - font.lineHeight,
+                MedievalColors.TEXT_DIM);
     }
 
     private String startLabel() {
         if (completed) return I18n.name("gui.wandscape.constructionsite.completed", "已完工").getString();
         if (!canEstimate) {
-            return I18n.name("gui.wandscape.constructionsite.waiting_workstation", "等待工作站").getString();
+            return I18n.name("gui.wandscape.constructionsite.waiting_workstation", "等待物品工坊").getString();
         }
         if (estStartTicks <= 0) {
             return I18n.name("gui.wandscape.constructionsite.ready_now", "即刻开工").getString();
@@ -191,6 +257,8 @@ public class ConstructionSiteScreen extends MedievalScreen {
                     I18n.name("gui.wandscape.constructionsite.status.ready", "已备齐").getString();
             case ConstructionSiteDataPacket.STATUS_CRAFTING ->
                     I18n.name("gui.wandscape.constructionsite.status.crafting", "制作中").getString();
+            case ConstructionSiteDataPacket.STATUS_LOCKED ->
+                    I18n.name("gui.wandscape.constructionsite.status.locked", "未解锁").getString();
             default ->
                     I18n.name("gui.wandscape.constructionsite.status.pending", "待制作").getString();
         };
@@ -200,6 +268,7 @@ public class ConstructionSiteScreen extends MedievalScreen {
         return switch (status) {
             case ConstructionSiteDataPacket.STATUS_READY -> MedievalColors.SUCCESS_GREEN;
             case ConstructionSiteDataPacket.STATUS_CRAFTING -> MedievalColors.ACCENT_GOLD;
+            case ConstructionSiteDataPacket.STATUS_LOCKED -> MedievalColors.DANGER_RED;
             default -> MedievalColors.TEXT_DIM;
         };
     }

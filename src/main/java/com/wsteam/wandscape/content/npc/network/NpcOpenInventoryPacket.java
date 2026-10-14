@@ -1,5 +1,7 @@
 package com.wsteam.wandscape.content.npc.network;
 
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
+
 import com.wsteam.wandscape.content.npc.NpcInventoryMenu;
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import com.wsteam.wandscape.foundation.log.Log;
@@ -10,7 +12,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 
@@ -42,18 +43,18 @@ public record NpcOpenInventoryPacket(int entityId) implements CustomPacketPayloa
     }
 
     /** Server handler. */
-    public static void handleServer(NpcOpenInventoryPacket pkt, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer sp)) return;
+    public static void handleServer(NpcOpenInventoryPacket pkt, ServerPlayer sp) {
         var level = sp.level();
         if (!(level.getEntity(pkt.entityId()) instanceof WandscapeNpc npc) || npc.isRemoved()) {
             Log.warn(TAG, "Inventory target entity {} is not a valid WandscapeNpc", pkt.entityId());
             return;
         }
-        // 完全平行隔离：只能打开自己小镇法师的背包栏。
+        // 档位：开法师背包栏 = MANAGER（映射「法师装备」）。
         if (npc.colonyId != null
                 && !com.wsteam.wandscape.content.npc.internal.EntityComponentBridge.PLACEHOLDER_COLONY.equals(npc.colonyId)
-                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(npc.colonyId, sp)) {
-            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "法师");
+                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                        .hasRole(sp, npc.colonyId, ColonyRole.MANAGER)) {
+            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "mage", "法师");
             return;
         }
         sp.openMenu(new SimpleMenuProvider(

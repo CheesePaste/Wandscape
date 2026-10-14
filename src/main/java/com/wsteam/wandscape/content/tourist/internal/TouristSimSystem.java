@@ -1,7 +1,6 @@
 package com.wsteam.wandscape.content.tourist.internal;
 import com.wsteam.wandscape.content.task.component.Position;
 import com.wsteam.wandscape.content.task.ecs.World;
-import com.wsteam.wandscape.foundation.util.TickProfiler;
 
 import com.wsteam.wandscape.Config;
 import com.wsteam.wandscape.Wandscape;
@@ -17,10 +16,14 @@ import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.api.WandscapeApis;
 import com.wsteam.wandscape.foundation.registry.WandscapeConstants;
 import com.wsteam.wandscape.content.tourist.entity.TouristEntity;
+import com.wsteam.wandscape.content.warehouse.ColonyItemBank;
+import com.wsteam.wandscape.foundation.util.ItemKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.SleepFinishedTimeEvent;
@@ -72,7 +75,6 @@ public final class TouristSimSystem {
     private static final int AT_HOTEL_RANGE = 16;
 
     private int tickCounter;
-    private int simStepLogCounter;
     private int spotPurgeCounter;
     private TouristSimRegistry registry;
     private final Random random = new Random();
@@ -147,9 +149,6 @@ public final class TouristSimSystem {
         s.setMaxMana(t.getMaxMana());
         exportToShadow(t, s);
         registry.put(t.getUUID(), s);
-        Log.info(TAG, "[Tourist][diag] adopted shadow {} at ({},{}), commute={}, target={}",
-                s.getTouristName(), (int) s.getPosX(), (int) s.getPosZ(),
-                s.getCommuteTarget(), s.getTargetBuildingId());
     }
 
     /** Remove a tourist's shadow (called when a loaded tourist departs). */
@@ -165,30 +164,27 @@ public final class TouristSimSystem {
 
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
-        try (var span = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tourist.sim.on_server_tick")) {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return;
-        ServerLevel level = server.overworld();
-        if (level == null || registry == null) {
-            if (tickCounter == 0) Log.info(TAG, "[Tourist][diag] onServerTick skipped (server/level/registry null)");
-            return;
-        }
-        if (tickCounter == 0) Log.info(TAG, "[Tourist][diag] onServerTick firing, shadows={}", registry.getShadows().size());
+    MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+    if (server == null) return;
+    ServerLevel level = server.overworld();
+    if (level == null || registry == null) {
+        return;
+    }
 
-        long skipped = pendingSleep.consume(level.getOverworldClockTime());
-        if (skipped > 0) fastForwardNight(level, skipped);
+    // 26.1 的睡眠事件给出可取消的时钟调整；tick 结束按实际跳时结算（SleepTimeAdvance 捕获/消费）。
+    long skipped = pendingSleep.consume(level.getOverworldClockTime());
+    if (skipped > 0) fastForwardNight(level, skipped);
 
-        // 幽灵占位自愈保险：占用者已不在世界且无 shadow（sim 驱动中实体 detach 但 shadow 在场不算幽灵）
-        // → 释放该 spot 并清其排队（兜底漏清理路径）。
-        if (++spotPurgeCounter % SPOT_PURGE_INTERVAL == 0) {
-            int cleaned = TouristSpotManager.getActive().purgeMissing(
-                    uuid -> level.getEntity(uuid) != null || registry.getShadows().containsKey(uuid));
-            if (cleaned > 0) Log.info(TAG, "[Tourist] purged {} ghost spot(s)", cleaned);
-        }
+    // 幽灵占位自愈保险：占用者已不在世界且无 shadow（sim 驱动中实体 detach 但 shadow 在场不算幽灵）
+    // → 释放该 spot 并清其排队（兜底漏清理路径）。
+    if (++spotPurgeCounter % SPOT_PURGE_INTERVAL == 0) {
+        int cleaned = TouristSpotManager.getActive().purgeMissing(
+                uuid -> level.getEntity(uuid) != null || registry.getShadows().containsKey(uuid));
+        if (cleaned > 0) Log.info(TAG, "[Tourist] purged {} ghost spot(s)", cleaned);
+    }
 
-        if (++tickCounter % SIM_INTERVAL != 0) return;
-        runTick(level);
-        }
+    if (++tickCounter % SIM_INTERVAL != 0) return;
+    runTick(level);
     }
 
     // ── 玩家睡觉跳过夜晚：夜间批量快进（睡→醒，让夜晚后果照常发生）──
@@ -198,84 +194,80 @@ public final class TouristSimSystem {
         if (registry == null) return;
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         if (level != level.getServer().overworld()) return; // 游客只在主世界
-        // 26.1 的睡眠事件给出可取消的时钟调整。tick 结束后按实际跳时结算，
-        // 自然时钟已在 MinecraftServer.tickChildren 的 clocks 阶段先行推进，
-        // 因此这里到 tick 结束的时钟差就是实际睡眠调整（不能再扣 gameTime）。
+        // 26.1：事件只做捕获，实际跳时差在 tick 结束由 pendingSleep.consume 结算。
         pendingSleep.capture(level.getOverworldClockTime());
     }
 
     private void runTick(ServerLevel level) {
-        try (var span = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tourist.sim.run_tick")) {
-        Map<UUID, TouristShadow> shadows = registry.getShadows();
+    Map<UUID, TouristShadow> shadows = registry.getShadows();
 
-        // Index live entities for O(1) lookup + orphan scan. This MUST run BEFORE the
-        // `shadows.isEmpty()` guard below: a skipped night (player sleeps) departs every
-        // no-hotel tourist in one shot (fastForwardNight), emptying the registry — if the
-        // per-shadow loop were the only cleanup, a departed tourist whose body is still
-        // observed would linger in the world once the last shadow leaves. A live body with
-        // no shadow IS a departed tourist; discard it regardless of registry size.
-        // Uses the static LIVE_TOURISTS cache (populated by TouristEntity lifecycle)
-        // instead of level.getAllEntities() — that iterates every entity in the world
-        // (items, mobs, xp orbs, …) every tick, which is the #1 CPU hog.
-        Map<UUID, TouristEntity> entities = new java.util.HashMap<>();
-        for (TouristEntity t : LIVE_TOURISTS.values()) {
-            if (!t.isAlive()) continue;
-            if (t.isPreview()) continue; // 预览假人：无 shadow，不参与 sim/孤儿清除
-            entities.put(t.getUUID(), t);
-            // Orphan: no shadow → departed tourist, clear the residual body.
-            // (A chunk-unload race can briefly move a shadow to another chunk while
-            // the body is still loaded — do NOT discard by position difference, that
-            // kills freshly spawned tourists.)
-            if (isOrphan(t.getUUID(), shadows)) {
-                Log.info(TAG, "[Tourist] discarding orphan body {} (departed)", shortId(t.getUUID()));
-                t.discard();
+    // Index live entities for O(1) lookup + orphan scan. This MUST run BEFORE the
+    // `shadows.isEmpty()` guard below: a skipped night (player sleeps) departs every
+    // no-hotel tourist in one shot (fastForwardNight), emptying the registry — if the
+    // per-shadow loop were the only cleanup, a departed tourist whose body is still
+    // observed would linger in the world once the last shadow leaves. A live body with
+    // no shadow IS a departed tourist; discard it regardless of registry size.
+    // Uses the static LIVE_TOURISTS cache (populated by TouristEntity lifecycle)
+    // instead of level.getAllEntities() — that iterates every entity in the world
+    // (items, mobs, xp orbs, …) every tick, which is the #1 CPU hog.
+    Map<UUID, TouristEntity> entities = new java.util.HashMap<>();
+    for (TouristEntity t : LIVE_TOURISTS.values()) {
+        if (!t.isAlive()) continue;
+        if (t.isPreview()) continue; // 预览假人：无 shadow，不参与 sim/孤儿清除
+        entities.put(t.getUUID(), t);
+        // Orphan: no shadow → departed tourist, clear the residual body.
+        // (A chunk-unload race can briefly move a shadow to another chunk while
+        // the body is still loaded — do NOT discard by position difference, that
+        // kills freshly spawned tourists.)
+        if (isOrphan(t.getUUID(), shadows)) {
+            Log.info(TAG, "[Tourist] discarding orphan body {} (departed)", shortId(t.getUUID()));
+            t.discard();
+        }
+    }
+
+    if (shadows.isEmpty()) return;
+
+    // Pre-compute player probes and sim-range once per tick (was O(S×P) alloc per shadow).
+    double simRange = level.getServer().getPlayerList().getSimulationDistance() * 16.0;
+    double simRangeSq = simRange * simRange;
+    java.util.List<PlayerProbe> probeList = new java.util.ArrayList<>();
+    for (var p : level.players()) {
+        if (!p.isSpectator()) probeList.add(new PlayerProbe(p.getX(), p.getZ()));
+    }
+    PlayerProbe[] probes = probeList.toArray(new PlayerProbe[0]);
+
+    for (TouristShadow s : new ArrayList<>(shadows.values())) {
+        // 创始人不在线 → 冻结小镇：游客原地冻结——不 sim、不实体化、不离场、不被清。
+        // 冻结期间占位/排队保留（shadow 仍在 registry，spot purge 不误清）。
+        if (s.getColonyId() != null && !ColonyActivation.isColonyActive(s.getColonyId())) {
+            continue;
+        }
+        // The sim drives a tourist whenever no player can observe it. Chunk state is
+        // an unreliable proxy here: spawn chunks stay "loaded"/"ticking" even with the
+        // player far away (so isLoaded/isPositionTicking never let the sim take over),
+        // yet the real AI doesn't actually behave for unobserved tourists. Player
+        // proximity is the signal that decides whether the physical entity runs.
+        boolean observed = probes.length > 0 && hasObserver(simRangeSq, s.getPosX(), s.getPosZ(), probes);
+        if (observed) {
+            handleLoaded(level, s, entities.get(s.getTouristId()));
+        } else {
+            // Detach the physical body (UNLOADED_TO_CHUNK ≠ KILLED/DISCARDED, so the
+            // shadow survives) so it can't double-run real AI against the sim's shadow.
+            TouristEntity body = entities.get(s.getTouristId());
+            if (body != null && body.isAlive()) {
+                body.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
             }
-        }
-
-        if (shadows.isEmpty()) return;
-
-        // Pre-compute player probes and sim-range once per tick (was O(S×P) alloc per shadow).
-        double simRange = level.getServer().getPlayerList().getSimulationDistance() * 16.0;
-        double simRangeSq = simRange * simRange;
-        java.util.List<PlayerProbe> probeList = new java.util.ArrayList<>();
-        for (var p : level.players()) {
-            if (!p.isSpectator()) probeList.add(new PlayerProbe(p.getX(), p.getZ()));
-        }
-        PlayerProbe[] probes = probeList.toArray(new PlayerProbe[0]);
-
-        for (TouristShadow s : new ArrayList<>(shadows.values())) {
-            // 创始人不在线 → 冻结小镇：游客原地冻结——不 sim、不实体化、不离场、不被清。
-            // 冻结期间占位/排队保留（shadow 仍在 registry，spot purge 不误清）。
-            if (s.getColonyId() != null && !ColonyActivation.isColonyActive(s.getColonyId())) {
-                continue;
+            // 实体→sim 切换瞬间才清瞬时交互/排队状态（onRemovedFromLevel 已释放实体的 spot/queue）。
+            // 不能每 tick 重置——否则排队中的 shadow 每次被踢出队尾、交互中的被清零，
+            // 排队/交互永不推进（游客原地卡死）。
+            if (s.isHydrated()) {
+                s.setInteractTicksLeft(0);
+                s.setQueueSpotIndex(-1);
+                s.setOccupiedSpot(-1);
             }
-            // The sim drives a tourist whenever no player can observe it. Chunk state is
-            // an unreliable proxy here: spawn chunks stay "loaded"/"ticking" even with the
-            // player far away (so isLoaded/isPositionTicking never let the sim take over),
-            // yet the real AI doesn't actually behave for unobserved tourists. Player
-            // proximity is the signal that decides whether the physical entity runs.
-            boolean observed = probes.length > 0 && hasObserver(simRangeSq, s.getPosX(), s.getPosZ(), probes);
-            if (observed) {
-                handleLoaded(level, s, entities.get(s.getTouristId()));
-            } else {
-                // Detach the physical body (UNLOADED_TO_CHUNK ≠ KILLED/DISCARDED, so the
-                // shadow survives) so it can't double-run real AI against the sim's shadow.
-                TouristEntity body = entities.get(s.getTouristId());
-                if (body != null && body.isAlive()) {
-                    body.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                }
-                // 实体→sim 切换瞬间才清瞬时交互/排队状态（onRemovedFromLevel 已释放实体的 spot/queue）。
-                // 不能每 tick 重置——否则排队中的 shadow 每次被踢出队尾、交互中的被清零，
-                // 排队/交互永不推进（游客原地卡死）。
-                if (s.isHydrated()) {
-                    s.setInteractTicksLeft(0);
-                    s.setQueueSpotIndex(-1);
-                    s.setOccupiedSpot(-1);
-                }
-                simStep(level, s);
-            }
+            simStep(level, s);
         }
-        }
+    }
     }
 
     /** Pre-computed player positions for observer checks (refreshed once per runTick). */
@@ -428,13 +420,6 @@ public final class TouristSimSystem {
     // ── Unloaded sim step ──
 
     private void simStep(ServerLevel level, TouristShadow s) {
-        if (++simStepLogCounter % 100 == 0) {
-            Log.info(TAG, "[Tourist][diag] simStep {} pos=({},{}) commute={} target={} bars={}/{}/{} energy={} tick={}",
-                    s.getTouristName(), (int) s.getPosX(), (int) s.getPosZ(),
-                    s.getCommuteTarget() != null ? s.getCommuteTarget().toShortString() : "null",
-                    s.getTargetBuildingId() != null ? s.getTargetBuildingId().toString().substring(0, 8) : "null",
-                    s.getComfortSat(), s.getMagicSat(), s.getWonderSat(), s.getEnergy(), s.simTick());
-        }
         s.advanceSimTick(SIM_INTERVAL);
         s.markUnhydrated();
 
@@ -587,7 +572,7 @@ public final class TouristSimSystem {
 
     /** Scan down a few blocks for the first solid-with-air-above surface; null if none nearby. */
     private static @Nullable BlockPos groundAt(ServerLevel level, double x, double y, double z) {
-        int startY = Math.clamp((int) y + 1, level.getMinY() + 1, level.getMaxY());
+        int startY = Math.clamp((int) y + 1, level.getMinY() + 1, level.getMaxY() - 1);
         BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos((int) x, startY, (int) z);
         for (int i = 0; i < 16; i++) {
             if (!level.getBlockState(mp).isAir() && level.getBlockState(mp.above()).isAir()) {
@@ -635,7 +620,6 @@ public final class TouristSimSystem {
                         s.setWakeUpPos(s.touristPos());
                         s.addVisitedBuilding(buildingId);
                         // 满意值不在此结算，改为每晚晨起结算（见 TouristSimulation.grantHotelNightStay）
-                        Log.info(TAG, "[Tourist] {} (sim) checked into hotel {}", shortId(s.getTouristId()), shortId(buildingId));
                     }
                     s.setCommuteTarget(null);
                     s.setTargetBuildingId(null);
@@ -709,8 +693,6 @@ public final class TouristSimSystem {
             TouristSpotManager.getActive().leaveAllQueues(buildingId, s.getTouristId());
             // 放弃也算「逛过」：本次停留不再尝试该建筑（与实体一致）
             s.addVisitedBuilding(buildingId);
-            Log.info(TAG, "[Tourist] {} (sim) abandoned queue at {} (wait timeout), re-planning",
-                    s.getTouristName(), shortId(buildingId));
         }
         s.setQueueSpotIndex(-1);
         s.setInteractTicksLeft(0);
@@ -733,9 +715,6 @@ public final class TouristSimSystem {
                 default -> TouristSimulation.performServiceInteraction(level, s, buildingId, colonyId);
             };
             if (result != null) {
-                Log.info(TAG, "[Tourist] {} (sim) {} at {} '{}' → bars {}/{}/{}, energy {}",
-                        s.getTouristName(), result.whatHappened(), shortId(buildingId), category,
-                        s.getComfortSat(), s.getMagicSat(), s.getWonderSat(), s.getEnergy());
                 // 与实体路径一致：交互记入行程（买不起记「逛了一圈什么也没买」）
                 String bldType = TouristSimulation.getBuildingTypeId(level, buildingId);
                 var bldCfg = TouristSimulation.getConfig(level, buildingId);
@@ -744,9 +723,6 @@ public final class TouristSimSystem {
                 TouristSimulation.addVisitMemory(s, bldType, bldName, category,
                         level.getGameTime(), result.comfortDelta(), result.magicDelta(), result.wonderDelta(),
                         result.energyDelta(), result.whatHappened());
-            } else {
-                Log.info(TAG, "[Tourist] {} (sim) nothing buyable at {} '{}'",
-                        s.getTouristName(), shortId(buildingId), category);
             }
             s.addVisitedBuilding(buildingId);
         }
@@ -903,7 +879,6 @@ public final class TouristSimSystem {
         s.setHotelCheckinTime(s.simTick());
         s.setWakeUpPos(s.touristPos());
         s.addVisitedBuilding(buildingId);
-        Log.info(TAG, "[Tourist] {} (快进夜) checked into hotel {}", shortId(s.getTouristId()), shortId(buildingId));
     }
 
     /** 住店客旅店是否仍有效（镜像 routeToOwnHotel 校验）。 */
@@ -917,51 +892,49 @@ public final class TouristSimSystem {
     // ── Departure ──
 
     private void checkDeparture(ServerLevel level, TouristShadow s) {
-        try (var span = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tourist.sim.check_departure")) {
-        UUID hotel = s.getCheckedInBuildingId();
-        long dayTime = level.getOverworldClockTime() % 24000;
-        // 离场/清场只在 18000-24000 窗口（与实体路径一致，sim 不再 14000 起提前清人）
-        boolean inDepartureWindow = dayTime >= TouristSpawnSystem.TOURIST_DEPARTURE_WINDOW_START
-                && dayTime < TouristSpawnSystem.TOURIST_DEPARTURE_WINDOW_END;
+    UUID hotel = s.getCheckedInBuildingId();
+    long dayTime = level.getOverworldClockTime() % 24000;
+    // 离场/清场只在 18000-24000 窗口（与实体路径一致，sim 不再 14000 起提前清人）
+    boolean inDepartureWindow = dayTime >= TouristSpawnSystem.TOURIST_DEPARTURE_WINDOW_START
+            && dayTime < TouristSpawnSystem.TOURIST_DEPARTURE_WINDOW_END;
 
-        if (hotel != null) {
-            // 住店客：只按停留截止（任意时刻）或满条在离场窗口离场；其余时刻不被清
-            if (level.getGameTime() >= s.getDepartureDeadline()) {
-                depart(level, s);
-            } else if (s.isFullySatisfied() && inDepartureWindow) {
-                depart(level, s);
-            }
-            return;
-        }
-
-        if (s.isFullySatisfied() && s.isMage() && !s.isMageResumeStored()) {
-            storeMageResume(level, s);
-            s.setMageResumeStored(true);
-        }
-
-        boolean isIdle = s.getCommuteTarget() == null && s.getTargetBuildingId() == null;
-        boolean idleTimeout = isIdle && s.simTick() > TouristSpawnSystem.TOURIST_DESPAWN_TIMEOUT_TICKS;
-        // 交互/排队中：不转旅店（routeToHotel 会改 target 打断当前交互），先完成当前交互，
-        // 完成后 decideNext 的夜晚逻辑自会选旅店。
-        boolean interacting = s.getInteractTicksLeft() > 0 || s.getQueueSpotIndex() >= 0;
-
-        // D6 离场（goal.md）：到点 / 满条离场窗口 / 离场窗口无旅店 / idle 超时
-        boolean leave;
+    if (hotel != null) {
+        // 住店客：只按停留截止（任意时刻）或满条在离场窗口离场；其余时刻不被清
         if (level.getGameTime() >= s.getDepartureDeadline()) {
-            leave = true;
-        } else if (s.isFullySatisfied()) {
-            // 满条等离场窗口再离场（白天满条先开心闲逛；14000-18000 不提前清）
-            leave = inDepartureWindow || idleTimeout;
-        } else if (inDepartureWindow) {
-            // 离场窗口 + 未满条：入旅店；无旅店/满 → 离场。交互/排队中先完成交互，不打断。
-            leave = !interacting && !routeToHotel(level, s);
-        } else {
-            leave = idleTimeout;
-        }
-        if (leave) {
+            depart(level, s);
+        } else if (s.isFullySatisfied() && inDepartureWindow) {
             depart(level, s);
         }
-        }
+        return;
+    }
+
+    if (s.isFullySatisfied() && s.isMage() && !s.isMageResumeStored()) {
+        storeMageResume(level, s);
+        s.setMageResumeStored(true);
+    }
+
+    boolean isIdle = s.getCommuteTarget() == null && s.getTargetBuildingId() == null;
+    boolean idleTimeout = isIdle && s.simTick() > TouristSpawnSystem.TOURIST_DESPAWN_TIMEOUT_TICKS;
+    // 交互/排队中：不转旅店（routeToHotel 会改 target 打断当前交互），先完成当前交互，
+    // 完成后 decideNext 的夜晚逻辑自会选旅店。
+    boolean interacting = s.getInteractTicksLeft() > 0 || s.getQueueSpotIndex() >= 0;
+
+    // D6 离场（goal.md）：到点 / 满条离场窗口 / 离场窗口无旅店 / idle 超时
+    boolean leave;
+    if (level.getGameTime() >= s.getDepartureDeadline()) {
+        leave = true;
+    } else if (s.isFullySatisfied()) {
+        // 满条等离场窗口再离场（白天满条先开心闲逛；14000-18000 不提前清）
+        leave = inDepartureWindow || idleTimeout;
+    } else if (inDepartureWindow) {
+        // 离场窗口 + 未满条：入旅店；无旅店/满 → 离场。交互/排队中先完成交互，不打断。
+        leave = !interacting && !routeToHotel(level, s);
+    } else {
+        leave = idleTimeout;
+    }
+    if (leave) {
+        depart(level, s);
+    }
     }
 
     private boolean routeToHotel(ServerLevel level, TouristShadow s) {
@@ -1025,6 +998,9 @@ public final class TouristSimSystem {
         if (s.isMage() && s.isFullySatisfied() && !s.isMageResumeStored()) {
             storeMageResume(level, s);
         }
+        if (s.isFullySatisfied() && s.getColonyId() != null && level.getRandom().nextDouble() < 0.05) {
+            grantBlueprintDrop(level, s.getColonyId(), s.getPosX(), s.getPosY(), s.getPosZ());
+        }
         var touristApi = TouristApiImpl.get();
         if (touristApi != null && s.getColonyId() != null) {
             BarRatio fill = BarRatio.of(s.getComfortSat(), s.getComfortNeed(),
@@ -1032,8 +1008,6 @@ public final class TouristSimSystem {
             touristApi.registerDeparture(s.getTouristId(), s.getColonyId(), fill);
         }
         registry.remove(s.getTouristId());
-        Log.info(TAG, "[Tourist] {} (sim) departed (bars={}/{}/{} energy={})",
-                s.getTouristName(), s.getComfortSat(), s.getMagicSat(), s.getWonderSat(), s.getEnergy());
     }
 
     private void grantExperience(TouristShadow s) {
@@ -1065,6 +1039,15 @@ public final class TouristSimSystem {
                     s.getWorkSpeed(), s.getSpellSpeed(), s.getArmor(),
                     s.getMaxMana(), s.getSkinVariant(), System.currentTimeMillis()));
             s.setMageResumeStored(true);
+        }
+    }
+
+    private static void grantBlueprintDrop(ServerLevel level, UUID colonyId, double x, double y, double z) {
+        ColonyItemBank bank = ColonyItemBank.get(level);
+        ItemKey key = ItemKey.of("wandscape:item_blueprint", null);
+        if (bank == null || !bank.tryAdd(colonyId, key, 1)) {
+            ItemEntity entity = new ItemEntity(level, x, y, z, new ItemStack(Wandscape.ITEM_BLUEPRINT.get()));
+            level.addFreshEntity(entity);
         }
     }
 

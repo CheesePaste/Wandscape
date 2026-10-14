@@ -5,6 +5,7 @@ import com.wsteam.wandscape.content.production.data.RecipeUnlockRequirement;
 import com.wsteam.wandscape.content.production.data.SynthesizeRecipe;
 import com.wsteam.wandscape.content.production.internal.ProductionAffordability;
 import com.wsteam.wandscape.content.element.data.ElementType;
+import com.wsteam.wandscape.foundation.networking.ClientPayloadDispatcher;
 import com.wsteam.wandscape.foundation.util.ItemKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -17,7 +18,6 @@ import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 import java.util.*;
-import java.util.function.Consumer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 /**
@@ -72,8 +72,11 @@ public record WorkstationDataPacket(BlockPos stationPos, ListTag items, ListTag 
             // The client renders locked vs unlocked state locally using the
             // locked_reason NBT.  Server-side re-validation happens in
             // RequestProductionTaskPacket.handleServer() to prevent tampering.
-            boolean unlocked = com.wsteam.wandscape.content.production.internal.RecipeUnlockChecker
+            boolean colonyLevelUnlocked = com.wsteam.wandscape.content.production.internal.RecipeUnlockChecker
                     .isUnlocked(colonyId, r.unlockRequirement());
+            boolean recipeUnlocked = com.wsteam.wandscape.content.production.ProductionRecipeManager
+                    .isSynthesizeUnlocked(colonyId, r.id());
+
             int maxAffordable = ProductionAffordability.computeMaxAffordable(r.cost(), elementMap);
             CompoundTag tag = new CompoundTag();
             tag.putString("id", r.id());
@@ -86,7 +89,10 @@ public record WorkstationDataPacket(BlockPos stationPos, ListTag items, ListTag 
 
             // Determine locked reason before setting max_affordable
             String lockedReason;
-            if (!unlocked) {
+            if (!recipeUnlocked) {
+                lockedReason = "recipe_locked";
+                maxAffordable = 0;
+            } else if (!colonyLevelUnlocked) {
                 lockedReason = "colony";
                 maxAffordable = 0;
             } else if (maxAffordable == 0) {
@@ -181,16 +187,10 @@ public record WorkstationDataPacket(BlockPos stationPos, ListTag items, ListTag 
             RecipeUnlockRequirement unlockRequirement
     ) {}
 
-    private static Consumer<WorkstationDataPacket> clientHandler;
 
-    public static void setClientHandler(Consumer<WorkstationDataPacket> handler) {
-        clientHandler = handler;
-    }
 
     public static void handleClient(WorkstationDataPacket packet) {
-        if (clientHandler != null) {
-            clientHandler.accept(packet);
-        }
+        ClientPayloadDispatcher.dispatch(packet);
     }
 
     static void write(RegistryFriendlyByteBuf buf, WorkstationDataPacket pkt) {

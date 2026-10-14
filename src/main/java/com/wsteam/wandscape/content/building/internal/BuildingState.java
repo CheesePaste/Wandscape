@@ -9,6 +9,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 /**
@@ -33,6 +35,17 @@ public class BuildingState implements BuildingData {
     /** Sticky flag: set once construction work is claimed by an NPC, never reset. */
     private boolean constructionStarted;
     private boolean demolishing;
+    /**
+     * 建材是否已经由系统自动补过一次（{@code ConstructionSupply}）：补上了才置位，
+     * 置位后工地缺料不再自动补产，改由玩家在工地面板点「一键制作」。
+     */
+    private boolean autoSupplyDone;
+    /**
+     * 已从仓库实际扣除、且还没退还的建造材料（材质 id → 数量），由引擎在
+     * {@code request_resource} 提交成功后回填，退还时销账。撤销建造时的退还上限就是这本账：
+     * 未开工（账本为空，材料一分没扣）时按图纸退任何东西都是凭空造物。
+     */
+    private final Map<String, Integer> chargedMaterials = new LinkedHashMap<>();
     private final Deque<WorkItem> taskQueue = new ArrayDeque<>();
     @Nullable
     private Set<BlockPos> patternPositions;
@@ -46,6 +59,14 @@ public class BuildingState implements BuildingData {
     @Nullable
     private UUID currentTaskId;
     private int rotationSteps;
+    /**
+     * 本建筑被委派给的那名法师（NPC UUID）；未委派为 null。
+     *
+     * <p>委派 = 「这名法师只做这座建筑派发的任务，这座建筑的任务也只派给这名法师」，
+     * 规则与读写编排见 {@link BuildingDelegation}。这里只存事实，不判合法性。
+     */
+    @Nullable
+    private UUID delegatedMage;
 
     public BuildingState(UUID buildingId, String buildingTypeId, String category,
                          BlockPos anchor, BoundingBox bounds,
@@ -84,8 +105,36 @@ public class BuildingState implements BuildingData {
     @Override public boolean isStructureIntact() { return structureIntact; }
     @Override public boolean hasEverCompleted() { return hasEverCompleted; }
     @Override public boolean isConstructionStarted() { return constructionStarted; }
+    @Override public boolean isAutoSupplyDone() { return autoSupplyDone; }
     @Nullable public UUID getCurrentTaskId() { return currentTaskId; }
     public Deque<WorkItem> getTaskQueue() { return taskQueue; }
+
+    /** 已扣建材账本（材质 id → 已扣且尚未退还的数量）。 */
+    public Map<String, Integer> getChargedMaterials() { return chargedMaterials; }
+
+    /** 累加本批实际从仓库扣除的建材（同材质合并计数）。 */
+    public void recordChargedMaterials(Map<String, Integer> counts) {
+        if (counts == null) return;
+        counts.forEach((id, amount) -> {
+            if (id != null && amount != null && amount > 0) {
+                chargedMaterials.merge(id, amount, Integer::sum);
+            }
+        });
+    }
+
+    /** 把已退还的部分从账本里销掉，同一笔账不会被退第二次。 */
+    public void deductChargedMaterials(Map<String, Integer> counts) {
+        if (counts == null) return;
+        counts.forEach((id, amount) -> {
+            if (id == null || amount == null || amount <= 0) return;
+            Integer left = chargedMaterials.get(id);
+            if (left == null) return;
+            int remaining = left - amount;
+            if (remaining > 0) chargedMaterials.put(id, remaining);
+            else chargedMaterials.remove(id);
+        });
+    }
+
     public boolean hasWork() {
         return !taskQueue.isEmpty();
     }
@@ -110,8 +159,13 @@ public class BuildingState implements BuildingData {
     public void setStructureIntact(boolean intact) { this.structureIntact = intact; }
     public void setHasEverCompleted(boolean completed) { this.hasEverCompleted = completed; }
     public void setConstructionStarted(boolean started) { this.constructionStarted = started; }
+    public void setAutoSupplyDone(boolean done) { this.autoSupplyDone = done; }
     public void setDemolishing(boolean demolishing) { this.demolishing = demolishing; }
     public void setCurrentTaskId(@Nullable UUID taskId) { this.currentTaskId = taskId; }
     public int getRotationSteps() { return rotationSteps; }
     public void setRotationSteps(int steps) { this.rotationSteps = steps & 3; }
+
+    /** 被委派到本建筑的法师（NPC UUID）；未委派为 null。 */
+    @Nullable public UUID getDelegatedMage() { return delegatedMage; }
+    public void setDelegatedMage(@Nullable UUID mageUuid) { this.delegatedMage = mageUuid; }
 }

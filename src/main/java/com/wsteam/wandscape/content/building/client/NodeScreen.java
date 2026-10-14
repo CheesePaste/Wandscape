@@ -1,15 +1,15 @@
 package com.wsteam.wandscape.content.building.client;
 
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.network.NodeDataPacket;
 import com.wsteam.wandscape.content.building.network.RequestGatherTaskPacket;
 import com.wsteam.wandscape.content.building.network.TaskQueueDataPacket;
 import com.wsteam.wandscape.content.building.network.TaskQueueModifyPacket;
+import com.wsteam.wandscape.content.production.client.QuantityStepper;
 import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.foundation.log.LogCategory;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
-import com.wsteam.wandscape.foundation.ui.component.Slider;
 import com.wsteam.wandscape.foundation.ui.component.TaskQueuePanel;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
@@ -33,7 +33,7 @@ public class NodeScreen extends MedievalScreen {
     private static final int PH = 220;
     private static final int LEFT_PW = 240;
     private static final int QUEUE_PW = 152;
-    private static final int MAX_HARVESTS = 10;
+    private static final int MAX_HARVESTS = 999;
     private static final int INFO_ROWS = 4;
     private static final int INFO_ROW_H = 12;
 
@@ -44,7 +44,7 @@ public class NodeScreen extends MedievalScreen {
 
     private int contentX;
     private int controlY;
-    private Slider slider;
+    private QuantityStepper stepper;
     private MedievalButton submitBtn;
     private TaskQueuePanel taskQueuePanel;
 
@@ -63,11 +63,10 @@ public class NodeScreen extends MedievalScreen {
         this.channelTicks = packet.channelTicks();
         setCreator(packet.creator());
         setBuildingContext(null, packet.nodePos());
-        setTitleBar(com.wsteam.wandscape.foundation.ui.I18n.name(
-                "building.wandscape." + packet.buildingTypeId(), packet.buildingTypeId()));
-        if (slider != null) {
-            slider.setMax(MAX_HARVESTS);
-            slider.setValue(1);
+        setTitleBar(com.wsteam.wandscape.foundation.ui.I18n.buildingName(
+                packet.buildingTypeId(), packet.buildingTypeId()));
+        if (stepper != null) {
+            stepper.setTotalMax(MAX_HARVESTS);
         }
         requestQueueRefresh();
     }
@@ -80,7 +79,7 @@ public class NodeScreen extends MedievalScreen {
                 entries.add(new TaskQueuePanel.Entry(
                         qe.index(), qe.category(), qe.itemOrRecipeId(), qe.quantity(),
                         qe.blueprintId(), qe.summary(), qe.insufficient(), qe.missingElements(),
-                        qe.capacityBlocked()));
+                        qe.capacityBlocked(), qe.sourceType(), qe.sourceId(), qe.sourceName()));
             }
             taskQueuePanel.setEntries(entries);
             taskQueuePanel.setCurrents(toPanelCurrents(packet.currents()));
@@ -96,7 +95,8 @@ public class NodeScreen extends MedievalScreen {
             TaskQueueDataPacket.QueueEntry e = ct.entry();
             result.add(new TaskQueuePanel.CurrentInfo(
                     new TaskQueuePanel.Entry(e.index(), e.category(), e.itemOrRecipeId(),
-                            e.quantity(), e.blueprintId(), e.summary(), false, List.of(), false),
+                            e.quantity(), e.blueprintId(), e.summary(), false, List.of(), false,
+                            e.sourceType(), e.sourceId(), e.sourceName()),
                     ct.stepIndex(), ct.totalSteps(),
                     ct.channelRemainingTicks(), ct.channelTotalTicks(),
                     ct.pending()));
@@ -107,7 +107,7 @@ public class NodeScreen extends MedievalScreen {
     /** Send a REFRESH request to the server to get the current task queue. */
     private void requestQueueRefresh() {
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "refresh", 0));
+        Net.toServer(new TaskQueueModifyPacket(nodePos, "refresh", 0));
     }
 
     private int queueRefreshCounter;
@@ -134,9 +134,12 @@ public class NodeScreen extends MedievalScreen {
 
         controlY = contentY + INFO_ROWS * INFO_ROW_H + 8;
 
-        // Harvest-count slider + publish button
-        slider = new Slider(contentX, controlY, 120, 1, MAX_HARVESTS, 1, v -> {});
-        addRenderableWidget(slider);
+        // Harvest-count quantity stepper + publish button
+        stepper = new QuantityStepper(contentX, controlY);
+        stepper.setTotalMax(MAX_HARVESTS);
+        addRenderableWidget(stepper.slider());
+        addRenderableWidget(stepper.minusBtn());
+        addRenderableWidget(stepper.plusBtn());
 
         submitBtn = new MedievalButton(contentX + contentW - 70, controlY + 4, 70, 18,
                 com.wsteam.wandscape.foundation.ui.I18n.name("gui.wandscape.node.publish_gather", "Publish Gather"),
@@ -149,8 +152,9 @@ public class NodeScreen extends MedievalScreen {
         int queueY = topPos + headerHeight + 4;
         taskQueuePanel = new TaskQueuePanel(queueX, queueY, QUEUE_PW, queuePh);
         taskQueuePanel.setOnDelete(this::onQueueDelete);
-        taskQueuePanel.setOnMoveUp(this::onQueueMoveUp);
-        taskQueuePanel.setOnMoveDown(this::onQueueMoveDown);
+        taskQueuePanel.setOnMoveToTop(this::onQueueMoveToTop);
+        taskQueuePanel.setOnMoveToBottom(this::onQueueMoveToBottom);
+        taskQueuePanel.setOnCancelGroup(this::onQueueCancelGroup);
         addRenderableWidget(taskQueuePanel);
 
         if (nodePos != null && !nodePos.equals(BlockPos.ZERO)) {
@@ -163,25 +167,24 @@ public class NodeScreen extends MedievalScreen {
         int y = topPos + headerHeight + 8;
         drawInfoLine(g, y, i18n("gui.wandscape.node.element", "Element"),
                 i18n("element.wandscape." + element, element));
-        y += INFO_ROW_H;
+        y += INFO_ROW_H + 4;
         drawInfoLine(g, y, i18n("gui.wandscape.node.per_harvest", "Per Harvest"), String.valueOf(amountPerHarvest));
-        y += INFO_ROW_H;
+        y += INFO_ROW_H + 4;
         drawInfoLine(g, y, i18n("gui.wandscape.node.channel", "Channel"),
                 i18n("gui.wandscape.node.channel_ticks", "%s ticks", channelTicks));
-        y += INFO_ROW_H;
 
-        // Live totals below the slider
-        int n = slider != null ? slider.getValue() : 1;
+        // Live totals below the stepper
+        int n = stepper != null ? stepper.getValue() : 1;
         String totals = i18n("gui.wandscape.node.total_line", "Total %1$s",
                 amountPerHarvest * n);
         g.text(Minecraft.getInstance().font, totals,
-                contentX, controlY + 26, MedievalColors.TEXT_MUTED);
+                contentX + 2, controlY + 28, MedievalColors.ACCENT_GOLD);
     }
 
     @Override
     protected void renderForeground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (taskQueuePanel != null) {
-            taskQueuePanel.renderTooltip(g, mouseX, mouseY);
+            taskQueuePanel.extractTooltip(g, mouseX, mouseY);
         }
     }
 
@@ -191,15 +194,19 @@ public class NodeScreen extends MedievalScreen {
 
     private void drawInfoLine(GuiGraphicsExtractor g, int y, String label, String value) {
         var font = Minecraft.getInstance().font;
-        g.text(font, label, contentX, y, MedievalColors.TEXT_WARM_WHITE);
-        g.text(font, value, contentX + 96, y, MedievalColors.TEXT_MUTED);
+        int cardW = LEFT_PW - 20;
+        int cardH = 14;
+        g.fill(contentX, y - 1, contentX + cardW, y - 1 + cardH, 0x1A141A28);
+        g.fill(contentX, y - 1, contentX + 2, y - 1 + cardH, MedievalColors.BORDER_GOLD);
+        g.text(font, label, contentX + 6, y + 2, MedievalColors.TEXT_WARM_WHITE);
+        g.text(font, value, contentX + cardW - font.width(value) - 6, y + 2, MedievalColors.ACCENT_GOLD);
     }
 
     private void onSubmit() {
-        int harvests = slider != null ? slider.getValue() : 1;
+        int harvests = stepper != null ? stepper.getValue() : 1;
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
         Log.debug(LogCategory.BUILDING, "ui", "publish gather x{} at {}", harvests, nodePos);
-        ClientPacketDistributor.sendToServer(new RequestGatherTaskPacket(nodePos, harvests));
+        Net.toServer(new RequestGatherTaskPacket(nodePos, harvests));
         requestQueueRefresh();
     }
 
@@ -208,16 +215,22 @@ public class NodeScreen extends MedievalScreen {
     private void onQueueDelete(int index) {
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
         Log.debug(LogCategory.BUILDING, "ui", "queue delete index={} pos={}", index, nodePos);
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "delete", index));
+        Net.toServer(new TaskQueueModifyPacket(nodePos, "delete", index));
     }
 
-    private void onQueueMoveUp(int index) {
+    private void onQueueMoveToTop(int index) {
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "move_up", index));
+        Net.toServer(new TaskQueueModifyPacket(nodePos, "move_to_top", index));
     }
 
-    private void onQueueMoveDown(int index) {
+    private void onQueueMoveToBottom(int index) {
         if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(nodePos, "move_down", index));
+        Net.toServer(new TaskQueueModifyPacket(nodePos, "move_to_bottom", index));
+    }
+
+    private void onQueueCancelGroup(String sourceType, String sourceId) {
+        if (nodePos == null || nodePos.equals(BlockPos.ZERO)) return;
+        String targetGroup = (sourceType != null ? sourceType : "") + (sourceId != null && !sourceId.isEmpty() ? ":" + sourceId : "");
+        Net.toServer(new TaskQueueModifyPacket(nodePos, "cancel_group", 0, targetGroup));
     }
 }

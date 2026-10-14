@@ -42,7 +42,7 @@ public final class PatchouliCompat {
     }
 
     /**
-     * 在客户端初始化阶段调用（注册原生代码绘制渲染器等）。
+     * 客户端初始化（由 WandscapeClient 调用）。
      */
     public static void initClient() {
         if (!loaded) return;

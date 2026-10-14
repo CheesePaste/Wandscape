@@ -1,9 +1,9 @@
 package com.wsteam.wandscape.foundation.ui.component;
 
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.building.projection.client.BuildingDebugClientState;
 import com.wsteam.wandscape.content.building.projection.network.BuildingActionPacket;
 import com.wsteam.wandscape.content.building.projection.network.BuildingDebugResponsePacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.ReplayProtectedScreen;
 import com.wsteam.wandscape.foundation.ui.animation.MedievalAnimation;
@@ -44,6 +44,8 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
     protected MedievalButton btnRepair;
     protected MedievalButton btnDemolish;
+    /** 建筑委派的「委派」按钮：仅当服务端标记该建筑可委派（工坊三兄弟 / 采集节点）时出现。 */
+    protected MedievalButton btnDelegate;
     protected int actionButtonsX = -1;
     protected int actionButtonsY = -1;
     protected int actionButtonsOffsetX = -1;
@@ -74,6 +76,10 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
             btnRepair.setY(y);
             btnDemolish.setX(x + btnRepair.getWidth() + 4);
             btnDemolish.setY(y);
+            if (btnDelegate != null) {
+                btnDelegate.setX(x - btnRepair.getWidth() - 4);
+                btnDelegate.setY(y);
+            }
         }
     }
 
@@ -118,6 +124,78 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         confirmDialog.open(title, message, onConfirm);
     }
 
+    // ── 建筑委派（Building Delegation）对话框 ──
+    /**
+     * 「委派法师」选择框。由 {@link #onDelegateButtonClicked()} 向服务端索要候选列表，
+     * 服务端回 {@code BuildingDelegateDataPacket} 后经 {@link #applyDelegateData} 打开。
+     * 放在基类：以后任何建筑类别只要服务端标了可委派，按钮与选人框直接复用。
+     */
+    protected final MageDelegateDialog delegateDialog = new MageDelegateDialog();
+
+    /** 已发出「要候选列表」的请求，等回包开框（防止服务端顺带推的数据包乱弹框）。 */
+    private boolean delegatePickerRequested;
+
+    /** 点「委派」：向服务端要当前委派 + 候选法师，回包到达后由 {@link #applyDelegateData} 开框。 */
+    protected void onDelegateButtonClicked() {
+        UUID target = currentBuildingId();
+        if (target == null) return;
+        delegatePickerRequested = true;
+        Net.toServer(new com.wsteam.wandscape.content.building.network.BuildingDelegatePacket(
+                com.wsteam.wandscape.content.building.network.BuildingDelegatePacket.ACTION_PICKER,
+                target, null));
+    }
+
+    /**
+     * 服务端下发的委派数据：校验是当前建筑的、且确实是我们刚点过「委派」要来的，然后打开选择框。
+     * 由客户端路由调用。
+     */
+    public void applyDelegateData(com.wsteam.wandscape.content.building.network.BuildingDelegateDataPacket packet) {
+        if (packet == null || !isBuildingScreen || !delegatePickerRequested) return;
+        UUID target = currentBuildingId();
+        if (target != null && !target.equals(packet.buildingId())) return;
+        delegatePickerRequested = false;
+        this.buildingId = packet.buildingId();
+
+        // 开框前清掉 widget 焦点：点「委派」那一刻，原版 ContainerEventHandler.mouseClicked
+        // 会把 focused 设到这颗按钮上；而模态框是手工渲染、不进 widget 树的，它把之后的点击
+        // 全吞掉，再没人把焦点挪走——按钮就会一直亮着「悬停/聚焦」态（玩家实测的假悬停）。
+        setFocused(null);
+
+        List<MageDelegateDialog.Row> rows = new ArrayList<>();
+        for (var row : packet.candidates()) {
+            rows.add(new MageDelegateDialog.Row(row.mageUuid(), row.name(), row.state(),
+                    row.delegatedBuilding(), row.delegatedBuildingName()));
+        }
+        delegateDialog.open(packet.buildingId(), packet.currentMageUuid() != null, rows,
+                this::onDelegateMagePicked, this::onDelegateCleared);
+    }
+
+    private void onDelegateMagePicked(MageDelegateDialog.Row row) {
+        UUID target = currentBuildingId();
+        if (target == null || row == null) return;
+        Net.toServer(new com.wsteam.wandscape.content.building.network.BuildingDelegatePacket(
+                com.wsteam.wandscape.content.building.network.BuildingDelegatePacket.ACTION_SET,
+                target, row.mageUuid()));
+        showFeedback(I18n.name("gui.wandscape.delegate.done", "已委派 %s 负责本建筑", row.name()),
+                MedievalColors.SUCCESS_GREEN);
+    }
+
+    private void onDelegateCleared() {
+        UUID target = currentBuildingId();
+        if (target == null) return;
+        Net.toServer(new com.wsteam.wandscape.content.building.network.BuildingDelegatePacket(
+                com.wsteam.wandscape.content.building.network.BuildingDelegatePacket.ACTION_CLEAR,
+                target, null));
+        showFeedback(I18n.name("gui.wandscape.delegate.cleared", "已取消委派"), MedievalColors.SUCCESS_GREEN);
+    }
+
+    /** 当前建筑 id：优先取服务端快照，其次本地上下文（节点屏只有坐标、无可委派按钮也不受影响）。 */
+    @Nullable
+    protected UUID currentBuildingId() {
+        if (buildingData != null && buildingData.buildingId() != null) return buildingData.buildingId();
+        return buildingId;
+    }
+
     // ── Building creator footer ──
     /** Vertical space reserved at the bottom for the creator label (subclasses use it in layout math). */
     protected static final int CREATOR_FOOTER_H = 24;
@@ -139,7 +217,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
     // ── Built-in close button ──
     protected boolean showCloseButton;
-    protected int closeBtnX, closeBtnY, closeBtnW = 18, closeBtnH = 14;
+    protected int closeBtnX, closeBtnY, closeBtnW = 14, closeBtnH = 14;
     protected int closeBtnState;
 
     // ── Built-in help button & document ──
@@ -147,11 +225,11 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     protected String helpDocumentPath;
     protected HelpButton helpButton;
 
-    // ── Glass panel gradient (Dark opaque medieval theme) ──
-    private static final int GLASS_TOP       = 0xF5261A10;
-    private static final int GLASS_BOTTOM    = 0xF5120804;
-    private static final int GLASS_BOX_TOP    = 0xDD3A2818;
-    private static final int GLASS_BOX_BOTTOM = 0xDD1E100A;
+    // ── Glass panel gradient (Dark celestial obsidian slate) ──
+    private static final int GLASS_TOP       = 0xF2161A26;
+    private static final int GLASS_BOTTOM    = 0xF40D0F16;
+    private static final int GLASS_BOX_TOP    = 0xEE1E2332;
+    private static final int GLASS_BOX_BOTTOM = 0xEE121520;
 
     // ── Transient feedback toast (drawn over the screen, does not resize the panel) ──
     private static final long FEEDBACK_DURATION_MS = 3000L;
@@ -203,7 +281,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
                 }
             }
             if (this.buildingData == null && this.buildingPos != null) {
-                net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
+                Net.toServer(
                         new com.wsteam.wandscape.content.building.projection.network.BuildingDebugRequestPacket(this.buildingPos));
             }
             initBuildingActionButtons();
@@ -218,12 +296,13 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        int keyCode = event.key();
-        int scanCode = event.scancode();
-        int modifiers = event.modifiers();
         // Confirm dialog open: swallow everything (Esc cancel / Enter confirm handled inside).
         if (confirmDialog.isOpen()) {
             return confirmDialog.keyPressed(event);
+        }
+        // Delegate picker open: likewise modal
+        if (delegateDialog.isOpen()) {
+            return delegateDialog.keyPressed(event);
         }
         // Let a focused text box consume the key first (typing letters incl. H);
         // only open the help document when H is pressed outside any edit box.
@@ -241,6 +320,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        extractBackground(g, mouseX, mouseY, partialTick);
 
         if (titleBarText != null) {
             renderMinimalHeader(g);
@@ -260,12 +340,12 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
         animations.removeIf(MedievalAnimation::isComplete);
         for (MedievalAnimation a : animations) {
-            a.render(g, mouseX, mouseY, partialTick);
+            a.extractRenderState(g, mouseX, mouseY, partialTick);
         }
 
         renderCreatorFooter(g);
         renderFeedback(g);
-        if (!confirmDialog.isOpen()) {
+        if (!confirmDialog.isOpen() && !delegateDialog.isOpen()) {
             renderForeground(g, mouseX, mouseY, partialTick);
             if (isBuildingScreen && buildingData != null) {
                 renderBuildingHeaderTooltips(g, mouseX, mouseY);
@@ -274,6 +354,9 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
         if (confirmDialog.isOpen()) {
             confirmDialog.render(g, width, height, mouseX, mouseY);
+        }
+        if (delegateDialog.isOpen()) {
+            delegateDialog.render(g, width, height, mouseX, mouseY);
         }
     }
 
@@ -297,8 +380,8 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         int x = (this.width - w) / 2;
         int y = Math.max(6, topPos - h - 3);
 
-        // Dark medieval box with colored glow border
-        g.fillGradient(x, y, x + w, y + h, 0xEE2A1C14, 0xEE120804);
+        // Dark celestial box with colored glow border
+        g.fillGradient(x, y, x + w, y + h, 0xEE161A26, 0xEE0D0F16);
         int borderCol = (feedbackColor & 0x00FFFFFF) | 0xDD000000;
         g.fill(x, y, x + w, y + 1, borderCol);
         g.fill(x, y + h - 1, x + w, y + h, borderCol);
@@ -318,6 +401,12 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         // Glow border
         drawGlowBorder(g, leftPos, topPos, panelWidth, panelHeight,
                 MedievalColors.BORDER_GOLD);
+        // Corner gold accents
+        int cRiv = MedievalColors.CORNER_DECORATION;
+        g.fill(leftPos + 2, topPos + 2, leftPos + 4, topPos + 4, cRiv);
+        g.fill(leftPos + panelWidth - 4, topPos + 2, leftPos + panelWidth - 2, topPos + 4, cRiv);
+        g.fill(leftPos + 2, topPos + panelHeight - 4, leftPos + 4, topPos + panelHeight - 2, cRiv);
+        g.fill(leftPos + panelWidth - 4, topPos + panelHeight - 4, leftPos + panelWidth - 2, topPos + panelHeight - 2, cRiv);
     }
 
     // ── MINIMAL header ──
@@ -328,17 +417,17 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         int hw = panelWidth - 2;
 
         g.fillGradient(hx, hy, hx + hw, hy + headerHeight,
-                0xFF502870, 0xFF1A0830);
+                0xFF1F2436, 0xFF121520);
 
         // Gold bottom separator — 2-ring glow fade
         int sepY = hy + headerHeight;
         int sc = MedievalColors.BORDER_GOLD;
         g.fill(hx, sepY, hx + hw, sepY + 1, sc);
-        g.fill(hx, sepY + 1, hx + hw, sepY + 2, (sc & 0x00FFFFFF) | 0x66000000);
+        g.fill(hx, sepY + 1, hx + hw, sepY + 2, (sc & 0x00FFFFFF) | 0x44000000);
 
         // Gold left accent — gradient
         g.fillGradient(hx, hy, hx + 3, hy + headerHeight,
-                0xFFD4A840, 0xFF6A4020);
+                MedievalColors.BORDER_GOLD_BRIGHT, MedievalColors.BORDER_GOLD_DARK);
 
         int currentX = hx + titleXOffset;
         if (titleBarText != null) {
@@ -369,7 +458,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
             bx = actionButtonsX;
             by = actionButtonsY;
         } else if (panelWidth >= 400) {
-            // Panels with right task queues (e.g. Workstation/Crafting/Magic/Node):
+            // Panels with right task queues (e.g. Item Workshop/Crafting/Magic/Node):
             // Place directly below the TaskQueuePanel on the right side footer
             bx = leftPos + panelWidth - 12 - (btnW * 2 + gap);
             by = topPos + panelHeight - 20;
@@ -380,24 +469,26 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
             by = topPos + panelHeight - 20;
         }
 
+        // 可点性本身就是「需不需要复原」的信号（active=仍缺方块，变暗=已与蓝图一致），
+        // 不再额外画一条绿色下划线。
         btnRepair = new MedievalButton(bx, by, btnW, btnH,
-                I18n.name("gui.wandscape.building_action.repair", "修复"),
-                this::onBuildingRepairClicked) {
-            @Override
-            protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-                super.extractContents(g, mouseX, mouseY, partialTick);
-                if (visible && active && buildingData != null && buildingData.needsRepair()) {
-                    g.fill(getX() + 2, getY() + height - 3, getX() + width - 2, getY() + height - 2, 0xAA2E7D32);
-                }
-            }
-        };
+                I18n.name("gui.wandscape.building_action.repair", "复原"),
+                this::onBuildingRepairClicked);
 
         btnDemolish = new MedievalButton(bx + btnW + gap, by, btnW, btnH,
                 I18n.name("gui.wandscape.building_action.destroy", "拆除"),
                 this::onBuildingDemolishClicked);
 
+        // 委派按钮：排在「复原」左侧，位置留给所有建筑屏；可见性由服务端标记
+        // （buildingData.delegatable()）在 updateBuildingActionButtons 里决定。
+        btnDelegate = new MedievalButton(bx - btnW - gap, by, btnW, btnH,
+                I18n.name("gui.wandscape.building_action.delegate", "委派"),
+                this::onDelegateButtonClicked);
+        btnDelegate.visible = false;
+
         addRenderableWidget(btnRepair);
         addRenderableWidget(btnDemolish);
+        addRenderableWidget(btnDelegate);
 
         updateBuildingActionButtons();
     }
@@ -407,6 +498,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         if (buildingData == null) {
             btnRepair.visible = false;
             btnDemolish.visible = false;
+            if (btnDelegate != null) btnDelegate.visible = false;
             return;
         }
 
@@ -428,14 +520,20 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
         // 2. Repair / Undo button state
         if (demolishing) {
-            btnRepair.setMessage(I18n.name("gui.wandscape.building_action.repair", "修复"));
+            btnRepair.setMessage(I18n.name("gui.wandscape.building_action.repair", "复原"));
             btnRepair.active = false;
         } else if (underConstruction) {
             btnRepair.setMessage(I18n.name("gui.wandscape.building_action.cancel", "撤销"));
             btnRepair.active = true;
         } else {
-            btnRepair.setMessage(I18n.name("gui.wandscape.building_action.repair", "修复"));
+            btnRepair.setMessage(I18n.name("gui.wandscape.building_action.repair", "复原"));
             btnRepair.active = needsRepair;
+        }
+
+        // 3. 委派按钮：只有服务端标了可委派的建筑（工坊三兄弟/节点，且已建成）才出现；
+        //    delegatable 已含「已完工」，故这里只需再排掉拆除中。
+        if (btnDelegate != null) {
+            btnDelegate.visible = buildingData.delegatable() && !demolishing;
         }
     }
 
@@ -450,9 +548,9 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
             String name = getBuildingDisplayName();
             openConfirmDialog(
                     I18n.name("gui.wandscape.confirm.cancel.title", "确认撤销"),
-                    I18n.name("gui.wandscape.confirm.cancel.msg", "确定要撤销「%s」的建造吗？将清除施工地并返还已分配建材。", name),
+                    I18n.name("gui.wandscape.confirm.cancel.msg", "确定要撤销「%s」的建造吗？已建部分将一并清除，只退还未开工或未建成部分的建材。", name),
                     () -> {
-                        ClientPacketDistributor.sendToServer(new BuildingActionPacket(cancelId, "cancel"));
+                        Net.toServer(new BuildingActionPacket(cancelId, "cancel"));
                         this.onClose();
                     }
             );
@@ -460,8 +558,8 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         }
 
         if (buildingData.needsRepair() && !buildingData.demolishing()) {
-            ClientPacketDistributor.sendToServer(new BuildingActionPacket(targetId, "repair"));
-            showFeedback(I18n.name("gui.wandscape.building_action.repair_sent", "已下发修复任务"), MedievalColors.SUCCESS_GREEN);
+            Net.toServer(new BuildingActionPacket(targetId, "repair"));
+            showFeedback(I18n.name("gui.wandscape.building_action.repair_sent", "已下发复原任务"), MedievalColors.SUCCESS_GREEN);
         }
     }
 
@@ -475,9 +573,9 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         String name = getBuildingDisplayName();
         openConfirmDialog(
                 I18n.name("gui.wandscape.confirm.demolish.title", "确认拆除"),
-                I18n.name("gui.wandscape.confirm.demolish.msg", "确定要拆除「%s」吗？已下发的工作将中断，部分建材将返还。", name),
+                I18n.name("gui.wandscape.confirm.demolish.msg", "确定要拆除「%s」吗？已下发的工作将中断，拆除不再返还任何建材。", name),
                 () -> {
-                    ClientPacketDistributor.sendToServer(new BuildingActionPacket(destroyId, "destroy"));
+                    Net.toServer(new BuildingActionPacket(destroyId, "destroy"));
                     this.onClose();
                 }
         );
@@ -490,7 +588,7 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
         if (titleBarText != null) {
             return titleBarText.getString();
         }
-        return "建筑";
+        return I18n.name("gui.wandscape.common.building", "建筑").getString();
     }
 
     protected void renderBuildingHeaderInfo(GuiGraphicsExtractor g, int hx, int hy, int hw, int statusBadgeStartX) {
@@ -571,83 +669,106 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
         if (isInRect(mouseX, mouseY, statusBadgeX, statusBadgeY, statusBadgeW, statusBadgeH)) {
             List<Component> tooltip = new ArrayList<>();
-            tooltip.add(Component.literal("§6" + getBuildingDisplayName() + " §7(" + buildingData.category() + ")"));
+            // 分类走 category.wandscape.<id>（创造扫描器同一套键），缺键时退回原始 id。
+            String category = buildingData.category();
+            tooltip.add(Component.literal("§6" + getBuildingDisplayName() + " §7("
+                    + I18n.name("category.wandscape." + category, category).getString() + ")"));
             tooltip.add(getStatusTooltip(buildingData));
             g.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
             return;
         }
 
         if (comfortIconW > 0 && isInRect(mouseX, mouseY, comfortIconX, comfortIconY, comfortIconW, comfortIconH)) {
-            g.setTooltipForNextFrame(font, Component.literal("§d舒适度: " + buildingData.comfort()), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_stat.comfort_tip",
+                    "§d舒适值: %s", buildingData.comfort()), mouseX, mouseY);
             return;
         }
         if (magicIconW > 0 && isInRect(mouseX, mouseY, magicIconX, magicIconY, magicIconW, magicIconH)) {
-            g.setTooltipForNextFrame(font, Component.literal("§9魔力: " + buildingData.magic()), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_stat.magic_tip",
+                    "§9魔法值: %s", buildingData.magic()), mouseX, mouseY);
             return;
         }
         if (wonderIconW > 0 && isInRect(mouseX, mouseY, wonderIconX, wonderIconY, wonderIconW, wonderIconH)) {
-            g.setTooltipForNextFrame(font, Component.literal("§e奇迹度: " + buildingData.wonder()), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_stat.wonder_tip",
+                    "§e奇观值: %s", buildingData.wonder()), mouseX, mouseY);
             return;
         }
 
         if (btnRepair != null && btnRepair.visible && btnRepair.isHoveredOrFocused()) {
             if (buildingData.demolishing()) {
-                g.setTooltipForNextFrame(font, Component.literal("建筑正在拆除中"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_action.repair_demolishing",
+                        "建筑正在拆除中"), mouseX, mouseY);
             } else if (buildingData.underConstruction()) {
-                g.setTooltipForNextFrame(font, Component.literal("撤销建造施工并返还建材"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_action.repair_cancel_construction",
+                        "撤销建造施工并退还尚未建成的建材"), mouseX, mouseY);
             } else if (!btnRepair.active) {
-                g.setTooltipForNextFrame(font, Component.literal("建筑结构完好，无需维修"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_action.repair_not_needed",
+                        "建筑与蓝图一致，无需复原"), mouseX, mouseY);
             } else {
-                g.setTooltipForNextFrame(font, Component.literal("下发修复任务以恢复受损方块"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_action.repair_send",
+                        "下发复原任务，把建筑还原为蓝图原样"), mouseX, mouseY);
             }
             return;
         }
 
         if (btnDemolish != null && btnDemolish.visible && btnDemolish.isHoveredOrFocused()) {
             if (buildingData.demolishing()) {
-                g.setTooltipForNextFrame(font, Component.literal("拆除任务执行中..."), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_action.demolish_running",
+                        "拆除任务执行中..."), mouseX, mouseY);
             } else {
-                g.setTooltipForNextFrame(font, Component.literal("拆除该建筑并返还建材（需确认）"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_action.demolish_send",
+                        "拆除该建筑并返还建材（需确认）"), mouseX, mouseY);
+            }
+            return;
+        }
+
+        if (btnDelegate != null && btnDelegate.visible && btnDelegate.isHoveredOrFocused()) {
+            String delegateName = buildingData.delegatedMageName();
+            if (delegateName != null && !delegateName.isEmpty()) {
+                g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_action.delegate_set",
+                        "已委派: %s（只做本建筑的任务）", delegateName), mouseX, mouseY);
+            } else {
+                g.setTooltipForNextFrame(font, I18n.name("gui.wandscape.building_action.delegate_unset",
+                        "选择一名法师专职本建筑：它只接本建筑的任务，本建筑的任务也只派给它"), mouseX, mouseY);
             }
             return;
         }
     }
 
-    protected static Component getStatusBadgeText(BuildingDebugResponsePacket data) {
+    /** 建筑状态徽标文案；容器屏（仓库）也复用，故为 public。 */
+    public static Component getStatusBadgeText(BuildingDebugResponsePacket data) {
         if (data.demolishing()) return I18n.name("gui.wandscape.building_status.demolishing", "拆除中");
         if (data.underConstruction()) {
             return data.constructionStarted()
                     ? I18n.name("gui.wandscape.building_status.under_construction", "施工中")
                     : I18n.name("gui.wandscape.building_status.waiting_materials", "等待材料");
         }
-        if (data.needsRepair()) {
-            return I18n.name("gui.wandscape.building_status.needs_repair", "受损需修");
-        }
-        return I18n.name("gui.wandscape.building_status.ok", "正常运转");
+        return I18n.name("gui.wandscape.building_status.ok", "已建成");
     }
 
-    protected static int getStatusBadgeColor(BuildingDebugResponsePacket data) {
-        if (data.demolishing()) return 0xFFFF6666;
+    /** 建筑状态徽标配色；容器屏（仓库）也复用，故为 public。 */
+    public static int getStatusBadgeColor(BuildingDebugResponsePacket data) {
+        if (data.demolishing()) return 0xFFEF5350;
         if (data.underConstruction()) {
-            return data.constructionStarted() ? 0xFF88AAFF : 0xFFFFCC66;
+            return data.constructionStarted() ? 0xFF42A5F5 : 0xFFFFA726;
         }
-        if (data.needsRepair()) return 0xFFFF9944;
-        return 0xFF88CC88;
+        return 0xFF66BB6A;
     }
 
-    protected static Component getStatusTooltip(BuildingDebugResponsePacket data) {
+    /** 建筑状态悬停提示；容器屏（仓库）也复用，故为 public。 */
+    public static Component getStatusTooltip(BuildingDebugResponsePacket data) {
         if (data.demolishing()) {
-            return Component.literal("§c状态: 正在拆除中，NPC 正在清理结构方块。");
+            return I18n.name("gui.wandscape.building_status_tip.demolishing",
+                    "§c状态: 正在拆除中，NPC 正在清理结构方块。");
         }
         if (data.underConstruction()) {
             return data.constructionStarted()
-                    ? Component.literal("§b状态: 施工中，NPC 正在搬运材料与砌筑。")
-                    : Component.literal("§e状态: 等待材料中，仓库备齐建材后方可动工。");
+                    ? I18n.name("gui.wandscape.building_status_tip.under_construction",
+                            "§b状态: 施工中，NPC 正在搬运材料与砌筑。")
+                    : I18n.name("gui.wandscape.building_status_tip.waiting_materials",
+                            "§e状态: 等待材料中，仓库备齐建材后方可动工。");
         }
-        if (data.needsRepair()) {
-            return Component.literal("§6状态: 结构部分受损，点击下方「修复」按钮下发维修任务。");
-        }
-        return Component.literal("§a状态: 正常运作，结构完好。");
+        return I18n.name("gui.wandscape.building_status_tip.ok", "§a状态: 已建成。");
     }
 
     // ── Close button ──
@@ -664,18 +785,46 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
         // Confirm dialog open: it consumes all clicks, blocking the screen behind.
+        // 两个模态框都手工接管输入：顺手清焦点，免得下层按钮一直显示「悬停/聚焦」态
+        // （见 applyDelegateData 的说明）。
         if (confirmDialog.isOpen()) {
+            setFocused(null);
             return confirmDialog.mouseClicked(event, doubleClick);
         }
-        if (button == 0 && isCloseHit(mouseX, mouseY)) {
+        if (delegateDialog.isOpen()) {
+            setFocused(null);
+            return delegateDialog.mouseClicked(event, doubleClick);
+        }
+        if (event.button() == 0 && isCloseHit(event.x(), event.y())) {
             this.onClose();
             return true;
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (delegateDialog.isOpen()) {
+            return delegateDialog.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+        if (delegateDialog.isOpen()) {
+            return delegateDialog.mouseDragged(event, dragX, dragY);
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        if (delegateDialog.isOpen()) {
+            return delegateDialog.mouseReleased(event);
+        }
+        return super.mouseReleased(event);
     }
 
     // ── Drawing helpers ──
@@ -709,10 +858,10 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
             drawGlowBorder(g, x, y, w, h, MedievalColors.BORDER_GOLD);
         } else if (hovered) {
             g.fillGradient(x, y, x + w, y + h,
-                    MedievalColors.BUTTON_BG_HOVER, MedievalColors.PANEL_TITLE_BG);
-            drawGlowBorder(g, x, y, w, h, MedievalColors.BORDER_GOLD_DARK);
+                    MedievalColors.BUTTON_BG_HOVER, 0xF6181C28);
+            drawGlowBorder(g, x, y, w, h, MedievalColors.BORDER_GOLD_BRIGHT);
         } else {
-            g.fillGradient(x, y, x + w, y + h, 0x992A1E18, 0x991A0E08);
+            g.fillGradient(x, y, x + w, y + h, 0x99181C28, 0x9910121A);
             g.fill(x, y, x + w, y + 1, MedievalColors.BORDER_GOLD_DARK);
             g.fill(x, y + h - 1, x + w, y + h, MedievalColors.BORDER_GOLD_DARK);
             g.fill(x, y, x + 1, y + h, MedievalColors.BORDER_GOLD_DARK);
@@ -721,12 +870,17 @@ public abstract class MedievalScreen extends Screen implements ReplayProtectedSc
     }
 
     /** Inset dark field with subtle inner shadow. */
-    protected static void drawInsetField(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        g.fillGradient(x, y, x + w, y + h, 0x44000000, 0x33000000);
-        g.fill(x, y, x + w, y + 1, 0x55000000);
-        g.fill(x, y, x + 1, y + h, 0x55000000);
-        g.fill(x, y + h - 1, x + w, y + h, 0x22FFFFFF);
-        g.fill(x + w - 1, y, x + w, y + h, 0x22FFFFFF);
+    public static void drawInsetField(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.fillGradient(x, y, x + w, y + h, 0x66080A12, 0x7705070C);
+        g.fill(x, y, x + w, y + 1, 0x66000000);
+        g.fill(x, y, x + 1, y + h, 0x66000000);
+        g.fill(x, y + h - 1, x + w, y + h, 0x1AFFFFFF);
+        g.fill(x + w - 1, y, x + w, y + h, 0x1AFFFFFF);
+        // Outer 1px frame
+        g.fill(x, y, x + w, y + 1, 0x333A445C);
+        g.fill(x, y + h - 1, x + w, y + h, 0x333A445C);
+        g.fill(x, y, x + 1, y + h, 0x333A445C);
+        g.fill(x + w - 1, y, x + w, y + h, 0x333A445C);
     }
 
     protected static boolean isInRect(double mx, double my, int x, int y, int w, int h) {

@@ -6,15 +6,18 @@ import com.google.gson.JsonPrimitive;
 import com.wsteam.wandscape.content.building.data.BlockOffset;
 import com.wsteam.wandscape.content.building.data.BuildingConfig;
 import com.wsteam.wandscape.content.building.source.BuildingTaskSource;
+import com.wsteam.wandscape.content.production.ProductionBatches;
 import com.wsteam.wandscape.content.building.projection.BuildingRotation;
 import com.wsteam.wandscape.api.BuildingApi;
 import com.wsteam.wandscape.content.building.data.BuildingData;
+import com.wsteam.wandscape.foundation.util.BlockIds;
 import com.wsteam.wandscape.foundation.util.ItemKey;
 import com.wsteam.wandscape.foundation.util.BalanceValues;
 import com.wsteam.wandscape.content.building.data.WorkItem;
 import com.wsteam.wandscape.content.building.event.BuildingPlacedEvent;
 import com.wsteam.wandscape.content.building.event.BuildingRemovedEvent;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.registry.WandscapeConstants;
 import com.wsteam.wandscape.content.warehouse.ColonyItemBank;
 import net.minecraft.core.BlockPos;
@@ -251,7 +254,9 @@ public class BuildingApiImpl implements BuildingApi {
         if (sd == null) return null;
         BuildingState state = sd.getBuilding(buildingId);
         if (state == null || state.isDemolishing() || !isProtectedLast(state)) return null;
-        return Component.literal("这是最后一座同类建筑，必须保留至少一座以维持殖民地运转");
+        return com.wsteam.wandscape.foundation.ui.I18n.name(
+                "message.wandscape.building.demolish_blocked_last_one",
+                "这是最后一座同类建筑，必须保留至少一座以维持殖民地运转");
     }
 
     @Override
@@ -276,16 +281,10 @@ public class BuildingApiImpl implements BuildingApi {
         // doesn't keep working on a structure that's being torn down (undo/destroy).
         BuildingTaskSource.cancelBuildingTasks(buildingId);
 
-        // Cancel any auto-synthesis tasks if the building was still under construction
+        // Cancel any workstation synthesis tasks dedicated to this building if still under construction
         if (!state.hasEverCompleted()) {
-            BuildingConfig config = BuildingConfigLoader.getInstance().get(state.getBuildingTypeId());
-            if (config != null) {
-                Map<String, Integer> materialCounts = EnqueueHelper.computeMaterialCounts(config);
-                if (!materialCounts.isEmpty()) {
-                    com.wsteam.wandscape.content.warehouse.system.ResourceSupplySystem.cancelAutoSynthesize(
-                            state.getColonyId(), materialCounts, com.wsteam.wandscape.content.task.ecs.World.getActive());
-                }
-            }
+            com.wsteam.wandscape.content.warehouse.system.ResourceSupplySystem.cancelTasksForSource(
+                    state.getColonyId(), "building", buildingId.toString(), com.wsteam.wandscape.content.task.ecs.World.getActive());
         }
 
         // Mark building for demolition and clear any pending work. Also flip
@@ -308,8 +307,7 @@ public class BuildingApiImpl implements BuildingApi {
 
         int rotationSteps = state.getRotationSteps();
         java.util.List<BlockOffset> pattern =
-                BuildingRotation.rotateOffsets(
-                        config.pattern(), rotationSteps);
+                BuildingRotation.rotateOffsets(config.pattern(), rotationSteps);
 
         JsonArray offsets = new JsonArray();
         for (var offset : pattern) {
@@ -324,9 +322,6 @@ public class BuildingApiImpl implements BuildingApi {
         WorkItem demolishWork = new WorkItem("build:demolish_structure", params, DEMOLISH_PRIORITY);
         state.getTaskQueue().addLast(demolishWork);
         sd.setDirty();
-
-        Log.info(TAG, "[Demolish] Building {} ({}) at {} — demolition enqueued",
-                state.getBuildingTypeId(), buildingId, state.getAnchor());
     }
 
     @Override
@@ -363,23 +358,19 @@ public class BuildingApiImpl implements BuildingApi {
         BuildingTaskSource.cancelBuildingTasks(buildingId);
         state.getTaskQueue().clear();
 
-        // 2. Cancel auto-synthesized workstation tasks spawned for this building
-        if (config != null) {
-            Map<String, Integer> materialCounts = EnqueueHelper.computeMaterialCounts(config);
-            if (!materialCounts.isEmpty()) {
-                com.wsteam.wandscape.content.warehouse.system.ResourceSupplySystem.cancelAutoSynthesize(
-                        colonyId, materialCounts, world);
-            }
-        }
+        // 2. Cancel workstation synthesis tasks spawned for this building
+        com.wsteam.wandscape.content.warehouse.system.ResourceSupplySystem.cancelTasksForSource(
+                colonyId, "building", buildingId.toString(), world);
 
+        // 退款只看账本：材料真正被扣过才退，且每项不超过已扣数量。未开工（或首建免费）
+        // 时账本为空，退任何东西都是凭空造物——这条是撤销不刷物品的唯一保证。
+        refundUnplacedMaterials(state);
+
+        // 已开工 → 拆除清场（已建的方块不清扫掉落物，那部分建材就此消耗，不退）；
+        // 未开工 → 一个方块都没有，直接摘除登记。
         if (state.isConstructionStarted()) {
-            // Construction started → materials were charged to the warehouse in one
-            // bulk commit at construction start, so refund the full material cost,
-            // then demolish whatever has been built.
-            refundUnplacedMaterials(state);
             demolishBuilding(buildingId);
         } else {
-            // Not started → nothing was consumed; just drop the pending building.
             unregisterState(state);
         }
         sd.setDirty();
@@ -387,18 +378,37 @@ public class BuildingApiImpl implements BuildingApi {
     }
 
     /**
+     * 记录一笔实际从仓库扣除的建造材料（引擎在 {@code request_resource} 提交成功后回调）。
+     * 这本账是撤销时退还的唯一依据与上限——没有它，未开工的建筑撤销时也会按图纸全额返还，
+     * 等于凭空造物（材料一分没扣过）。
+     */
+    public void recordChargedMaterials(UUID buildingId, Map<String, Integer> counts) {
+        if (counts == null || counts.isEmpty()) return;
+        BuildingSavedData sd = getSavedData();
+        if (sd == null) return;
+        BuildingState state = sd.getBuilding(buildingId);
+        if (state == null) return;
+        state.recordChargedMaterials(counts);
+        sd.setDirty();
+    }
+
+    /**
      * Return the material cost of the blocks that were NOT yet placed to the colony
-     * warehouse. Blocks that WERE placed are refunded physically by the demolition's
-     * salvage flow (each broken block drops back as items), so refunding the full
-     * blueprint cost here would double-count and mint items. The offsets that are
-     * still missing / mismatched are detected via
-     * {@link BuildCompleteListener#findDamagedBlocks} — the same data the
-     * {@code build:place_structure} request_resource step consumed, minus the
-     * already-placed offsets.
+     * warehouse, capped by what was actually charged ({@link BuildingState#getChargedMaterials()}):
+     * per material it refunds {@code min(unbuilt demand, still-charged amount)}.
+     *
+     * <p>账本为空（从未开工，或首建免费）时一分不退——材料没被扣过，退出来就是凭空造物。
+     * Blocks that WERE placed are not refunded either: demolition does not drop salvage
+     * items, so their materials stay consumed. The offsets that are still missing /
+     * mismatched are detected via {@link BuildCompleteListener#findDamagedBlocks} — the
+     * same data the {@code build:place_structure} request_resource step consumed, minus
+     * the already-placed offsets.
      */
     private void refundUnplacedMaterials(BuildingState state) {
         UUID colonyId = state.getColonyId();
         if (colonyId == null) return;
+        Map<String, Integer> charged = state.getChargedMaterials();
+        if (charged.isEmpty()) return;
         BuildingConfig config = BuildingConfigLoader.getInstance().get(state.getBuildingTypeId());
         if (config == null) return;
         Level level = getServerLevel();
@@ -414,13 +424,17 @@ public class BuildingApiImpl implements BuildingApi {
         if (counts.isEmpty()) return;
 
         int total = 0;
+        Map<String, Integer> refunded = new LinkedHashMap<>();
         for (var entry : counts.entrySet()) {
-            bank.add(colonyId, ItemKey.of(entry.getKey(), null), entry.getValue());
-            total += entry.getValue();
+            int refund = Math.min(entry.getValue(), charged.getOrDefault(entry.getKey(), 0));
+            if (refund <= 0) continue;
+            bank.add(colonyId, ItemKey.of(entry.getKey(), null), refund);
+            refunded.merge(entry.getKey(), refund, Integer::sum);
+            total += refund;
         }
-        Log.info(TAG, "[Cancel] Refunded {} unplaced material items ({} types) to colony {} for {} ({})",
-                total, counts.size(), colonyId.toString().substring(0, 8),
-                state.getBuildingTypeId(), state.getBuildingId().toString().substring(0, 8));
+        if (total <= 0) return;
+        // 销账：同一笔建材不会被退第二次。
+        state.deductChargedMaterials(refunded);
     }
 
     /**
@@ -445,7 +459,7 @@ public class BuildingApiImpl implements BuildingApi {
         for (int i = 0; i < rotatedPattern.size(); i++) {
             if (!missingKeys.contains(rotatedPattern.get(i).toKey())) continue;
             String blockId = config.blockIdAt(i);
-            String pureId = blockId.replaceAll("\\[.*?\\]", "").trim();
+            String pureId = BlockIds.stripBlockState(blockId);
             if ("minecraft:air".equals(pureId)) continue;
             if (!hasElementMapping.test(pureId)) continue;
             counts.merge(pureId, 1, Integer::sum);
@@ -562,17 +576,20 @@ public class BuildingApiImpl implements BuildingApi {
         }
         if (queue == null) queue = state.getTaskQueue();
 
+        // 超限的生产任务先按 ProductionBatches 拆成 ≤ 上限的多条：一条超大任务（如铺平任务
+        // 触发的 x30000 补料）会把几万 tick 整块锁在一座物品工坊上，共享队列里别的空闲成员
+        // 无活可领。拆开后各站并发各领一批，只有一座站时总时长不变。
+        //
         // Merge a production task into an adjacent same-recipe task at its priority band's
         // tail so restock x1/x2 requests don't flood the queue with consecutive *7/*9
         // entries. A merge consumes no queue slot, so it must run before the capacity check.
         // Band-tail placement means a player task always merges at the top of its band, never
-        // behind lower-priority restock/auto-craft tasks.
-        if (mergeBandTail(queue, work)) {
-            sd.setDirty();
-            return;
+        // behind lower-priority restock/auto-craft tasks. The merge itself is capped (see
+        // mergeBandTail) so it can never glue the batches back into one oversized task.
+        for (WorkItem batch : ProductionBatches.split(work)) {
+            if (mergeBandTail(queue, batch)) continue;
+            insertByPriority(queue, batch);
         }
-
-        insertByPriority(queue, work);
         sd.setDirty();
     }
 
@@ -601,6 +618,10 @@ public class BuildingApiImpl implements BuildingApi {
      * is an adjacent same-recipe production task. Counts and channel ticks sum — executing
      * both requests sequentially is equivalent to the single merged task. Returns true when
      * merged; the incoming task then consumes no queue slot.
+     *
+     * <p>Production merges are additionally capped at {@link ProductionBatches#maxPerBatch()}:
+     * without that guard the merge would immediately glue {@code split}'s batches back into
+     * the single oversized task it just broke up.
      */
     static boolean mergeBandTail(Deque<WorkItem> queue, WorkItem incoming) {
         List<WorkItem> list = new ArrayList<>(queue);
@@ -608,13 +629,11 @@ public class BuildingApiImpl implements BuildingApi {
             WorkItem item = list.get(i);
             if (item.priority() < incoming.priority()) continue;  // below the band, keep scanning
             if (item.priority() > incoming.priority()) break;     // reached a higher band — no band below
-            if (mergeable(incoming, item)) {
+            if (mergeable(incoming, item) && ProductionBatches.mergedWithinLimit(item, incoming)) {
                 WorkItem merged = mergeWork(item, incoming);
                 list.set(i, merged);
                 queue.clear();
                 queue.addAll(list);
-                Log.info(TAG, "enqueueWork: merged {} tasks at building {} — count={}",
-                        merged.blueprintId(), merged.params().get("anchor"), merged.params().get("count"));
                 return true;
             }
             break; // band tail is a different task — no merge, insertion lands after it
@@ -766,6 +785,31 @@ public class BuildingApiImpl implements BuildingApi {
         return new ArrayList<>(queue);
     }
 
+    /**
+     * 发布预检专用：这座建筑**当前可领的活** = 共享组队列 ∪ 自有队列。
+     *
+     * <p>与 {@link #getQueue} 刻意不同（那里的「共享队列优先」是 UI 与索引操作的语义）。拆除
+     * （{@code demolishBuilding}）与复原（{@code BuildingRepairHandler}）的任务进的是**自有队列**，
+     * 只看 {@code getQueue} 会让共享队列类别（workstation/crafting_station/magic_station/node）的
+     * 建筑被判「无活可发布」而永不发布——任务静静躺在队列里，NPC 永不开工。这里把两边并起来看，
+     * 与 {@link #dequeueWorkEligible}「共享队列弹不出就落自有队列」的口径对齐。
+     */
+    public List<WorkItem> getClaimableWork(UUID buildingId) {
+        BuildingSavedData sd = getSavedData();
+        if (sd == null) return List.of();
+
+        BuildingState state = sd.getBuilding(buildingId);
+        if (state == null) return List.of();
+
+        Deque<WorkItem> shared = sharedQueueFor(sd, state);
+        if (shared == null || shared.isEmpty()) return new ArrayList<>(state.getTaskQueue());
+
+        List<WorkItem> all = new ArrayList<>(shared.size() + state.getTaskQueue().size());
+        all.addAll(shared);
+        all.addAll(state.getTaskQueue());
+        return all;
+    }
+
     public boolean removeFromQueue(UUID buildingId, int index) {
         BuildingSavedData sd = getSavedData();
         if (sd == null) {
@@ -788,76 +832,79 @@ public class BuildingApiImpl implements BuildingApi {
 
         // Convert deque to list, remove, then rebuild deque
         java.util.List<WorkItem> list = new ArrayList<>(queue);
-        WorkItem removed = list.remove(index);
+        list.remove(index);
         queue.clear();
         queue.addAll(list);
         sd.setDirty();
-        Log.info(TAG, "removeFromQueue: removed [{}] {} from building {}", index, removed.blueprintId(), buildingId);
         return true;
     }
 
-    public boolean moveUp(UUID buildingId, int index) {
+    public boolean moveToTop(UUID buildingId, int index) {
         BuildingSavedData sd = getSavedData();
         if (sd == null) {
-            Log.warn(TAG, "moveUp: no saved data for {}", buildingId);
+            Log.warn(TAG, "moveToTop: no saved data for {}", buildingId);
             return false;
         }
 
         BuildingState state = sd.getBuilding(buildingId);
         if (state == null) {
-            Log.warn(TAG, "moveUp: building {} not found", buildingId);
+            Log.warn(TAG, "moveToTop: building {} not found", buildingId);
             return false;
         }
 
         Deque<WorkItem> queue = sharedQueueFor(sd, state);
         if (queue == null) queue = state.getTaskQueue();
         if (index <= 0 || index >= queue.size()) {
-            Log.warn(TAG, "moveUp: index {} out of range (size={}) for {}", index, queue.size(), buildingId);
+            Log.warn(TAG, "moveToTop: index {} out of range (size={}) for {}", index, queue.size(), buildingId);
             return false;
         }
 
         java.util.List<WorkItem> list = new ArrayList<>(queue);
-        WorkItem upper = list.get(index - 1);
-        WorkItem lower = list.get(index);
-        java.util.Collections.swap(list, index, index - 1);
+        WorkItem item = list.remove(index);
+        list.add(0, item);
         queue.clear();
         queue.addAll(list);
         sd.setDirty();
-        Log.info(TAG, "moveUp: [{}]{}↔[{}]{} at {}",
-                index - 1, upper.blueprintId(), index, lower.blueprintId(), buildingId);
         return true;
     }
 
-    public boolean moveDown(UUID buildingId, int index) {
+    public boolean moveToBottom(UUID buildingId, int index) {
         BuildingSavedData sd = getSavedData();
         if (sd == null) {
-            Log.warn(TAG, "moveDown: no saved data for {}", buildingId);
+            Log.warn(TAG, "moveToBottom: no saved data for {}", buildingId);
             return false;
         }
 
         BuildingState state = sd.getBuilding(buildingId);
         if (state == null) {
-            Log.warn(TAG, "moveDown: building {} not found", buildingId);
+            Log.warn(TAG, "moveToBottom: building {} not found", buildingId);
             return false;
         }
 
         Deque<WorkItem> queue = sharedQueueFor(sd, state);
         if (queue == null) queue = state.getTaskQueue();
         if (index < 0 || index >= queue.size() - 1) {
-            Log.warn(TAG, "moveDown: index {} out of range (size={}) for {}", index, queue.size(), buildingId);
+            Log.warn(TAG, "moveToBottom: index {} out of range (size={}) for {}", index, queue.size(), buildingId);
             return false;
         }
 
         java.util.List<WorkItem> list = new ArrayList<>(queue);
-        WorkItem upper = list.get(index);
-        WorkItem lower = list.get(index + 1);
-        java.util.Collections.swap(list, index, index + 1);
+        WorkItem item = list.remove(index);
+        list.add(item);
         queue.clear();
         queue.addAll(list);
         sd.setDirty();
-        Log.info(TAG, "moveDown: [{}]{}↔[{}]{} at {}",
-                index, upper.blueprintId(), index + 1, lower.blueprintId(), buildingId);
+        Log.info(TAG, "moveToBottom: [{}] {} moved to bottom at {}",
+                index, item.blueprintId(), buildingId);
         return true;
+    }
+
+    public boolean moveUp(UUID buildingId, int index) {
+        return moveToTop(buildingId, index);
+    }
+
+    public boolean moveDown(UUID buildingId, int index) {
+        return moveToBottom(buildingId, index);
     }
 
     // ---- Placement (unified entry point) ----
@@ -904,7 +951,8 @@ public class BuildingApiImpl implements BuildingApi {
         if (state == null) {
             // Building bounding boxes may overlap freely, but two buildings can never
             // occupy the same world voxel — that is the only thing that fails here.
-            return PlacementResult.fail(Component.literal("该位置与已有建筑方块重叠，不能占用同一格"));
+            return PlacementResult.fail(I18n.name("message.wandscape.building.overlap",
+                    "该位置与已有建筑方块重叠，不能占用同一格"));
         }
 
         UUID colonyId = state.getColonyId();
@@ -932,8 +980,16 @@ public class BuildingApiImpl implements BuildingApi {
 
         enqueueWork(buildingId, workItem);
 
-        Log.info(TAG, "[Placement] '{}' at {} firstFree={} clearBox={}",
-                config.displayName(), anchor, firstFree, clearBox);
+        // 建材缺口就地自动补一次（下成物品工坊的合成任务），补上了才记账。此后这家工地缺料不再自动
+        // 补产，改由玩家在工地面板点「一键制作」——否则玩家删掉自动补的合成任务后，等料任务每
+        // 40 tick 被重扫一次就又补一条，删了又回来。
+        // 首建免费（压根不向仓库要料）与还没归属小镇的市政厅（colonyId 为空）跳过：后者等建镇后
+        // 由缺料重试路径顺延补发一次。
+        if (!firstFree && colonyId != null
+                && ConstructionSupply.craftForBuilding(state, WandscapeConstants.TASK_PRIORITY_AUTO).arranged()) {
+            ConstructionSupply.markDone(sd, state);
+        }
+
         return PlacementResult.ok(buildingId, firstFree);
     }
 
@@ -941,6 +997,28 @@ public class BuildingApiImpl implements BuildingApi {
     public boolean isFirstFreeClaimed(UUID colonyId, String buildingTypeId) {
         BuildingSavedData sd = getSavedData();
         return sd != null && colonyId != null && sd.isFirstFreeClaimed(colonyId, buildingTypeId);
+    }
+
+    /**
+     * 检查建筑所需建材中，当前殖民地仓库库存不足且合成配方尚未解锁的物品列表。
+     */
+    public static List<String> findMissingLockedMaterials(@Nullable UUID colonyId, BuildingConfig config) {
+        if (colonyId == null || config == null) return List.of();
+        var server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return List.of();
+        ColonyItemBank bank = ColonyItemBank.get(server.overworld());
+        if (bank == null) return List.of();
+
+        List<String> missingLocked = new ArrayList<>();
+        for (var entry : EnqueueHelper.computeMaterialCounts(config).entrySet()) {
+            String itemId = entry.getKey();
+            int required = entry.getValue();
+            long available = bank.available(colonyId, ItemKey.of(itemId, null));
+            if (available < required && !com.wsteam.wandscape.content.production.ProductionRecipeManager.isSynthesizeUnlocked(colonyId, itemId)) {
+                missingLocked.add(itemId);
+            }
+        }
+        return missingLocked;
     }
 
     // ---- Helpers ----

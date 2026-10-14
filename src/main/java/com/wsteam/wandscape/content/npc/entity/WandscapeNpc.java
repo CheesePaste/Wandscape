@@ -14,6 +14,7 @@ import com.wsteam.wandscape.content.warehouse.ColonyItemBank;
 // core.component wildcard replaced
 import com.wsteam.wandscape.content.task.ecs.World;
 import com.wsteam.wandscape.content.npc.attributes.NpcAttributes.AttributeType;
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.npc.types.FollowAttackDecision;
 import com.wsteam.wandscape.content.npc.types.FriendlyForce;
 import com.wsteam.wandscape.content.npc.WandscapeAttributes;
@@ -42,6 +43,7 @@ import com.wsteam.wandscape.content.task.runtime.NpcTaskPackage;
 import com.wsteam.wandscape.content.task.runtime.TaskRuntime;
 import com.wsteam.wandscape.content.task.types.GridPos;
 import com.wsteam.wandscape.content.task.types.RitualId;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
@@ -79,7 +81,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
@@ -302,9 +303,9 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     }
 
     /**
-     * 该法师的魔法光束能伤害的目标判定钩子——**友军名单管辖**：友军（玩家 + 玩家侧宠物/守护召唤/
-     * 玩家随从 + 同殖民地 NPC/其铁魔法随从/游客，PVP 开启时玩家侧仅同殖民地计友军，见
-     * {@link #isFriendlyForce}）以外的一切实体都能伤害。与
+     * 该法师的魔法光束能伤害的目标判定钩子——**友军名单管辖**：友军（与本镇互为友军的镇 NPC/
+     * 其铁魔法随从/游客 + 花名册上该镇的玩家及其宠物·守护召唤·随从；PVP 关闭时玩家侧恒友军）以外的
+     * 一切实体都能伤害，见 {@link #isFriendlyForce}。与
      * {@link #isHostileTarget}（主动索敌，仍仅 Enemy）分开：战斗中 NPC 不会主动锁定非敌对
      * 生物，但一旦交战（跟随玩家攻击的目标 / 受击反击 / 守卫对怪），光束/陨石溅射对束内
      * 非友军一律结算伤害。敌对法师等子类覆盖为「非友军 或 生存玩家」，用于实战测试。
@@ -316,10 +317,11 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     }
 
     /**
-     * 目标是否属于本 NPC 所在殖民地的友军名单（派生）：同 {@code colonyId} 的 NPC + 玩家（PVP 开启时
-     * 仅同殖民地玩家）+ 玩家侧宠物/守护召唤/玩家随从 + 同殖民地 NPC 召唤的铁魔法随从 + 同殖民地游客。
-     * 友军不记仇、不受本 NPC 任何攻击伤害——仇恨记录（{@code SelfDefenseHandler}）与伤害判定
-     * （{@link #canBeamHurt} / {@code NpcSpellPowerHandler} 伤害入口）统一走此方法，边界唯一。
+     * 目标是否属于本 NPC 所在殖民地的友军名单（派生）：与本镇互为友军的镇 NPC/其铁魔法随从/游客 +
+     * 花名册上该镇的玩家（OWNER/MANAGER/MEMBER/ALLY 四档一视同仁）及其宠物·守护召唤·随从
+     * （PVP 关闭时玩家侧恒友军）。友军不记仇、不受本 NPC 任何攻击伤害——仇恨记录
+     * （{@code SelfDefenseHandler}）与伤害判定（{@link #canBeamHurt} / {@code NpcSpellPowerHandler}
+     * 伤害入口）统一走此方法，边界唯一。
      */
     public boolean isFriendlyForce(LivingEntity other) {
         return isFriendlyForce(other, colonyId);
@@ -328,12 +330,14 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     /**
      * 目标是否属于指定殖民地的友军名单（静态重载，供自身实例委托与玩家权杖 PvP/误点校验用）。
      * 与实例版本同一套派生规则，只是殖民地显式传入——权限校验处（如敌对权杖拒绝标记盟友）无需
-     * 依赖某个具体 NPC 实例。PVP 开启（{@code Config.PVP}）时玩家侧实体（玩家/其宠物/其召唤物）
-     * 仅同殖民地算友军，殖民地外玩家（含无殖民地玩家）为非友军，可被还手/敌对标记。
+     * 依赖某个具体 NPC 实例。镇际关系按 {@link FriendlyForce#linked}（对称）；PVP 开启
+     * （{@code Config.PVP}）时玩家侧实体（玩家/其宠物/其召唤物）仅当该玩家在**与本镇互为友军的镇**
+     * 花名册上才算友军（四档一视同仁），殖民地外玩家（含无殖民地玩家）为非友军，可被还手/敌对标记。
      */
     public static boolean isFriendlyForce(LivingEntity other, UUID colonyId) {
         FriendlyForce.Classified c = classify(other);
-        if (FriendlyForce.isAlly(colonyId, c.colony(), c.kind(), com.wsteam.wandscape.Config.PVP.get())) {
+        if (FriendlyForce.isAlly(FriendlyForce.singleColony(colonyId), c.colonies(), c.kind(),
+                com.wsteam.wandscape.Config.PVP.get(), ROSTER_LOOKUP)) {
             return true;
         }
         // 庇护名单：被玩家用庇护权杖标记的生物视作盟友（按殖民地名下长期持久化）——
@@ -349,37 +353,74 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     /**
      * 双向友军（vanilla 中立钩子，供第三方魔法模组的索敌/友伤判定用）：
      * 覆盖 {@link LivingEntity#isAlliedTo}，让 Goety 的 {@code MobUtil#areAllies} 与铁魔法的
-     * {@code isFriendlyFireBetween} 在"源头上"就把本殖民地 NPC 视为友军，不必逐模组兼容。
+     * {@code isFriendlyFireBetween} 在「源头上」就把本殖民地 NPC 视为友军，不必逐模组兼容。
      *
-     * <p>与 {@link #isFriendlyForce}（单向、"NPC 永不攻击玩家的防御姿态"）区分：这里是**双向、
-     * 且只豁免本殖民地创始人玩家**的语意，与 Config「误伤保护」一致——其他殖民地的玩家/殖民地
-     * NPC 不豁免，仍可被索敌/误伤（与 PvP 的「跨殖民地敌对」同向）。非殖民地实体（敌对法师等
-     * {@code isColonyNpc()==false}）不覆写 → 走父类原版判定，可被正常交战。
+     * <p>与 {@link #isFriendlyForce} 刻意**不合并**，两者花名册化后的口径差异：
+     * <ul>
+     *   <li>{@code isAlliedTo}：**双向**、受 {@code npc.friendlyFireProtection} 开关约束；玩家分支只认
+     *       **本镇**花名册上的直接成员，不追 {@link FriendlyForce#linked} 跨镇盟友。</li>
+     *   <li>{@code isFriendlyForce}：**单向**（NPC 的防御姿态）、不受该开关约束；覆盖全部实体类别
+     *       （NPC/召唤/宠物/游客/守护），且玩家侧按 {@code linked} 关系判定（含跨镇盟友）。</li>
+     * </ul>
+     *
+     * <p>各档位是否豁免（两处结论一致，四档一视同仁——ALLY 的存在意义就是「仅友军白名单」）：
+     * <ul>
+     *   <li>OWNER：{@code isAlliedTo} 豁免、{@code isFriendlyForce} 豁免。</li>
+     *   <li>MANAGER：两者皆豁免（改造前会被本镇法师当非友军打，本次修复）。</li>
+     *   <li>MEMBER：两者皆豁免（同上）。</li>
+     *   <li>ALLY：两者皆豁免。</li>
+     *   <li>不在花名册（非成员）：两者皆不豁免，仍可被索敌/误伤（与 PvP 的「跨殖民地敌对」同向）。</li>
+     * </ul>
+     *
+     * <p>非殖民地实体（敌对法师等 {@code isColonyNpc()==false}）不覆写 → 走父类原版判定，可被正常交战。
      */
-    @Override
-    protected boolean considersEntityAsAlly(Entity other) {
-        if (!isColonyNpc()) return super.considersEntityAsAlly(other);
+    public boolean colonyAlliedTo(@org.jspecify.annotations.Nullable Entity other) {
+        if (!isColonyNpc()) return false;
         if (other instanceof LivingEntity le) {
             if (le instanceof Player player) {
-                return Config.NPC_FRIENDLY_FIRE_PROTECTION.get()
-                        && player.getUUID().equals(colonyFounder());
+                // 档位：OWNER/MANAGER/MEMBER/ALLY 均豁免；只认本镇花名册，不追跨镇盟友
+                return Config.NPC_FRIENDLY_FIRE_PROTECTION.get() && isRosterMember(player.getUUID());
             }
-            // 非玩家：沿用 PvP 感知的 isFriendlyForce（同殖民地 NPC/其随从/游客/玩家侧宠物·守护召唤/外部注册友军）。
+            // 非玩家：沿用 PvP 感知的 isFriendlyForce（互为友军的镇 NPC/其随从/游客/玩家侧宠物·守护召唤/外部注册友军）。
             return isFriendlyForce(le);
         }
-        return super.considersEntityAsAlly(other);
+        return false;
     }
 
-    /** 本殖民地创建者玩家 UUID（null = 未归属真实殖民地 / 无创始人 / 缺省占位殖民地）。 */
-    private @Nullable UUID colonyFounder() {
-        if (colonyId == null) return null;
+    /**
+     * 该玩家是否在本镇花名册上（OWNER/MANAGER/MEMBER/ALLY 任一档位）。
+     *
+     * <p>降级：API 未装配 / 客户端（无 SavedData）→ false + {@code warnOnce}，即「不额外豁免」，
+     * 与改造前同口径（改造前只认 founder，客户端同样恒 false）。绝不抛。
+     */
+    private boolean isRosterMember(UUID playerId) {
+        if (colonyId == null) return false;
         ColonyApi api = WandscapeApis.getColonyApiSilently();
-        return api != null ? api.getFounder(colonyId) : null;
+        if (api == null) {
+            Log.warnOnce(LogCategory.NPC, "friendly-fire-api-missing",
+                    "ColonyApi unavailable — friendly-fire protection falls back to no exemption");
+            return false;
+        }
+        try {
+            return api.getRole(colonyId, playerId) != null;
+        } catch (RuntimeException ex) {
+            Log.warnOnce(LogCategory.NPC, "friendly-fire-role-lookup",
+                    "Colony role lookup failed for colony {} player {}: {}",
+                    short8(colonyId), short8(playerId), ex.toString());
+            return false;
+        }
+    }
+
+    /** UUID 前 8 位（日志用）。 */
+    private static String short8(@Nullable UUID id) {
+        return id != null ? id.toString().substring(0, 8) : "null";
     }
 
     /**
      * 实体在友军名单中的类别（静态重载，供 {@link #isFriendlyForce} 与
-     * {@link #isMutuallyFriendly} 共用，边界唯一）。判定顺序：玩家 > 本模组 NPC > 守护召唤
+     * {@link #isMutuallyFriendly} 共用，边界唯一）。返回的殖民地是**集合**：玩家侧实体取
+     * 「该玩家在哪些镇的花名册上」（一人可同时在多座镇，四档一视同仁），殖民地侧实体为单元素集合，
+     * 恒友军类别为空集。判定顺序：玩家 > 本模组 NPC > 守护召唤
      * （玩家创建的铁傀儡 / 雪傀儡）> 召唤者解析（铁魔法 / 诡厄 {@code IOwned}：召唤者为玩家 → 玩家侧召唤恒友军、
      * 本模组法师 → 其殖民地的召唤随从）> 玩家训养的宠物（{@code OwnableEntity} 有主）> 游客 >
      * 其它模组经 {@code FriendlyForceApi} 注册的友军（{@code EXTERNAL_ALLY}）> 其它（含村庄自然生成的铁傀儡）。
@@ -396,52 +437,95 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
      */
     static FriendlyForce.Classified classify(LivingEntity e) {
         if (e instanceof Player player) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.PLAYER, pvpColony(player.getUUID()));
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.PLAYER, playerColonies(player.getUUID()));
         }
         if (e instanceof WandscapeNpc npc) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.WANDSCAPE_NPC, npc.colonyId);
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.WANDSCAPE_NPC,
+                    FriendlyForce.singleColony(npc.colonyId));
         }
         if (e instanceof IronGolem golem && golem.isPlayerCreated()) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.GOLEM, null);
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.GOLEM, Set.of());
         }
         if (e instanceof SnowGolem) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.GOLEM, null);
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.GOLEM, Set.of());
         }
         Entity summoner = IronSpellsCompat.getSummoner(e);
         if (summoner == null && com.wsteam.wandscape.compat.goety.GoetyCompat.isLoaded()) {
             summoner = com.wsteam.wandscape.compat.goety.GoetyCompat.getMasterOwner(e);
         }
         if (summoner instanceof Player p) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.PLAYER_SUMMON, pvpColony(p.getUUID()));
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.PLAYER_SUMMON, playerColonies(p.getUUID()));
         }
         if (summoner instanceof WandscapeNpc ownerNpc) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.MAGIC_SUMMON, ownerNpc.colonyId);
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.MAGIC_SUMMON,
+                    FriendlyForce.singleColony(ownerNpc.colonyId));
         }
         if (summoner == null && !(e instanceof Enemy) && e instanceof OwnableEntity o && o.getOwnerReference() != null) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.PET, pvpColony(o.getOwnerReference().getUUID()));
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.PET, playerColonies(o.getOwnerReference().getUUID()));
         }
         if (e instanceof ColonyVisitor visitor) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.TOURIST, visitor.getColonyId());
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.TOURIST,
+                    FriendlyForce.singleColony(visitor.getColonyId()));
         }
         // 其它模组经 FriendlyForceApi 注册的友军（其召唤物/宠物等）：恒友军。谓词轻量（instanceof）。
         FriendlyForceApi allyApi = WandscapeApis.getFriendlyForceApiSilently();
         if (allyApi != null && allyApi.isExternalAlly(e)) {
-            return new FriendlyForce.Classified(FriendlyForce.AllyKind.EXTERNAL_ALLY, null);
+            return new FriendlyForce.Classified(FriendlyForce.AllyKind.EXTERNAL_ALLY, Set.of());
         }
-        return new FriendlyForce.Classified(FriendlyForce.AllyKind.OTHER, null);
+        return new FriendlyForce.Classified(FriendlyForce.AllyKind.OTHER, Set.of());
     }
 
     /**
-     * PVP 开启时把玩家侧实体的持有殖民地解析出来（供 {@code classify} 放到友军类别旁，使
-     * {@code FriendlyForce.isAlly} 能按「同殖民地」判定）；PVP 关闭时返回 null，维持原
-     * 「玩家侧恒友军」语义。殖民地与创始人 1:1（{@code ColonyApi.getColonyByFounder}），
-     * 无殖民地玩家/宠物 → null → 在 PVP 下判非友军。只查 SavedData 一次，够轻量。
+     * 花名册查询缝的 MC 侧实现（{@link FriendlyForce} 保持零 MC 依赖，绝不自己查 ColonyApi）：
+     * 给出某镇的「成员 → 档位」，供 {@link FriendlyForce#linked} 判镇际友军。
+     *
+     * <p>降级：API 未装配 / 查询异常 → {@code warnOnce} 后返回空 Map，使 linked 收敛为
+     * 「只有自己那座镇」（等价改造前行为），绝不抛异常打崩战斗结算路径。
      */
-    @Nullable
-    private static UUID pvpColony(UUID ownerUuid) {
-        if (!com.wsteam.wandscape.Config.PVP.get()) return null;
-        var api = com.wsteam.wandscape.api.WandscapeApis.getColonyApiSilently();
-        return api != null ? api.getColonyByFounder(ownerUuid) : null;
+    private static final FriendlyForce.ColonyRosterLookup ROSTER_LOOKUP = colonyId -> {
+        ColonyApi api = WandscapeApis.getColonyApiSilently();
+        if (api == null) {
+            Log.warnOnce(LogCategory.NPC, "roster-api-missing",
+                    "ColonyApi unavailable — friendly-force falls back to same-colony only");
+            return Map.of();
+        }
+        try {
+            Map<UUID, ColonyRole> roster = api.getRoster(colonyId);
+            return roster != null ? roster : Map.of();
+        } catch (RuntimeException ex) {
+            Log.warnOnce(LogCategory.NPC, "roster-lookup-failed",
+                    "Roster lookup failed for colony {}: {}", short8(colonyId), ex.toString());
+            return Map.of();
+        }
+    };
+
+    /**
+     * 玩家侧实体的殖民地**集合**：该玩家在哪些镇的花名册上（OWNER/MANAGER/MEMBER/ALLY 四档一视同仁，
+     * 只要在花名册上就是该镇友军）。一人可同时在多座镇，故是集合而非单值——取代旧的
+     * 「创始人 1:1 反查」（{@code ColonyApi.getColonyByFounder}），这是本任务的核心修复。
+     *
+     * <p>PVP 关闭时返回空集：玩家侧恒友军（{@link FriendlyForce#isAlly} 的 pvp=false 分支），
+     * 无需查花名册，顺带省掉热路径上的 SavedData 访问。
+     *
+     * <p>降级：API 未装配 / 查询异常 → 空集 + {@code warnOnce}，等价改造前「无殖民地 → null」。
+     */
+    private static Set<UUID> playerColonies(UUID playerUuid) {
+        if (!com.wsteam.wandscape.Config.PVP.get()) return Set.of();
+        ColonyApi api = WandscapeApis.getColonyApiSilently();
+        if (api == null) {
+            Log.warnOnce(LogCategory.NPC, "player-colonies-api-missing",
+                    "ColonyApi unavailable — PvP player-side ally check falls back to no colony");
+            return Set.of();
+        }
+        try {
+            Map<UUID, ColonyRole> mine = api.getColoniesOf(playerUuid);
+            if (mine == null || mine.isEmpty()) return Set.of();
+            return Set.copyOf(mine.keySet());
+        } catch (RuntimeException ex) {
+            Log.warnOnce(LogCategory.NPC, "player-colonies-lookup-failed",
+                    "getColoniesOf failed for player {}: {}", short8(playerUuid), ex.toString());
+            return Set.of();
+        }
     }
 
     /**
@@ -465,15 +549,17 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
      * （{@link #isColonySide}）时判定——敌对生物（EvilMage）、普通怪物、野外中立生物与玩家的
      * 对抗是敌意而非误伤，刻意排除。
      *
-     * <p>判定：任一方恒友军（玩家/宠物/守护召唤/玩家随从）取另一侧殖民地为参考；两侧均殖民地侧
-     * 须同一殖民地。与单向 {@link #isFriendlyForce} 共用 {@link #classify}，规则不散落。
+     * <p>判定：任一方恒友军（玩家侧实体在 PVP 关闭时 / 宠物 / 守护召唤 / 玩家随从 / 外部注册友军）
+     * 取另一侧殖民地为参考（玩家侧无殖民地集合时必须以真实殖民地侧为参考）；两侧均殖民地侧须存在
+     * 一对 {@link FriendlyForce#linked} 的镇。与单向 {@link #isFriendlyForce} 共用 {@link #classify}
+     * 与同一套镇际规则，规则不散落。
      */
     public static boolean isMutuallyFriendly(LivingEntity a, LivingEntity b) {
         if (!isColonySide(a) && !isColonySide(b)) return false;
         FriendlyForce.Classified ca = classify(a);
         FriendlyForce.Classified cb = classify(b);
-        return FriendlyForce.areMutuallyAlly(ca.colony(), ca.kind(), cb.colony(), cb.kind(),
-                com.wsteam.wandscape.Config.PVP.get());
+        return FriendlyForce.areMutuallyAlly(ca.colonies(), ca.kind(), cb.colonies(), cb.kind(),
+                com.wsteam.wandscape.Config.PVP.get(), ROSTER_LOOKUP);
     }
 
     /**
@@ -492,9 +578,10 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     /**
      * 受击反击目标判定：NPC 被该攻击者打伤时是否应当还手。
      * 与 {@link #isHostileTarget}（主动索敌，仅 Enemy）区分——反击不要求 Enemy：
-     * 北极熊/铁傀儡/狼等中立生物主动攻击 NPC 时同样记仇还手。友军（玩家、玩家侧宠物/守护召唤/
-     * 玩家随从与同殖民地 NPC）不反击（友伤）；不同殖民地 NPC 属非友军，可按此反击。PVP 开启时
-     * 玩家侧仅同殖民地计友军，其他殖民地/无殖民地玩家攻击 NPC 会触发反击。
+     * 北极熊/铁傀儡/狼等中立生物主动攻击 NPC 时同样记仇还手。友军（与本镇互为友军的镇 NPC、花名册上
+     * 该镇的玩家及其宠物/守护召唤/随从）不反击（友伤）；非友军（含未与本镇互为友军的镇 NPC）可按此反击。
+     * PVP 开启时玩家侧仅「与本镇互为友军的镇花名册上的玩家」计友军，其他殖民地/无殖民地玩家攻击
+     * 本 NPC 会触发反击。
      */
     public boolean isRetaliationTarget(LivingEntity attacker) {
         return !isFriendlyForce(attacker);
@@ -770,6 +857,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         return Math.max(1, variants.size());
     }
 
+
     private static final EntityDataAccessor<Integer> DATA_SKIN_VARIANT =
             SynchedEntityData.defineId(WandscapeNpc.class, EntityDataSerializers.INT);
 
@@ -857,8 +945,13 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     private String lastSyncedOpKind = "";
     private BlockPos lastSyncedTarget = null;
 
-    // ── Fast path: skip ECS polling for idle NPCs ──
-    private int ecsPollCooldown = 0;
+    /**
+     * 施法姿态/光束的**掉线余量**（tick）：多法师拆批后，批次之间只有 1 tick 空窗，
+     * 这一 tick 若立刻把 isCasting 置 false，手臂会从施法姿态弹回站姿再弹回来——
+     * 玩家看到的就是「动作一顿一顿」。掉线晚 CASTING_GRACE_TICKS 拍生效即可抹平。
+     */
+    private int castingGraceTicks = 0;
+    private static final int CASTING_GRACE_TICKS = 5;
 
     // ── 手动施法（祭坛施法引导窗口）：窗口内强制 isCasting=true，与 ECS 驱动的施法互不干扰 ──
     private int manualCastTicks = 0;
@@ -1157,16 +1250,16 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         if (!(e instanceof LivingEntity target)) return null;
         double range = com.wsteam.wandscape.foundation.util.BalanceValues.guardHateRange();
         boolean active = FollowAttackDecision.isActive(level.getGameTime(), followAttackExpiryTick,
-                followMode, resting, target.isAlive() && !target.isRemoved(),
+                followMode, target.isAlive() && !target.isRemoved(),
                 target.distanceToSqr(this), range * range,
                 canBeamHurt(target), isFriendlyForce(target));
         return active ? target : null;
     }
 
-    /** 目标是否可标记为跟随战斗目标（FollowAttackHandler 标记时判定）：非休息、非友军——
+    /** 目标是否可标记为跟随战斗目标（FollowAttackHandler 标记时判定）：非友军——
      *  可伤害性已由放宽后的 {@link #canBeamHurt}（= 非友军）隐含，无需单独查。 */
     public boolean isValidFollowAttackTarget(LivingEntity target) {
-        return !resting && !isFriendlyForce(target);
+        return !isFriendlyForce(target);
     }
 
     /** 清除跟随战斗目标（跟随开关切换、目标失效时）。 */
@@ -1192,34 +1285,6 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
 
     @Nullable public UUID getHomeHutId() { return homeHutId; }
     public void setHomeHutId(@Nullable UUID hutId) { this.homeHutId = hutId; }
-
-    // ── 休息（法师小屋「休息」：回小屋休 2 分钟回满状态，期间不接任务）──
-    // 瞬态：不持久化（服务器重启中断休息即恢复正常空闲，不卡死）。
-
-    private boolean resting = false;
-    private long restEndTick = 0;
-    @Nullable
-    private BlockPos restPos = null;
-
-    public boolean isResting() { return resting; }
-
-    /** 进入休息：目标点 + 结束 tick。 */
-    public void setRest(BlockPos pos, long endTick) {
-        this.restPos = pos;
-        this.restEndTick = endTick;
-        this.resting = true;
-    }
-
-    /** 结束休息（恢复空闲，由调度器重新派活；并恢复闲逛，避免休息后永久静止）。 */
-    public void endRest() {
-        this.resting = false;
-        this.restPos = null;
-        setAiWanderingEnabled(true);
-    }
-
-    @Nullable
-    public BlockPos getRestPos() { return restPos; }
-    public long getRestEndTick() { return restEndTick; }
 
     // ── Client-side: last tick particles were spawned (throttle to 1×/tick) ──
     public int lastParticleTick = -1;
@@ -1266,11 +1331,26 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     // ============================================================
     // 死亡掉落：装备（盔甲 + 自定义法杖）。已装备魔法卷轴不掉落——
     // 死亡时由 NpcDeathHandler 记入死亡记录，复活时重新挂回复活后 NPC。
+    // 佩戴守魂护符（Soulward Charm）时，全部随身装备与背包物资跳过掉落，由死亡记录封存并在复活时全额归还。
     // ============================================================
 
+    private boolean dismissing = false;
+
     @Override
-    protected void dropEquipment(net.minecraft.server.level.ServerLevel serverLevel) {
-        super.dropEquipment(serverLevel);
+    protected void dropCustomDeathLoot(ServerLevel level, net.minecraft.world.damagesource.DamageSource damageSource, boolean recentlyHit) {
+        if (!dismissing && com.wsteam.wandscape.content.items.charm.SoulwardCharmItem.isSoulwardActive(this)) {
+            return;
+        }
+        super.dropCustomDeathLoot(level, damageSource, recentlyHit);
+    }
+
+    @Override
+    protected void dropEquipment(net.minecraft.server.level.ServerLevel level) {
+        if (!dismissing && com.wsteam.wandscape.content.items.charm.SoulwardCharmItem.isSoulwardActive(this)) {
+            // 守魂护符生效：装备与背包已在 NpcDeathHandler 完整封存至死亡记录，跳过掉落与清空
+            return;
+        }
+        super.dropEquipment(level);
         if (level().isClientSide()) return;
         if (!isColonyNpc()) return;
 
@@ -1313,7 +1393,12 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
      */
     public void dismissFromColony() {
         if (level().isClientSide()) return;
-        dropEquipment((net.minecraft.server.level.ServerLevel) level());
+        this.dismissing = true;
+        try {
+            dropEquipment((net.minecraft.server.level.ServerLevel) level());
+        } finally {
+            this.dismissing = false;
+        }
         if (isColonyNpc()) {
             for (EquippedMagicComponent.SpellEntry entry : equippedMagic.flattenedEntries()) {
                 if (entry == null || entry.id() == null || entry.id().isBlank()) continue;
@@ -1371,9 +1456,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         // Priority 1: 开门（WandscapeNavigation 已设 canPassDoors/canOpenDoors，
         // DoorInteractGoal.canUse 据此放行；只有水平撞上门时才触发，避免误开）
         this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));
-        // Priority 2: 法师小屋休息——回到休息点停住并回满状态（可Use与跟随互斥，见各自 canUse）
-        this.goalSelector.addGoal(2, new RestGoal());
-        // Priority 2: 跟随模式——目标玩家距离 >5 格时走向玩家（休息/被 ECS 任务/施法接管时让路）
+        // Priority 2: 跟随模式——目标玩家距离 >5 格时走向玩家（被 ECS 任务/施法接管时让路）
         this.goalSelector.addGoal(2, new FollowPlayerGoal());
         // Priority 3: 自动拾取掉落物（空闲时走向掉落物拾取，优先级低于跟随和自防御）
         this.goalSelector.addGoal(3, new AutoPickupItemGoal());
@@ -1382,23 +1465,35 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         this.goalSelector.addGoal(5, new RandomStrollGoal(this, 0.6) {
             @Override
             public boolean canUse() {
-                return !resting && !suppressWandering && !noIdleWander() && super.canUse();
+                return !suppressWandering && !noIdleWander() && super.canUse();
             }
 
             @Override
             public boolean canContinueToUse() {
-                return !resting && !suppressWandering && !noIdleWander() && super.canContinueToUse();
+                return !suppressWandering && !noIdleWander() && super.canContinueToUse();
             }
 
             @Override
             public void stop() {
-                if (!suppressWandering && !noIdleWander()) {
-                    super.stop(); // only clear navigation if stopping organically
+                // 游荡路径只属于游荡自己：被引擎抢活 / 开始施法打断时必须把它清掉，否则法师会
+                // 一边放方块一边把这条「闲逛目标」走完（实测观感就是「干几秒、跑一段、再干几秒」，
+                // 而且乱跑容易被怪咬死）。MovementOps 接管的导航不能碰——那是 NavigationSystem
+                // 正在驱动的工作走位，由它自己重寻路/到达后收尾。
+                if (suppressWandering || engineDrivingNavigation()) {
+                    return;
                 }
-                // When suppressWandering is set, MovementOps owns the navigation —
-                // don't let the goal selector's cleanup kill our path.
+                super.stop();
             }
         });
+    }
+
+    /** NavigationSystem（MovementOps 的唯一驱动者）是否正在为这只 NPC 导航：NavigationState 非 IDLE。 */
+    private boolean engineDrivingNavigation() {
+        if (ecsEntityId < 0) return false;
+        World world = World.getActive();
+        if (world == null) return false;
+        NavigationState nav = world.get(ecsEntityId, NavigationState.class);
+        return nav != null && nav.mode != NavigationState.Mode.IDLE;
     }
 
     @Override
@@ -1472,55 +1567,63 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         boolean manual = manualCastTicks > 0;
         if (manual) manualCastTicks--;
 
+        boolean working = false;
         boolean casting;
-        if (ecsPollCooldown > 0 && !isCasting() && !manual) {
-            // Fast path: idle NPC, skip ECS query this tick
-            ecsPollCooldown--;
-            return;
-        } else {
-            World ecsWorld = com.wsteam.wandscape.content.task.ecs.World.getActive();
-            if (ecsWorld != null && ecsEntityId > 0) {
-                var exec = ecsWorld.get(ecsEntityId,
-                        TaskExecutor.class);
-                casting = exec != null
-                        && exec.state == ExecutorState.ACTIVE
-                        && (exec.npcQueue.hasWork() || exec.globalTaskId != null);
-                if (casting && exec.currentOpTarget != null) {
-                    var t = exec.currentOpTarget;
-                    BlockPos target = new BlockPos(t.x(), t.y(), t.z());
-                    if (!target.equals(lastSyncedTarget)) {
-                        setDebugTarget(target);
-                        lastSyncedTarget = target;
-                    }
-                    String kind = exec.currentOpKind != null ? exec.currentOpKind : "";
-                    if (!kind.equals(lastSyncedOpKind)) {
-                        setOpKind(exec.currentOpKind);
-                        lastSyncedOpKind = kind;
-                    }
-                    faceTarget(target);
-                } else {
-                    if (lastSyncedTarget != null) {
-                        setDebugTarget(null);
-                        lastSyncedTarget = null;
-                    }
-                    if (!lastSyncedOpKind.isEmpty()) {
-                        setOpKind(null);
-                        lastSyncedOpKind = "";
-                    }
+        World ecsWorld = com.wsteam.wandscape.content.task.ecs.World.getActive();
+        if (ecsWorld != null && ecsEntityId > 0) {
+            var exec = ecsWorld.get(ecsEntityId,
+                    TaskExecutor.class);
+            working = exec != null
+                    && exec.state == ExecutorState.ACTIVE
+                    && (exec.npcQueue.hasWork() || exec.globalTaskId != null);
+
+            // 姿态与光束的掉线留余量：批次之间只有 1 tick 空窗，不该让手臂弹回站姿再弹回来。
+            if (working) {
+                castingGraceTicks = CASTING_GRACE_TICKS;
+            } else if (castingGraceTicks > 0) {
+                castingGraceTicks--;
+            }
+            casting = working || castingGraceTicks > 0;
+
+            if (working && exec.currentOpTarget != null) {
+                var t = exec.currentOpTarget;
+                BlockPos target = new BlockPos(t.x(), t.y(), t.z());
+                if (!target.equals(lastSyncedTarget)) {
+                    setDebugTarget(target);
+                    lastSyncedTarget = target;
                 }
-                // Compute status text from ECS state
-                String status = computeStatusText(ecsWorld);
-                if (!status.equals(getStatusText())) {
-                    setStatusText(status);
+                String kind = exec.currentOpKind != null ? exec.currentOpKind : "";
+                if (!kind.equals(lastSyncedOpKind)) {
+                    setOpKind(exec.currentOpKind);
+                    lastSyncedOpKind = kind;
                 }
-            } else {
-                casting = false;
-                if (!getStatusText().isEmpty()) {
-                    setStatusText("");
+                faceTarget(target);
+            } else if (working || !casting) {
+                // 「在干活但这一拍没有 op 目标」（如正走路去工地）立刻清光束——渲染侧只认「有目标才拉光束」；
+                // 余量期内（已停工、姿态还没掉）则保留上一帧目标，别在批次之间的空窗里闪一下。
+                if (lastSyncedTarget != null) {
+                    setDebugTarget(null);
+                    lastSyncedTarget = null;
+                }
+                if (!lastSyncedOpKind.isEmpty()) {
+                    setOpKind(null);
+                    lastSyncedOpKind = "";
                 }
             }
-            // Poll every tick while casting, every 20 ticks while idle
-            ecsPollCooldown = casting ? 0 : 20;
+
+            // 状态串（头上那行）每 tick 现算，不许再为「空闲 NPC」省这一步：
+            // 多法师拆批后批次之间只隔 1 tick，一旦节流（旧写法 20 tick），客户端会整整 1 秒
+            // 看不到施法姿态 / 光束 / 朝向的更新——方块一直在放，法师动作却一顿一顿（实测就是这个）。
+            String status = computeStatusText(ecsWorld);
+            if (!status.equals(getStatusText())) {
+                setStatusText(status);
+            }
+        } else {
+            castingGraceTicks = 0;
+            casting = false;
+            if (!getStatusText().isEmpty()) {
+                setStatusText("");
+            }
         }
 
         if (manual) casting = true;
@@ -1685,8 +1788,8 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     /**
      * Client-side fallback (zh) for a status key, shown only when the lang
      * entry is missing. Keys prefixed {@code op:}/{@code ritual:}/{@code task:}
-     * carry dynamic payloads and never resolve via lang — fallback reassembles
-     * the original display text.
+     * carry dynamic payloads：整串当键查不中，由渲染层拆前缀查
+     * {@code npc.wandscape.state.op|ritual|task} 并代入 payload，这里只管固定状态。
      */
     public static String statusFallback(String statusKey) {
         return switch (statusKey) {
@@ -1709,12 +1812,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             case "portal_gate" -> "开启传送门";
             case "rain_call" -> "祈雨";
             case "clear_weather" -> "驱云";
-            default -> {
-                if (statusKey.startsWith("op:")) yield "执行: " + statusKey.substring(3);
-                if (statusKey.startsWith("ritual:")) yield "施法: " + statusKey.substring(7);
-                if (statusKey.startsWith("task:")) yield statusKey.substring(5);
-                yield statusKey;
-            }
+            default -> statusKey;
         };
     }
 
@@ -1735,12 +1833,13 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             hook.onInteractNpc((ServerPlayer) player, this, hand);
             return InteractionResult.CONSUME;
         }
-        // 完全平行隔离：只能打开自己小镇法师的装备/信息菜单；他人法师一律拒止。
+        // 档位：打开法师装备/信息菜单 = MANAGER（映射「法师装备」）；他人小镇法师一律拒止。
         if (colonyId != null
                 && !com.wsteam.wandscape.content.npc.internal.EntityComponentBridge.PLACEHOLDER_COLONY.equals(colonyId)
                 && player instanceof ServerPlayer sp
-                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(colonyId, sp)) {
-            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "法师");
+                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                        .hasRole(sp, colonyId, ColonyRole.MANAGER)) {
+            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "mage", "法师");
             return InteractionResult.CONSUME;
         }
         // 打开 NPC 装备容器菜单（4 盔甲 + 1 法杖 + 玩家背包，全部真实 vanilla 槽）
@@ -1751,7 +1850,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             // 下一 tick 补发数据（客户端屏幕就绪后刷新名字/属性等）
             sp.level().getServer().execute(() -> {
                 if (!isRemoved() && sp.containerMenu instanceof NpcMenu) {
-                    PacketDistributor.sendToPlayer(sp, NpcDataPacket.from(WandscapeNpc.this));
+                    Net.toPlayer(sp, NpcDataPacket.from(WandscapeNpc.this));
                 }
             });
         }
@@ -1875,7 +1974,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             if (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED) {
                 if (world != null) {
                     // 释放全局任务供重派 / 取消资源预留 / 取消在途运输 / 移除 ECS 组件——
-                    // 四件事全部集中在桥的 onWorkerLeaveWorld，第三方工作者（车万女仆等）
+                    // 四件事全部集中在桥的 onWorkerLeaveWorld，第三方工作者
                     // 走同一份清理，不会漏项造出「幽灵工作者占着全局任务不干活」。
                     EntityComponentBridge.INSTANCE.onWorkerLeaveWorld(this, world);
                 }
@@ -1946,8 +2045,9 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             tag.store("homeHutId", net.minecraft.core.UUIDUtil.CODEC, homeHutId);
         }
         this.inventory.storeAsItemList(output.list("Inventory", ItemStack.CODEC));
-            output.store(tag);
+        output.store(tag);
     }
+
 
     @Override
     public void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput input) {
@@ -1960,26 +2060,26 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             this.entityData.set(DATA_HAT_COLOR, tag.getIntOr("HatColor", 0));
         }
         ecsEntityId = tag.getLongOr("EcsEntityId", 0L);
-        if (tag.getDouble("maxHp").isPresent()) {
-            setBaseAttributeValue(AttributeType.MAX_HP, tag.getFloatOr("maxHp", 0.0F));
+        if (tag.contains("maxHp")) {
+            setBaseAttributeValue(AttributeType.MAX_HP, tag.getFloatOr("maxHp", 0.0f));
         }
-        if (tag.getDouble("moveSpeed").isPresent()) {
-            setBaseAttributeValue(AttributeType.MOVE_SPEED, tag.getFloatOr("moveSpeed", 0.0F));
+        if (tag.contains("moveSpeed")) {
+            setBaseAttributeValue(AttributeType.MOVE_SPEED, tag.getFloatOr("moveSpeed", 0.0f));
         }
-        if (tag.getDouble("spellPower").isPresent()) {
-            setBaseAttributeValue(AttributeType.SPELL_POWER, tag.getFloatOr("spellPower", 0.0F));
+        if (tag.contains("spellPower")) {
+            setBaseAttributeValue(AttributeType.SPELL_POWER, tag.getFloatOr("spellPower", 0.0f));
         }
-        if (tag.getDouble("workSpeed").isPresent()) {
-            setBaseAttributeValue(AttributeType.WORK_SPEED, tag.getFloatOr("workSpeed", 0.0F));
+        if (tag.contains("workSpeed")) {
+            setBaseAttributeValue(AttributeType.WORK_SPEED, tag.getFloatOr("workSpeed", 0.0f));
         }
-        if (tag.getDouble("spellSpeed").isPresent()) {
-            setBaseAttributeValue(AttributeType.SPELL_SPEED, tag.getFloatOr("spellSpeed", 0.0F));
+        if (tag.contains("spellSpeed")) {
+            setBaseAttributeValue(AttributeType.SPELL_SPEED, tag.getFloatOr("spellSpeed", 0.0f));
         }
-        if (tag.getDouble("armorValue").isPresent()) {
-            setBaseAttributeValue(AttributeType.ARMOR_VALUE, tag.getFloatOr("armorValue", 0.0F));
+        if (tag.contains("armorValue")) {
+            setBaseAttributeValue(AttributeType.ARMOR_VALUE, tag.getFloatOr("armorValue", 0.0f));
         }
-        if (tag.getDouble("maxMana").isPresent()) {
-            setBaseAttributeValue(AttributeType.MAX_MANA, tag.getFloatOr("maxMana", 0.0F));
+        if (tag.contains("maxMana")) {
+            setBaseAttributeValue(AttributeType.MAX_MANA, tag.getFloatOr("maxMana", 0.0f));
         }
         Map<String, Integer> cds = new HashMap<>();
         if (tag.contains("magicCooldowns")) {
@@ -1988,7 +2088,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
                 cds.put(key, mc.getIntOr(key, 0));
             }
         }
-        magic.load(tag.getFloatOr("currentMana", 0.0F), tag.getIntOr("manaRegenAccum", 0),
+        magic.load(tag.getFloatOr("currentMana", 0.0f), tag.getIntOr("manaRegenAccum", 0),
                 tag.getIntOr("spellLockTicks", 0), tag.getBooleanOr("manaSeeded", false), cds);
         regenCooldown = tag.getIntOr("regenCooldown", 0);
         regenAccum = tag.getIntOr("regenAccum", 0);
@@ -2009,7 +2109,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         // 旧存档迁移：1.10.6 之前盔甲存于自定义 armorInventory tag。vanilla 槽（ArmorItems）
         // 已由 super 读出；若 vanilla 槽全空且旧 tag 存在，暂存待 onAddedToLevel 用 setItemSlot
         // 写入（加载期不直接 setItemSlot，与 vanilla 加载顺序一致）。
-        if (tag.getList("armorInventory").isPresent()) {
+        if (tag.contains("armorInventory")) {
             boolean vanillaSlotsEmpty = true;
             for (int i = 0; i < ARMOR_SLOT_COUNT; i++) {
                 if (!getItemBySlot(ARMOR_VANILLA_SLOTS[i]).isEmpty()) {
@@ -2032,7 +2132,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             spellbookLoaded = true;
             CompoundTag equipTag = tag.getCompoundOrEmpty("spellbookEquip");
             for (String cat : EquippedMagicComponent.CATEGORIES) {
-                if (equipTag.getList(cat).isPresent()) {
+                if (equipTag.contains(cat)) {
                     ListTag slot = equipTag.getListOrEmpty(cat);
                     for (int i = 0; i < slot.size(); i++) {
                         EquippedMagicComponent.SpellEntry entry = EquippedMagicComponent.SpellEntry.parse(slot.getStringOr(i, ""));
@@ -2056,7 +2156,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             if (tag.contains("castStrategyConfigured")) {
                 castStrategy.setConfigured(tag.getBooleanOr("castStrategyConfigured", false));
             } else {
-                castStrategy.setConfigured("CUSTOM".equals(tag.getStringOr("castStrategyPreset", "")));
+                castStrategy.setConfigured("CUSTOM".equals(tag.getString("castStrategyPreset")));
             }
         }
         if (tag.read("colonyId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
@@ -2164,56 +2264,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     /** 寻路连续失败判定传送最大重试次数（3 次寻路失败）。 */
     private static final int FOLLOW_MAX_FAILED_PATHS = 3;
 
-    // ── 休息目标（法师小屋）：回到休息点停住，期间回满血/蓝，到点结束恢复空闲 ──
-    // 与跟随/游荡互斥（跟随与游荡的 canUse 在休息时返回 false）。休息用 vanilla 寻路直走，
-    // 独立于 ECS 导航（休息时已释放任务、引擎空闲），与 FollowPlayerGoal 同构。
-
-    private class RestGoal extends Goal {
-        /** 判定「已到休息点」的水平距离平方（2 格）。 */
-        private static final double REST_ARRIVE_SQ = 4.0;
-
-        RestGoal() {
-            setFlags(EnumSet.of(Goal.Flag.MOVE));
-        }
-
-        @Override
-        public boolean canUse() {
-            return resting;
-        }
-
-        @Override
-        public boolean canContinueToUse() {
-            return resting;
-        }
-
-        @Override
-        public void tick() {
-            if (level() == null) return;
-            // 到点结束休息（恢复空闲，由调度器重新派活；已释放的任务由 TaskExecutionSystem 处理）
-            if (level().getGameTime() >= restEndTick) {
-                endRest();
-                return;
-            }
-            // 回满血/蓝：休息目标。血每 tick 稳步回升，蓝直接补到上限。
-            if (getHealth() < getMaxHealth()) {
-                heal(1f);
-            }
-            magic.setMana(getMaxMana());
-            // 走向休息点；已到则停住。
-            if (restPos != null && distanceToSqr(Vec3.atCenterOf(restPos)) > REST_ARRIVE_SQ) {
-                getNavigation().moveTo(restPos.getX(), restPos.getY(), restPos.getZ(), 0.9);
-            } else if (restPos != null) {
-                getNavigation().stop();
-            }
-        }
-
-        @Override
-        public void stop() {
-            if (!resting) {
-                getNavigation().stop();
-            }
-        }
-    }
+    // ── 跟随玩家目标（跟随模式）：走原版寻路直走 player，独立于 ECS 导航 ──
 
     private class FollowPlayerGoal extends Goal {
         private int repathCooldown = 0;
@@ -2230,7 +2281,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             return getFollowerPlayer();
         }
 
-        /** ECS 任务/施法/手动引导/传送/休息接管时让路，跟随不抢导航。
+        /** ECS 任务/施法/手动引导/传送接管时让路，跟随不抢导航。
          *  isEngineIdle 直读 ECS（无轮询延迟），任务一入队立即让路。 */
         private boolean busy() {
             return !isEngineIdle() || suppressWandering || isCasting() || manualCastTicks > 0
@@ -2239,14 +2290,14 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
 
         @Override
         public boolean canUse() {
-            if (resting || !followMode || busy()) return false;
+            if (!followMode || busy()) return false;
             Player p = follower();
             return p != null && distanceToSqr(p) > FOLLOW_START_DIST_SQ;
         }
 
         @Override
         public boolean canContinueToUse() {
-            if (resting || !followMode || busy()) return false;
+            if (!followMode || busy()) return false;
             Player p = follower();
             return p != null && distanceToSqr(p) > FOLLOW_STOP_DIST_SQ;
         }
@@ -2407,7 +2458,7 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
 
         private boolean isBusyOrThreatened() {
             return !isEngineIdle() || suppressWandering || isCasting() || manualCastTicks > 0
-                    || resting || hasCombatThreat();
+                    || hasCombatThreat();
         }
 
         @Override
@@ -2494,9 +2545,12 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         public void stop() {
             targetItem = null;
             stuckTicks = 0;
-            if (!suppressWandering && !isCasting()) {
-                getNavigation().stop();
+            // 同 RandomStrollGoal.stop：被引擎抢活 / 施法打断时要把这条「去捡掉落物」的路径清掉，
+            // 否则法师会一边施工一边走去捡东西（工地清场满仓掉物时尤其明显）。
+            if (suppressWandering || isCasting() || engineDrivingNavigation()) {
+                return;
             }
+            getNavigation().stop();
         }
 
         @Nullable

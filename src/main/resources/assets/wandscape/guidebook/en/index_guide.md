@@ -10,26 +10,34 @@ Gameplay Tracks
 
 《1. Tourist Track》 Recommended for casual players
 
+《2. Adventure Track》 Exploring the world, chests and fights
+
+《3. Tech Track》 Not started yet
+
+《4. Diplomacy Track》 Not started yet
+
 Features and Categories
 
-《Elements and Values》 Introduction to the economy system
+《Elements and Town Level》 Introduction to the economy system
+
+《Unlocking Recipes》 Crafting recipes start locked; how to open them
 
 《Management Panel》 Interaction, town management and building
 
 《Mages》 Introduction to workers and combat units
 
-《Tourists》 Short-stay visitors to your town
+《Tourists and Values》 Short-stay visitors to your town
 
 《Casting》 What decides which spells a mage casts
 
 《Buildings》 What you can put up, and how each kind works
 
-《Management》 The panel, and its four sub-modes: building, roads, tasks and settings
+《Management》 The panel, and its five sub-modes: building, roads, the town panel, tasks and settings
 
 《Spells》 Mages, casting, and what each spell does
 
 《Equipment and Items》 Mage gear and the player's own gadgets
 
-《Customization》 Import your own buildings and packs, edit element values
+《Customization & Datapacks》 Import your own buildings and packs, edit element values
 
 《Integration & Compatibility》 Playing alongside other mods

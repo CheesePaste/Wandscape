@@ -1,4 +1,6 @@
 package com.wsteam.wandscape.content.building.network;
+
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.component.Position;
 
 import com.wsteam.wandscape.content.building.internal.BuildingInteractHandler;
@@ -11,7 +13,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.UUID;
 
@@ -40,8 +41,7 @@ public record TownHallWarehouseRequestPacket(BlockPos buildingPos, UUID colonyId
     }
 
     /** Server-side handler. */
-    public static void handleServer(TownHallWarehouseRequestPacket pkt, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer sp)) return;
+    public static void handleServer(TownHallWarehouseRequestPacket pkt, ServerPlayer sp) {
 
         sp.level().getServer().execute(() -> {
             var level = sp.level();
@@ -64,14 +64,17 @@ public record TownHallWarehouseRequestPacket(BlockPos buildingPos, UUID colonyId
                 Log.warn(TAG, "[TownHallWarehouse] colony mismatch for {}", buildingId);
                 return;
             }
-            // 完全平行隔离：只能打开自己小镇市政厅的仓库。
-            if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(colonyId, sp)) {
-                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "仓库");
+            // 档位：市政厅代开仓库是操作性入口（映射划 MANAGER），非成员与档位不足一律拒止。
+            if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                    .hasRole(sp, colonyId, ColonyRole.MANAGER)) {
+                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "warehouse", "仓库");
                 return;
             }
 
+            // 市政厅代开：不给建筑上下文——那时的建筑是市政厅，挂上复原/拆除会打到市政厅身上，
+            // 而市政厅面板自己已有这对按钮。
             BuildingInteractHandler.openWarehouseMenu(sp, colonyId, pkt.buildingPos(),
-                    BuildingInteractHandler.resolveCreator(level, pkt.buildingPos()));
+                    BuildingInteractHandler.resolveCreator(level, pkt.buildingPos()), null);
         });
     }
 

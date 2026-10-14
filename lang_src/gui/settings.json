@@ -3,6 +3,10 @@
     "en_us": "[Client]",
     "zh_cn": "[客户端]"
   },
+  "gui.wandscape.settings.badge.colony": {
+    "en_us": "[My Town]",
+    "zh_cn": "[本镇]"
+  },
   "gui.wandscape.settings.badge.general": {
     "en_us": "[Global]",
     "zh_cn": "[通用配置]"
@@ -19,6 +23,14 @@
     "en_us": "[Restart]",
     "zh_cn": "[需重启]"
   },
+  "gui.wandscape.settings.building.constructionBatchSize": {
+    "en_us": "Construction batch size",
+    "zh_cn": "协同建造单批方块数"
+  },
+  "gui.wandscape.settings.building.multiWorkerEnabled": {
+    "en_us": "Multi-mage collaborative building",
+    "zh_cn": "多法师协同建造"
+  },
   "gui.wandscape.settings.building.noSpawnInBuildingArea": {
     "en_us": "No mob spawning in building areas",
     "zh_cn": "建筑区域防刷怪"
@@ -27,9 +39,17 @@
     "en_us": "Back (ESC)",
     "zh_cn": "返回 (ESC)"
   },
+  "gui.wandscape.settings.colony.namingStyle": {
+    "en_us": "Naming style",
+    "zh_cn": "命名风格"
+  },
   "gui.wandscape.settings.colony.offlineIncomeMultiplier": {
     "en_us": "Founder offline income multiplier",
     "zh_cn": "创始人离线收益系数"
+  },
+  "gui.wandscape.settings.colony.touristSpawning": {
+    "en_us": "Tourist spawning",
+    "zh_cn": "生成游客"
   },
   "gui.wandscape.settings.default_hint": {
     "en_us": "Default: %s",
@@ -51,21 +71,37 @@
     "en_us": "Item decompose output divisor",
     "zh_cn": "物品分解产出除数"
   },
+  "gui.wandscape.settings.exploration.chestElementMultiplier": {
+    "en_us": "Exploration chest element multiplier",
+    "zh_cn": "探索宝箱元素倍率"
+  },
+  "gui.wandscape.settings.exploration.chestExpMultiplier": {
+    "en_us": "Exploration chest EXP multiplier",
+    "zh_cn": "探索宝箱经验倍率"
+  },
   "gui.wandscape.settings.general.debug": {
     "en_us": "Verbose debug logging",
     "zh_cn": "详细调试日志"
   },
   "gui.wandscape.settings.hint.general": {
-    "en_us": "Changes take effect immediately and are saved automatically (hot-reload supported).",
-    "zh_cn": "配置项修改即时生效并自动持久化保存（支持热重载）"
+    "en_us": "Changes apply and save instantly",
+    "zh_cn": "改动即时生效并自动保存"
+  },
+  "gui.wandscape.settings.hint.no_colony": {
+    "en_us": "No town yet: right-click a town hall to found one",
+    "zh_cn": "还没有自己的小镇：右键市政厅建镇后可改"
   },
   "gui.wandscape.settings.hint.packages": {
-    "en_us": "Manage the loaded building packs. A disabled pack no longer shows up in the build bar (takes effect immediately).",
-    "zh_cn": "管理已加载的建筑包。停用的建筑包将不会在建造栏中显示（即时生效）"
+    "en_us": "Disabled packs are hidden from the build bar",
+    "zh_cn": "停用的建筑包不会出现在建造栏"
   },
   "gui.wandscape.settings.hint.readonly": {
-    "en_us": "Read-only: only admins (permission level 2) can change settings",
-    "zh_cn": "只读模式：仅管理员 (OP 等级 2) 可修改设置"
+    "en_us": "Read-only: admins only (OP 2)",
+    "zh_cn": "只读：仅管理员 (OP 2) 可修改"
+  },
+  "gui.wandscape.settings.hint.settlement": {
+    "en_us": "Stored with your town; anyone can change it",
+    "zh_cn": "随本镇存档，人人可改，即时生效"
   },
   "gui.wandscape.settings.npc.deathMessageGlobal": {
     "en_us": "Broadcast mage deaths server-wide",
@@ -76,8 +112,20 @@
     "zh_cn": "NPC 友军误伤保护"
   },
   "gui.wandscape.settings.npc.pvp": {
-    "en_us": "PVP colony faction recognition",
-    "zh_cn": "PVP 殖民地阵营识别"
+    "en_us": "PVP town faction recognition",
+    "zh_cn": "PVP 小镇阵营识别"
+  },
+  "gui.wandscape.settings.option.naming_chinese": {
+    "en_us": "Chinese",
+    "zh_cn": "中文"
+  },
+  "gui.wandscape.settings.option.naming_english": {
+    "en_us": "English",
+    "zh_cn": "英文"
+  },
+  "gui.wandscape.settings.option.naming_fantasy": {
+    "en_us": "Fantasy",
+    "zh_cn": "西幻"
   },
   "gui.wandscape.settings.option.particle_high": {
     "en_us": "Max",
@@ -103,13 +151,13 @@
     "en_us": "Particle effect level",
     "zh_cn": "粒子效果等级"
   },
-  "gui.wandscape.settings.preview.fps": {
-    "en_us": "Building preview frame rate",
-    "zh_cn": "建筑预览帧率"
-  },
   "gui.wandscape.settings.preview.resolution": {
     "en_us": "Building preview resolution",
     "zh_cn": "建筑预览清晰度"
+  },
+  "gui.wandscape.settings.recipe.lockEnabled": {
+    "en_us": "Synthesize recipe lock mechanic",
+    "zh_cn": "配方锁定机制"
   },
   "gui.wandscape.settings.reset": {
     "en_us": "Default",
@@ -131,41 +179,61 @@
     "en_us": "Restored tab settings to default",
     "zh_cn": "已恢复本页默认设置"
   },
+  "gui.wandscape.settings.render.buildingGhost": {
+    "en_us": "Building ghost",
+    "zh_cn": "建筑虚影"
+  },
   "gui.wandscape.settings.road.showTerrainGrid": {
     "en_us": "Road terrain grid",
     "zh_cn": "道路网格辅助线"
   },
+  "gui.wandscape.settings.service.elementMultiplier": {
+    "en_us": "Service building element output multiplier",
+    "zh_cn": "服务设施元素产出倍率"
+  },
+  "gui.wandscape.settings.shop.elementMultiplier": {
+    "en_us": "Shop element output multiplier",
+    "zh_cn": "商店元素产出倍率"
+  },
   "gui.wandscape.settings.tab.colony": {
-    "en_us": "Colony Autonomy",
-    "zh_cn": "城镇经营"
+    "en_us": "Economy",
+    "zh_cn": "经营"
   },
   "gui.wandscape.settings.tab.packages": {
-    "en_us": "Building Packs",
-    "zh_cn": "建筑包库"
+    "en_us": "Packs",
+    "zh_cn": "建筑包"
   },
   "gui.wandscape.settings.tab.rules": {
-    "en_us": "Rules & Security",
-    "zh_cn": "规则防护"
+    "en_us": "Rules",
+    "zh_cn": "规则"
+  },
+  "gui.wandscape.settings.tab.settlement": {
+    "en_us": "My Town",
+    "zh_cn": "本镇"
   },
   "gui.wandscape.settings.tab.tourist": {
-    "en_us": "Tourists & Economy",
-    "zh_cn": "游客生态"
+    "en_us": "Tourists",
+    "zh_cn": "游客"
   },
   "gui.wandscape.settings.tab.visual": {
-    "en_us": "Visual & Controls",
-    "zh_cn": "视效控制"
+    "en_us": "Visual",
+    "zh_cn": "视效"
   },
   "gui.wandscape.settings.tavern.recruitCostPerElement": {
     "en_us": "Tavern recruit cost per element",
     "zh_cn": "酒馆法师招募单价"
   },
   "gui.wandscape.settings.title": {
-    "en_us": "%s Settings Center",
+    "en_us": "%s Settings",
     "zh_cn": "%s 设置中心"
   },
   "gui.wandscape.settings.title_short": {
     "en_us": "Settings",
     "zh_cn": "设置中心"
+  },
+  "gui.wandscape.settings.toast.no_colony": {
+    "en_us": "You have no town of your own yet",
+    "zh_cn": "你还没有属于自己的小镇"
   },
   "gui.wandscape.settings.toast.no_permission": {
     "en_us": "Not permitted: only admins (permission level 2) can change settings",
@@ -192,7 +260,7 @@
     "zh_cn": "游客每日精力上限"
   },
   "gui.wandscape.settings.tourist.maxPerColony": {
-    "en_us": "Max tourists per colony",
+    "en_us": "Max tourists per town",
     "zh_cn": "单镇游客同时上限"
   },
   "gui.wandscape.settings.tourist.spawnEnabled": {
@@ -210,6 +278,10 @@
   "gui.wandscape.settings.ui.speechBubbles": {
     "en_us": "Chatter bubbles",
     "zh_cn": "闲聊气泡"
+  },
+  "gui.wandscape.settings.unit.blocks": {
+    "en_us": "%s blocks",
+    "zh_cn": "%s 方块"
   },
   "gui.wandscape.settings.unit.blocks_per_second": {
     "en_us": "%s blocks/s",

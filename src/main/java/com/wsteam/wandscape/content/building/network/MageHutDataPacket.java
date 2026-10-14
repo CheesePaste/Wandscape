@@ -2,6 +2,7 @@ package com.wsteam.wandscape.content.building.network;
 
 import com.wsteam.wandscape.content.npc.attributes.NpcAttributes;
 
+import com.wsteam.wandscape.foundation.networking.ClientPayloadDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -14,7 +15,6 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 
@@ -25,7 +25,7 @@ import static com.wsteam.wandscape.Wandscape.MODID;
  */
 public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String creator,
                                 int colonyLevel, boolean hasResident, boolean alive,
-                                boolean resting, @Nullable UUID npcId, String mageName,
+                                @Nullable UUID npcId, String mageName,
                                 int mageLevel, int skinVariant, float[] base, float[] equipBonus,
                                 List<MageCandidate> candidates) implements CustomPacketPayload {
 
@@ -45,16 +45,10 @@ public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String crea
 
     // ── Client handler ──
 
-    private static Consumer<MageHutDataPacket> clientHandler;
 
-    public static void setClientHandler(Consumer<MageHutDataPacket> handler) {
-        clientHandler = handler;
-    }
 
     public static void handleClient(MageHutDataPacket packet) {
-        if (clientHandler != null) {
-            clientHandler.accept(packet);
-        }
+        ClientPayloadDispatcher.dispatch(packet);
     }
 
     // ── StreamCodec helpers ──
@@ -67,7 +61,6 @@ public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String crea
         tag.putInt("colonyLevel", pkt.colonyLevel);
         tag.putBoolean("hasResident", pkt.hasResident);
         tag.putBoolean("alive", pkt.alive);
-        tag.putBoolean("resting", pkt.resting);
         if (pkt.npcId != null) {
             tag.store("npcId", net.minecraft.core.UUIDUtil.CODEC, pkt.npcId);
         }
@@ -107,7 +100,6 @@ public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String crea
                 tag.getIntOr("colonyLevel", 0),
                 tag.getBooleanOr("hasResident", false),
                 tag.getBooleanOr("alive", false),
-                tag.getBooleanOr("resting", false),
                 tag.read("npcId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("npcId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null,
                 tag.getStringOr("name", ""),
                 tag.getIntOr("mageLevel", 0),
@@ -135,6 +127,6 @@ public record MageHutDataPacket(BlockPos buildingPos, UUID colonyId, String crea
 
     private static MageHutDataPacket empty() {
         return new MageHutDataPacket(BlockPos.ZERO, new UUID(0, 0), "", 1, false,
-                false, false, null, "", 1, -1, new float[NpcAttributes.ORDER.size()], new float[NpcAttributes.ORDER.size()], List.of());
+                false, null, "", 1, -1, new float[NpcAttributes.ORDER.size()], new float[NpcAttributes.ORDER.size()], List.of());
     }
 }

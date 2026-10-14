@@ -1,5 +1,5 @@
 package com.wsteam.wandscape.content.production.client;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.content.building.network.OpenWarehousePacket;
 import com.wsteam.wandscape.content.building.network.TaskQueueDataPacket;
@@ -8,6 +8,7 @@ import com.wsteam.wandscape.content.production.network.CraftingStationPacket;
 import com.wsteam.wandscape.content.production.network.CraftingStationPacket.RecipeEntry;
 import com.wsteam.wandscape.content.production.network.RequestProductionTaskPacket;
 import com.wsteam.wandscape.content.element.data.ElementType;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.*;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
@@ -44,8 +45,8 @@ public class CraftingStationScreen extends MedievalScreen {
     private TaskQueuePanel taskQueuePanel;
 
     public CraftingStationScreen() {
-        super(Component.literal("Crafting Station"), PW, PH);
-        setTitleBar(I18n.name("gui.wandscape.crafting_station.title", "Crafting Station"));
+        super(Component.literal("Equipment Workshop"), PW, PH);
+        setTitleBar(I18n.name("gui.wandscape.crafting_station.title", "Equipment Workshop"));
         this.showCloseButton = true;
         this.showHelpButton = true;
         this.helpDocumentPath = "crafting_guide";
@@ -78,7 +79,7 @@ public class CraftingStationScreen extends MedievalScreen {
                 entries.add(new TaskQueuePanel.Entry(
                         qe.index(), qe.category(), qe.itemOrRecipeId(), qe.quantity(),
                         qe.blueprintId(), qe.summary(), qe.insufficient(), qe.missingElements(),
-                        qe.capacityBlocked()));
+                        qe.capacityBlocked(), qe.sourceType(), qe.sourceId(), qe.sourceName()));
             }
             taskQueuePanel.setEntries(entries);
             taskQueuePanel.setCurrents(toPanelCurrents(packet.currents()));
@@ -94,7 +95,8 @@ public class CraftingStationScreen extends MedievalScreen {
             TaskQueueDataPacket.QueueEntry e = ct.entry();
             result.add(new TaskQueuePanel.CurrentInfo(
                     new TaskQueuePanel.Entry(e.index(), e.category(), e.itemOrRecipeId(),
-                            e.quantity(), e.blueprintId(), e.summary(), false, List.of(), false),
+                            e.quantity(), e.blueprintId(), e.summary(), false, List.of(), false,
+                            e.sourceType(), e.sourceId(), e.sourceName()),
                     ct.stepIndex(), ct.totalSteps(),
                     ct.channelRemainingTicks(), ct.channelTotalTicks(),
                     ct.pending()));
@@ -105,7 +107,7 @@ public class CraftingStationScreen extends MedievalScreen {
     /** Send a REFRESH request to the server to get the current task queue. */
     private void requestQueueRefresh() {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "refresh", 0));
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "refresh", 0));
     }
 
     private int queueRefreshCounter;
@@ -222,8 +224,9 @@ public class CraftingStationScreen extends MedievalScreen {
         int queueY = topPos + headerHeight + 4;
         taskQueuePanel = new TaskQueuePanel(queueX, queueY, QUEUE_PW, queuePh);
         taskQueuePanel.setOnDelete(this::onQueueDelete);
-        taskQueuePanel.setOnMoveUp(this::onQueueMoveUp);
-        taskQueuePanel.setOnMoveDown(this::onQueueMoveDown);
+        taskQueuePanel.setOnMoveToTop(this::onQueueMoveToTop);
+        taskQueuePanel.setOnMoveToBottom(this::onQueueMoveToBottom);
+        taskQueuePanel.setOnCancelGroup(this::onQueueCancelGroup);
         addRenderableWidget(taskQueuePanel);
     }
 
@@ -234,7 +237,7 @@ public class CraftingStationScreen extends MedievalScreen {
         if (tooltip != null) {
             g.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
         } else if (taskQueuePanel != null) {
-            taskQueuePanel.renderTooltip(g, mouseX, mouseY);
+            taskQueuePanel.extractTooltip(g, mouseX, mouseY);
         }
     }
 
@@ -273,7 +276,7 @@ public class CraftingStationScreen extends MedievalScreen {
         int qty = stepper.getValue();
         // 制作站统一 craft 动作：法杖/权杖/药水配方都走 production:craft（服务端按 recipe_id 解析）。
         String action = "craft";
-        ClientPacketDistributor.sendToServer(new RequestProductionTaskPacket(
+        Net.toServer(new RequestProductionTaskPacket(
                 stationPos, action, sel.recipeId(), qty));
         // Refresh queue after submitting a new task
         requestQueueRefresh();
@@ -282,24 +285,30 @@ public class CraftingStationScreen extends MedievalScreen {
     /** Open the colony warehouse to check remaining element counts. */
     private void onOpenWarehouse() {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new OpenWarehousePacket(stationPos));
+        Net.toServer(new OpenWarehousePacket(stationPos));
     }
 
     // ── Task queue callbacks ──
 
     private void onQueueDelete(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "delete", index));
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "delete", index));
     }
 
-    private void onQueueMoveUp(int index) {
+    private void onQueueMoveToTop(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_up", index));
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "move_to_top", index));
     }
 
-    private void onQueueMoveDown(int index) {
+    private void onQueueMoveToBottom(int index) {
         if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
-        ClientPacketDistributor.sendToServer(new TaskQueueModifyPacket(stationPos, "move_down", index));
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "move_to_bottom", index));
+    }
+
+    private void onQueueCancelGroup(String sourceType, String sourceId) {
+        if (stationPos == null || stationPos.equals(BlockPos.ZERO)) return;
+        String targetGroup = (sourceType != null ? sourceType : "") + (sourceId != null && !sourceId.isEmpty() ? ":" + sourceId : "");
+        Net.toServer(new TaskQueueModifyPacket(stationPos, "cancel_group", 0, targetGroup));
     }
 
     /** Draw an element cost as [icon]xN (icon tinted per element, like the V-key panel). Returns end x. */

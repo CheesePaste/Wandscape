@@ -187,10 +187,16 @@ public final class SettingsOverlay {
             chosenTitle = "";
             pad = 12;
             gap = 4;
-        } else {
+        } else if (sumWidths(rawW, 8, 3) <= avail) {
             chosenTitle = "";
             pad = 8;
             gap = 3;
+        } else {
+            // 地板档：页签数增多（如新增「本镇」页）后最紧常规档也放不下时，
+            // 压到最小内距仍保证整行不越过关闭按钮。
+            chosenTitle = "";
+            pad = 4;
+            gap = 2;
         }
 
         int totalTabsW = sumWidths(rawW, pad, gap);
@@ -223,6 +229,16 @@ public final class SettingsOverlay {
             tabX[i] = curX;
             tabW[i] = rawW[i] + pad;
             curX += tabW[i] + gap;
+        }
+        // 终局保障：极端本地化下地板档仍可能溢出——逐个截到不越过 contentRight，
+        // 保住「页签永不压住关闭按钮」的硬契约；点击区间随 tabW 同步收窄。
+        if (curX - gap > contentRight) {
+            curX = startX;
+            for (int i = 0; i < tabCount; i++) {
+                tabX[i] = curX;
+                tabW[i] = Math.min(rawW[i] + pad, Math.max(8, contentRight - tabX[i]));
+                curX += tabW[i] + gap;
+            }
         }
 
         return new HeaderLayout(chosenTitle, leftMargin, 12, tabX, tabW, closeX, closeY, closeW, closeH);
@@ -744,5 +760,28 @@ public final class SettingsOverlay {
         int delta = deltaY > 0 ? -28 : 28;
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset + delta));
         return true;
+    }
+    /** 本页是否至少有一项当前可改：客户端专属项与本镇项都不受管理员门控。 */
+    public static boolean canModifyTab(SettingTab tab) {
+        for (SettingItem item : SettingsRegistry.getItems(tab)) {
+            if (item.canModify()) return true;
+        }
+        return false;
+    }
+
+    /** 本页是否还有需要管理员权限的项（只读横幅与「恢复本页默认」的可用性要看这个）。 */
+    private static boolean tabHasAdminOnlyItem(SettingTab tab) {
+        for (SettingItem item : SettingsRegistry.getItems(tab)) {
+            if (!item.isClientOnly() && !item.isColonyScoped()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 「恢复本页默认」是否可用：纯本镇 / 客户端页人人可用；只要本页含通用配置项，
+     * 恢复默认就仍是管理员动作——逐项判可用性会让非 OP 点一下只重置了一半，看着像全成功了。
+     */
+    public static boolean canResetTab(SettingTab tab) {
+        return canModifyTab(tab) && (!tabHasAdminOnlyItem(tab) || canModifySettings());
     }
 }

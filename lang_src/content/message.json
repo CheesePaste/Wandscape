@@ -35,6 +35,10 @@
     "en_us": "[Wandscape] Task system is not ready",
     "zh_cn": "[魔法小镇] 任务系统未就绪"
   },
+  "message.wandscape.building.cancel_blocked": {
+    "en_us": "§c[Building] Cannot cancel construction of '%s': ",
+    "zh_cn": "§c[建筑] 无法撤销「%s」的建造："
+  },
   "message.wandscape.building.cancel_failed": {
     "en_us": "§c[Building] Cannot cancel construction of '%s'",
     "zh_cn": "§c[建筑] 无法撤销「%s」的建造"
@@ -42,6 +46,14 @@
   "message.wandscape.building.cancelled": {
     "en_us": "§e[Building] Cancelled construction of '%s'",
     "zh_cn": "§e[建筑] 已撤销「%s」的建造"
+  },
+  "message.wandscape.building.demolish_blocked": {
+    "en_us": "§c[Building] Cannot demolish '%s': ",
+    "zh_cn": "§c[建筑] 无法拆除「%s」："
+  },
+  "message.wandscape.building.demolish_blocked_last_one": {
+    "en_us": "This is the last building of its kind; at least one must remain for the colony to keep running",
+    "zh_cn": "这是最后一座同类建筑，必须保留至少一座以维持殖民地运转"
   },
   "message.wandscape.building.demolishing": {
     "en_us": "§c[Building] Demolishing '%s'... task enqueued",
@@ -51,17 +63,45 @@
     "en_us": "[Wandscape] %s — no node_config",
     "zh_cn": "[魔法小镇] %s — 缺少 node_config"
   },
+  "message.wandscape.building.missing_locked_materials": {
+    "zh_cn": "建筑已规划，但缺少 %s 种未解锁配方的材料，施工将等待材料入库",
+    "en_us": "Building planned, but missing %s material(s) with locked recipes; construction awaits items"
+  },
+  "message.wandscape.building.overlap": {
+    "zh_cn": "该位置与已有建筑方块重叠，不能占用同一格",
+    "en_us": "That spot overlaps an existing building block; two buildings cannot share a voxel"
+  },
   "message.wandscape.building.repair_failed": {
-    "en_us": "§e[Building] '%s' does not need repair",
-    "zh_cn": "§e[建筑]「%s」当前无需维修"
+    "en_us": "§e[Building] '%s' does not need restoring",
+    "zh_cn": "§e[建筑]「%s」当前无需复原"
   },
   "message.wandscape.building.repairing": {
-    "en_us": "§a[Building] Repairing '%s'... repair task enqueued",
-    "zh_cn": "§a[建筑] 正在维修「%s」... 已下发修复任务"
+    "en_us": "§a[Building] Restoring '%s'... restore task enqueued",
+    "zh_cn": "§a[建筑] 正在复原「%s」... 已下发复原任务"
   },
   "message.wandscape.colony.attached": {
     "en_us": "[Wandscape] Town hall linked to the existing town.",
     "zh_cn": "[魔法小镇] 市政厅已关联至现有小镇。"
+  },
+  "message.wandscape.delegate.no_building": {
+    "en_us": "§e[Delegate] Building not found",
+    "zh_cn": "§e[委派] 建筑不存在"
+  },
+  "message.wandscape.delegate.no_mage": {
+    "en_us": "§e[Delegate] That mage is gone",
+    "zh_cn": "§e[委派] 找不到该法师"
+  },
+  "message.wandscape.delegate.under_construction": {
+    "en_us": "§e[Delegate] Finish the building first",
+    "zh_cn": "§e[委派] 建筑尚未完工，建成后才能委派"
+  },
+  "message.wandscape.delegate.unsupported": {
+    "en_us": "§e[Delegate] This building type does not support delegation",
+    "zh_cn": "§e[委派] 该建筑类型不支持委派"
+  },
+  "message.wandscape.delegate.wrong_colony": {
+    "en_us": "§e[Delegate] That mage belongs to another town",
+    "zh_cn": "§e[委派] 该法师不属于本镇"
   },
   "message.wandscape.colony.create_failed": {
     "en_us": "[Wandscape] Failed to create town.",
@@ -112,8 +152,88 @@
     "zh_cn": "[魔法小镇] 仅玩家可执行该魔法测试命令"
   },
   "message.wandscape.command.npc_list_header": {
-    "en_us": "[Wandscape] Colony %s mages (%s, %d total):",
+    "en_us": "[Wandscape] Town %s mages (%s, %d total):",
     "zh_cn": "[魔法小镇] 小镇 %s 法师 (%s，共 %d 名)："
+  },
+  "message.wandscape.command.recipe_already_unlocked": {
+    "en_us": "[Wandscape] Town %s: recipe \"%s\" was already unlocked",
+    "zh_cn": "[魔法小镇] 小镇 %s 的配方「%s」之前已处于解锁状态"
+  },
+  "message.wandscape.command.recipe_ambiguous_colony": {
+    "en_us": "[Wandscape] Multiple towns detected: please use within a town or specify town ID / all",
+    "zh_cn": "[魔法小镇] 检测到多个小镇：请在对应小镇范围内使用，或指定小镇 ID / all"
+  },
+  "message.wandscape.command.recipe_colony_not_found": {
+    "en_us": "[Wandscape] Town not found: %s",
+    "zh_cn": "[魔法小镇] 未找到小镇：%s"
+  },
+  "message.wandscape.command.recipe_list_info": {
+    "en_us": "[Wandscape] Town %s synthesize recipes: %s / %s unlocked",
+    "zh_cn": "[魔法小镇] 小镇 %s 合成配方：已解锁 %s / %s 种"
+  },
+  "message.wandscape.command.recipe_lock_all_colonies_success": {
+    "en_us": "[Wandscape] Reset and locked synthesize recipes for all %s towns",
+    "zh_cn": "[魔法小镇] 已重置并锁定全部 %s 个小镇的合成配方"
+  },
+  "message.wandscape.command.recipe_lock_all_success": {
+    "en_us": "[Wandscape] Reset and locked all synthesize recipes for town %s (%s locked)",
+    "zh_cn": "[魔法小镇] 已重置并锁定小镇 %s 的所有合成配方（已锁定 %s 个）"
+  },
+  "message.wandscape.command.recipe_lock_one_colonies_success": {
+    "en_us": "[Wandscape] Locked recipe for all %s towns: %s",
+    "zh_cn": "[魔法小镇] 已为全部 %s 个小镇锁定配方：%s"
+  },
+  "message.wandscape.command.recipe_lock_one_success": {
+    "en_us": "[Wandscape] Locked recipe for town %s: %s",
+    "zh_cn": "[魔法小镇] 已为小镇 %s 锁定配方：%s"
+  },
+  "message.wandscape.command.recipe_no_colony": {
+    "en_us": "[Wandscape] No town detected: please use within a town or create one first",
+    "zh_cn": "[魔法小镇] 未检测到小镇：请在小镇范围内使用，或先创建小镇"
+  },
+  "message.wandscape.command.recipe_not_unlocked": {
+    "en_us": "[Wandscape] Town %s: recipe \"%s\" was not unlocked",
+    "zh_cn": "[魔法小镇] 小镇 %s 的配方「%s」未处于解锁状态"
+  },
+  "message.wandscape.command.recipe_unknown": {
+    "en_us": "[Wandscape] Unknown synthesize recipe: %s",
+    "zh_cn": "[魔法小镇] 未知合成配方：%s"
+  },
+  "message.wandscape.command.recipe_unlock_all_colonies_success": {
+    "en_us": "[Wandscape] Unlocked all synthesize recipes for all %s towns (%s newly unlocked in total)",
+    "zh_cn": "[魔法小镇] 已为全部 %s 个小镇解锁所有合成配方（共新解锁 %s 个配方条目）"
+  },
+  "message.wandscape.command.recipe_unlock_all_success": {
+    "en_us": "[Wandscape] For town %s, unlocked all %s synthesize recipes (%s newly unlocked)",
+    "zh_cn": "[魔法小镇] 已为小镇 %s 解锁全部 %s 个合成配方（本次新解锁 %s 个）"
+  },
+  "message.wandscape.command.recipe_unlock_one_colonies_success": {
+    "en_us": "[Wandscape] Unlocked recipe for all %s towns: %s",
+    "zh_cn": "[魔法小镇] 已为全部 %s 个小镇解锁配方：%s"
+  },
+  "message.wandscape.command.recipe_unlock_one_success": {
+    "en_us": "[Wandscape] Unlocked recipe for town %s: %s",
+    "zh_cn": "[魔法小镇] 已为小镇 %s 解锁配方：%s"
+  },
+  "message.wandscape.command.recover_players_only": {
+    "en_us": "[Wandscape] This command can only be run by a player — it only resets the runner's own town.",
+    "zh_cn": "[魔法小镇] 该指令只能由玩家执行——它只清理执行者自己的小镇。"
+  },
+  "message.wandscape.command.recover_no_colony": {
+    "en_us": "[Wandscape] You don't own a town — recover only resets your own town.",
+    "zh_cn": "[魔法小镇] 你还没有自己的小镇——recover 只清理你自己的小镇。"
+  },
+  "message.wandscape.command.recover_cleared": {
+    "en_us": "[Wandscape] Reset your town: %s tasks, %s building queues, %s mages.",
+    "zh_cn": "[魔法小镇] 已重置你小镇的任务：任务 %s 条、建筑队列 %s 个、法师 %s 名。"
+  },
+  "message.wandscape.command.recover_status_header": {
+    "en_us": "[Wandscape] Your town's task pool (%s)",
+    "zh_cn": "[魔法小镇] 你小镇的任务池 (%s)"
+  },
+  "message.wandscape.command.recover_status_body": {
+    "en_us": "  Tasks %s (assignable %s · running %s · awaiting %s · done %s) · buildings %s · queues %s",
+    "zh_cn": "  任务 %s（可派发 %s · 进行中 %s · 待料 %s · 已完成 %s）· 建筑 %s 座 · 队列 %s 个"
   },
   "message.wandscape.command.tavern_list_failed": {
     "en_us": "[Wandscape] Failed to fetch tavern resumes: %1$s",
@@ -136,11 +256,11 @@
     "zh_cn": "[魔法小镇] 仅玩家可招募法师"
   },
   "message.wandscape.command.tavern_recruit_failed": {
-    "en_us": "[Wandscape] Recruit failed: insufficient elements (first free, then %d of every element) or system unavailable",
-    "zh_cn": "[魔法小镇] 招募失败：元素不足（首次免费，之后每种元素 %d）或系统未就绪"
+    "en_us": "[Wandscape] Recruit failed: insufficient elements (each costs %d of every element) or system unavailable",
+    "zh_cn": "[魔法小镇] 招募失败：元素不足（每种元素 %d）或系统未就绪"
   },
   "message.wandscape.command.tavern_recruited": {
-    "en_us": "[Wandscape] Recruited mage (%s) to colony %s",
+    "en_us": "[Wandscape] Recruited mage (%s) to town %s",
     "zh_cn": "[魔法小镇] 已招募法师（%s），小镇 %s"
   },
   "message.wandscape.command.tavern_resume_added": {
@@ -192,8 +312,8 @@
     "zh_cn": "未录入（未找到小镇）"
   },
   "message.wandscape.compass.no_colony": {
-    "en_us": "You have no colony — the compass cannot be used",
-    "zh_cn": "你没有创建殖民地，无法使用指南针"
+    "en_us": "You have no town — the compass cannot be used",
+    "zh_cn": "你没有创建小镇，无法使用指南针"
   },
   "message.wandscape.compass.no_spot": {
     "en_us": "No safe spot near the town hall",
@@ -206,6 +326,18 @@
   "message.wandscape.compass.tp": {
     "en_us": "Teleported to the town hall (%s, %s, %s)",
     "zh_cn": "已传送到市政厅 (%s, %s, %s)"
+  },
+  "message.wandscape.constructionsite.craft_all_blocked": {
+    "en_us": "§e[Site] %s material type(s) can't be auto-crafted (no recipe, recipe still locked, or no item workshop available)",
+    "zh_cn": "§e[工地] 有 %s 项建材无法自动制作（没有合成配方、配方未解锁，或殖民地没有可用物品工坊）"
+  },
+  "message.wandscape.constructionsite.craft_all_none": {
+    "en_us": "[Site] No material needs crafting",
+    "zh_cn": "[工地] 没有需要制作的建材"
+  },
+  "message.wandscape.constructionsite.craft_all_queued": {
+    "en_us": "§a[Site] Queued %s crafting task(s)",
+    "zh_cn": "§a[工地] 已下发 %s 项制作任务"
   },
   "message.wandscape.curios.no_slots": {
     "en_us": "[Wandscape] This mage has no trinket slots — Curios not detected or no slots assigned.",
@@ -248,7 +380,7 @@
     "zh_cn": "[魔法小镇] %s 已经达到基础上限。"
   },
   "message.wandscape.mage_hut.max_level": {
-    "en_us": "[Wandscape] The mage is already at the colony level (%d).",
+    "en_us": "[Wandscape] The mage is already at the town level (%d).",
     "zh_cn": "[魔法小镇] 法师已达小镇等级上限（%d）。"
   },
   "message.wandscape.mage_hut.no_bank": {
@@ -256,20 +388,16 @@
     "zh_cn": "[魔法小镇] 仓库不可用。"
   },
   "message.wandscape.mage_hut.no_colony": {
-    "en_us": "[Wandscape] This mage hut is not assigned to any colony.",
+    "en_us": "[Wandscape] This mage hut is not assigned to any town.",
     "zh_cn": "[魔法小镇] 这座法师小屋尚未归属任何小镇。"
   },
   "message.wandscape.mage_hut.not_colony_mage": {
-    "en_us": "[Wandscape] That mage is not part of this colony.",
+    "en_us": "[Wandscape] That mage is not part of this town.",
     "zh_cn": "[魔法小镇] 那位法师不属于这个小镇。"
   },
   "message.wandscape.mage_hut.occupied": {
     "en_us": "[Wandscape] This mage hut is already occupied.",
     "zh_cn": "[魔法小镇] 这间法师小屋已经有人入住。"
-  },
-  "message.wandscape.mage_hut.resting": {
-    "en_us": "[Wandscape] Now resting — the mage returns to the hut.",
-    "zh_cn": "[魔法小镇] 正在休息——法师将回到小屋休息。"
   },
   "message.wandscape.mage_hut.trained": {
     "en_us": "[Wandscape] %s trained +%s.",
@@ -287,6 +415,10 @@
     "en_us": "Cannot pin — no block under the crosshair",
     "zh_cn": "无法固定 — 准星没有对准方块"
   },
+  "message.wandscape.ownership.denied": {
+    "en_us": "§c[Wandscape] You cannot operate someone else's town (%s)",
+    "zh_cn": "§c[魔法小镇] 你没有权限操作别人的小镇（%s）"
+  },
   "message.wandscape.panel.overworld_only": {
     "en_us": "The management panel can only be opened in the Overworld",
     "zh_cn": "暂时不支持在主世界以外世界打开管理面板"
@@ -295,13 +427,13 @@
     "en_us": "[Projection] §cBuilding API unavailable",
     "zh_cn": "[Projection] §c建筑系统不可用"
   },
-  "message.wandscape.projection.cannot_pin": {
-    "en_us": "Cannot pin — no block under the crosshair",
-    "zh_cn": "无法固定 — 准星没有对准方块"
-  },
   "message.wandscape.projection.enter_failed": {
     "en_us": "[Projection] %s",
     "zh_cn": "[Projection] %s"
+  },
+  "message.wandscape.projection.finalized": {
+    "en_us": "Finalized — re-aim or submit from the panel",
+    "zh_cn": "已定稿 — 面板可「重新瞄准」或「提交施工」"
   },
   "message.wandscape.projection.no_target": {
     "en_us": "No placeable position — aim at the ground first",
@@ -324,16 +456,16 @@
     "zh_cn": "已存法师超出本戒指档位可存取范围（本档位只能存取前 %s 个法师）"
   },
   "message.wandscape.ring.no_colony": {
-    "en_us": "You have no colony — the oath ring cannot be used",
-    "zh_cn": "你没有创建殖民地，无法使用盟誓戒指"
+    "en_us": "You have no town — the oath ring cannot be used",
+    "zh_cn": "你没有创建小镇，无法使用盟誓戒指"
   },
   "message.wandscape.ring.no_spot": {
     "en_us": "No safe place nearby to release the mage",
     "zh_cn": "附近没有可放出的安全位置"
   },
   "message.wandscape.ring.other_colony": {
-    "en_us": "Only mages of your own colony can be stored",
-    "zh_cn": "只能存入属于你自己殖民地的法师"
+    "en_us": "Only mages of your own town can be stored",
+    "zh_cn": "只能存入属于你自己小镇的法师"
   },
   "message.wandscape.ring.release.success": {
     "en_us": "Released mage %s",
@@ -360,7 +492,7 @@
     "zh_cn": "§c道路包含禁用方块：%s"
   },
   "message.wandscape.road.place_failed_no_colony": {
-    "en_us": "§c[Wandscape] Please establish a colony first (place Town Hall and name it)",
+    "en_us": "§c[Wandscape] Please establish a town first (place Town Hall and name it)",
     "zh_cn": "§c[魔法小镇] 请先创建小镇（先放置市政厅并命名）"
   },
   "message.wandscape.road.withdraw.failed": {
@@ -370,6 +502,38 @@
   "message.wandscape.road.withdraw.success": {
     "en_us": "§aRoad withdrawn",
     "zh_cn": "§a已撤回道路"
+  },
+  "message.wandscape.scanner.category_switched": {
+    "zh_cn": "§e分类: %s",
+    "en_us": "§eCategory: %s"
+  },
+  "message.wandscape.scanner.corner_not_found": {
+    "zh_cn": "§c未找到同名暗号的 CORNER 扫描器 (需在 64 格内)",
+    "en_us": "§cNo CORNER scanner with the same passphrase (within 64 blocks)"
+  },
+  "message.wandscape.scanner.corner_not_found_result": {
+    "zh_cn": "§e未找到同名暗号的 CORNER 扫描器。请确认暗号是否一致。",
+    "en_us": "§eNo CORNER scanner with that passphrase. Check both scanners use the same one."
+  },
+  "message.wandscape.scanner.doors_cleared": {
+    "zh_cn": "§6已清除全部门偏移记录 (默认走外围入口)",
+    "en_us": "§6All door offsets cleared (perimeter entry by default)"
+  },
+  "message.wandscape.scanner.doors_cleared_result": {
+    "zh_cn": "§7已清除全部门偏移记录。",
+    "en_us": "§7All door offsets cleared."
+  },
+  "message.wandscape.scanner.element_output_added": {
+    "zh_cn": "§a已添加元素产出",
+    "en_us": "§aElement output added"
+  },
+  "message.wandscape.scanner.element_output_full": {
+    "zh_cn": "§e所有 7 种元素已全部添加完毕",
+    "en_us": "§eAll 7 elements are already added"
+  },
+  "message.wandscape.scanner.element_output_removed": {
+    "zh_cn": "§6已移除该元素产出",
+    "en_us": "§6Element output removed"
   },
   "message.wandscape.scanner.export_building_fail": {
     "en_us": "§cFailed to export: %s",
@@ -387,6 +551,42 @@
     "en_us": "§aExported road preset '%s' to §e%s§a — ready to use now, persists after /reload",
     "zh_cn": "§a已导出道路预设 '%s' 到 §e%s§a — 可立即使用，/reload 后依然有效"
   },
+  "message.wandscape.scanner.gather_element_switched": {
+    "zh_cn": "§e采集元素切换为: %s",
+    "en_us": "§eGather element switched to: %s"
+  },
+  "message.wandscape.scanner.good_added": {
+    "zh_cn": "§a已上架新商品行 (请编辑物品ID)",
+    "en_us": "§aNew shop good row added (edit its item ID)"
+  },
+  "message.wandscape.scanner.good_removed": {
+    "zh_cn": "§6已移除该商品条目",
+    "en_us": "§6Shop good removed"
+  },
+  "message.wandscape.scanner.match_success": {
+    "zh_cn": "§a匹配成功！已更新 3D 边界 (%s×%s×%s)",
+    "en_us": "§aMatch found! 3D bounds updated (%s×%s×%s)"
+  },
+  "message.wandscape.scanner.match_success_result": {
+    "zh_cn": "§a已匹配角点并更新边界！尺寸: %s×%s×%s",
+    "en_us": "§aCorners matched, bounds updated. Size: %s×%s×%s"
+  },
+  "message.wandscape.scanner.mode_building": {
+    "zh_cn": "§e已切换为建筑模式",
+    "en_us": "§eSwitched to building mode"
+  },
+  "message.wandscape.scanner.mode_corner": {
+    "zh_cn": "§e已切换到 CORNER 辅角点模式",
+    "en_us": "§eSwitched to CORNER helper-corner mode"
+  },
+  "message.wandscape.scanner.mode_road": {
+    "zh_cn": "§e已切换为道路模式",
+    "en_us": "§eSwitched to road mode"
+  },
+  "message.wandscape.scanner.mode_save": {
+    "zh_cn": "§e已切换到 SAVE 主扫描模式",
+    "en_us": "§eSwitched to SAVE main scan mode"
+  },
   "message.wandscape.scanner.no_boundary": {
     "en_us": "§cNo boundary defined",
     "zh_cn": "§c未定义边界"
@@ -399,9 +599,17 @@
     "en_us": "§cNo scanner found at %s",
     "zh_cn": "§c未找到扫描器方块 @ %s"
   },
+  "message.wandscape.scanner.output_element_switched": {
+    "zh_cn": "§e产出元素切换为: %s",
+    "en_us": "§eOutput element switched to: %s"
+  },
   "message.wandscape.scanner.set_building_id": {
     "en_us": "§cSet a building ID before exporting",
     "zh_cn": "§c导出前请先设置建筑 ID"
+  },
+  "message.wandscape.scanner.target_package": {
+    "zh_cn": "§e目标包: %s (%s)",
+    "en_us": "§eTarget package: %s (%s)"
   },
   "message.wandscape.scanner.value_block_count": {
     "en_us": "  §8(%s blocks)",
@@ -456,12 +664,12 @@
     "zh_cn": "强制仇恨已转移到生物 %s"
   },
   "message.wandscape.scepter.no_colony": {
-    "en_us": "You have no colony — the wand cannot be used",
-    "zh_cn": "你没有创建殖民地，无法使用权杖"
+    "en_us": "You have no town — the wand cannot be used",
+    "zh_cn": "你没有创建小镇，无法使用权杖"
   },
   "message.wandscape.scepter.other_colony": {
-    "en_us": "Only mages of your own colony can be commanded",
-    "zh_cn": "只能对你自己殖民地的法师使用权杖"
+    "en_us": "Only mages of your own town can be commanded",
+    "zh_cn": "只能对你自己小镇的法师使用权杖"
   },
   "message.wandscape.scepter.peace_off": {
     "en_us": "Mage %s is no longer at peace",
@@ -488,15 +696,15 @@
     "zh_cn": "§c样条道路包含禁用方块：%s"
   },
   "message.wandscape.tavern.insufficient_elements": {
-    "en_us": "[Wandscape] Insufficient elements: recruiting costs %d of every element (first recruit free).",
-    "zh_cn": "[魔法小镇] 元素不足：招募需每种元素 %d（首次招募免费）"
+    "en_us": "[Wandscape] Insufficient elements: recruiting costs %d of every element.",
+    "zh_cn": "[魔法小镇] 元素不足：招募需每种元素 %d"
   },
   "message.wandscape.tavern.invalid_selection": {
     "en_us": "[Wandscape] Invalid mage selection.",
     "zh_cn": "[魔法小镇] 无效的法师选择"
   },
   "message.wandscape.tavern.no_colony": {
-    "en_us": "[Wandscape] This tavern is not assigned to any colony.",
+    "en_us": "[Wandscape] This tavern is not assigned to any town.",
     "zh_cn": "[魔法小镇] 该酒馆尚未关联到任何小镇"
   },
   "message.wandscape.tavern.recruit_failed": {
@@ -523,10 +731,6 @@
     "en_us": "[Wandscape] Tavern system not available.",
     "zh_cn": "[魔法小镇] 酒馆系统不可用"
   },
-  "message.wandscape.tourist.inn": {
-    "en_us": "Inn",
-    "zh_cn": "旅馆"
-  },
   "message.wandscape.tourist.what_atm": {
     "en_us": "Withdrew cash",
     "zh_cn": "取钱"
@@ -548,8 +752,12 @@
     "zh_cn": "进去逛了一圈，什么也没买"
   },
   "message.wandscape.town.welcome": {
-    "en_us": "[Wandscape] Welcome! Press V to open the building panel and start building your town. Once the panel is open, press C to release the mouse and H to open the tutorial.\nThis mod is still in its early versions with few built-in spells — playing alongside irons_spellbooks (Iron Spells) is recommended.",
-    "zh_cn": "[魔法小镇] 欢迎！按 V 键打开建筑面板，开始建设你的魔法小镇吧！面板打开后，按 C 键抬起鼠标操作界面，按 H 键打开新手教程。\n本模组尚在早期版本，自带魔法较少，推荐搭配 irons_spellbooks（铁魔法）游玩。"
+    "en_us": "[Wandscape] Welcome! Press V to open the building panel and start building your town.\nThe \"Wandscape Guidebook\" in your inventory is the mod manual — right-click it to read up on the mod; if you lose it, craft another from the same recipe.\nThis mod is still in its early versions with few built-in spells — playing alongside irons_spellbooks (Iron Spells) is recommended.",
+    "zh_cn": "[魔法小镇] 欢迎！按 V 键打开建筑面板，开始建设你的魔法小镇吧！\n物品栏里的《魔法小镇建设指南》就是模组手册，右键翻开即可查阅；弄丢了照原配方再做一本。\n本模组尚在早期版本，自带魔法较少，推荐搭配 irons_spellbooks（铁魔法）游玩。"
+  },
+  "message.wandscape.town.patchouli_hint": {
+    "en_us": "[Wandscape] Installing the Patchouli mod is recommended for a better guidebook reading experience.",
+    "zh_cn": "[魔法小镇] 推荐安装帕秋莉手册模组获得更好的手册翻阅体验。"
   },
   "message.wandscape.tutorial.toast": {
     "en_us": "§e[Newcomer Guide] §fFollow the guide to build your magic town step by step!",
@@ -563,16 +771,57 @@
     "en_us": "You must first build the Town Hall to create a town",
     "zh_cn": "需要先建造市政厅建立小镇"
   },
+  "message.wandscape.wand.block_only": {
+    "zh_cn": "%s模式要对着方块右键",
+    "en_us": "%s mode works on blocks"
+  },
+  "message.wandscape.wand.command_unavailable": {
+    "zh_cn": "命令通道还没就绪，稍后再试",
+    "en_us": "The command channel is not ready yet, try again"
+  },
+  "message.wandscape.wand.gather_none": {
+    "zh_cn": "附近没有你小镇的法师",
+    "en_us": "No mages of your town nearby"
+  },
+  "message.wandscape.wand.gather_ok": {
+    "zh_cn": "已让附近 %s 名法师过来",
+    "en_us": "Ordered %s nearby mages to move here"
+  },
+  "message.wandscape.wand.identify_known": {
+    "zh_cn": "%s 的配方早已解锁",
+    "en_us": "%s is already unlocked"
+  },
+  "message.wandscape.wand.identify_no_recipe": {
+    "zh_cn": "%s 没有可解锁的配方",
+    "en_us": "%s has no unlockable recipe"
+  },
+  "message.wandscape.wand.identify_unlocked": {
+    "zh_cn": "已解锁配方：%s",
+    "en_us": "Recipe unlocked: %s"
+  },
+  "message.wandscape.wand.no_colony": {
+    "zh_cn": "你没有创建小镇，无法使用权杖",
+    "en_us": "You have no town — the wand cannot be used"
+  },
   "message.wandscape.warehouse.capacity_full": {
     "en_us": "Warehouse capacity is full",
     "zh_cn": "仓库容量不足"
   },
   "message.wandscape.warehouse_terminal.no_colony": {
-    "en_us": "You have no colony — the warehouse cannot be opened",
-    "zh_cn": "你没有创建殖民地，无法打开仓库"
+    "en_us": "You have no town — the warehouse cannot be opened",
+    "zh_cn": "你没有创建小镇，无法打开仓库"
   },
   "message.wandscape.warehouse_terminal.not_equipped": {
     "en_us": "Warehouse Terminal is not equipped or held",
     "zh_cn": "未穿戴或持有仓库终端"
+  },
+  "message.wandscape.blueprint.no_colony": {
+    "zh_cn": "你没有创建小镇，无法打开配方图鉴",
+    "en_us": "You have no town — the recipe book cannot be opened"
+  },
+  "message.wandscape.wonder.magic_academy_completed": {
+    "zh_cn": "[奇观] 魔法学院落成！为小镇解锁了全部合成配方（共 %s 项）",
+    "en_us": "[Wonder] The Magic Academy is complete! All synthesize recipes unlocked for the town (%s items)"
   }
 }
+

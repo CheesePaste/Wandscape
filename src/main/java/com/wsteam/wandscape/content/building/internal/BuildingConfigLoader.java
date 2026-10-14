@@ -39,7 +39,7 @@ public final class BuildingConfigLoader {
     private final Map<String, JsonElement> packageRawJsons = new ConcurrentHashMap<>();
 
     private BuildingConfigLoader() {
-        ensureDefaultPackage();
+        ensureCorePackages();
     }
 
     public static BuildingConfigLoader getInstance() {
@@ -49,8 +49,16 @@ public final class BuildingConfigLoader {
         return INSTANCE;
     }
 
-    private void ensureDefaultPackage() {
+    /**
+     * 核心包兜底：{@code default} 与 {@code custom} 无论磁盘上有没有包元数据文件都存在，
+     * 建筑包列表因此永远列得出「自定义」——扫描器导出默认就落在那儿。
+     *
+     * <p>用 {@code putIfAbsent}：数据包里真写了 {@code custom/building_pack.json} 时，那份是玩家的，
+     * 不该被这里的兜底值盖掉。
+     */
+    private void ensureCorePackages() {
         packages.putIfAbsent(BuildingPackage.DEFAULT_ID, BuildingPackage.defaultPackage());
+        packages.putIfAbsent(BuildingPackage.CUSTOM_ID, BuildingPackage.customPackage());
     }
 
     /** Clear all loaded building configs, aliases, and packages (called before reload). */
@@ -60,7 +68,7 @@ public final class BuildingConfigLoader {
         aliasToFullId.clear();
         packages.clear();
         packageRawJsons.clear();
-        ensureDefaultPackage();
+        ensureCorePackages();
     }
 
     /** All raw JSON elements for server-to-client network sync. */
@@ -98,33 +106,31 @@ public final class BuildingConfigLoader {
 
     /**
      * Entry loader from WandscapeDataLoader scanning.
-     * Handles package.json as well as nested building json files.
+     * Handles the package metadata file as well as nested building json files.
      */
     public synchronized BuildingConfig loadFromDataPath(String pathId, JsonElement json) {
-        if (pathId.equals("package")) {
-            // Root package.json (default core package meta)
+        if (pathId.equals(BuildingPackage.FILE_NAME)) {
+            // Root metadata file (default core package meta)
             try {
                 BuildingPackage pkg = BuildingPackage.fromJson(BuildingPackage.DEFAULT_ID, json.getAsJsonObject());
                 packages.put(pkg.id(), pkg);
                 packageRawJsons.put(pkg.id(), json);
-                Log.info(TAG, "loaded root BuildingPackage: {}", pkg.id());
             } catch (Exception e) {
-                Log.warn(TAG, "Failed to parse root package.json: {}", e.getMessage());
+                Log.warn(TAG, "Failed to parse root package metadata: {}", e.getMessage());
             }
             return null;
         }
 
-        if (pathId.endsWith("/package")) {
-            // Subfolder package.json: e.g. "medieval/package"
+        if (pathId.endsWith("/" + BuildingPackage.FILE_NAME)) {
+            // Subfolder metadata file: e.g. "medieval/building_pack"
             int slashIdx = pathId.indexOf('/');
             String pkgId = pathId.substring(0, slashIdx);
             try {
                 BuildingPackage pkg = BuildingPackage.fromJson(pkgId, json.getAsJsonObject());
                 packages.put(pkg.id(), pkg);
                 packageRawJsons.put(pkg.id(), json);
-                Log.info(TAG, "loaded BuildingPackage: {} ({})", pkg.id(), pkg.name());
             } catch (Exception e) {
-                Log.warn(TAG, "Failed to parse package.json for '{}': {}", pkgId, e.getMessage());
+                Log.warn(TAG, "Failed to parse package metadata for '{}': {}", pkgId, e.getMessage());
             }
             return null;
         }
@@ -203,13 +209,13 @@ public final class BuildingConfigLoader {
     @Nullable
     public BuildingPackage getPackage(@Nullable String packageId) {
         if (packageId == null) return null;
-        ensureDefaultPackage();
+        ensureCorePackages();
         return packages.get(packageId);
     }
 
     /** All registered packages sorted by priority. */
     public List<BuildingPackage> getAllPackages() {
-        ensureDefaultPackage();
+        ensureCorePackages();
         List<BuildingPackage> list = new ArrayList<>(packages.values());
         list.sort(Comparator.comparingInt(BuildingPackage::priority).thenComparing(BuildingPackage::id));
         return Collections.unmodifiableList(list);
@@ -277,6 +283,17 @@ public final class BuildingConfigLoader {
         }
 
         config = config.withIdAndPackageId(fullId, pkgId);
+
+        // 内容与已注册的完全相同就复用旧实例。配置被当成一大批缓存的键（预览 GIF / LOD /
+        // 动画格子 / 缩略图 meta / 虚影 VBO），实例一换这些缓存就全部未命中重烤；更糟的是
+        // 旧实例还留在 HashMap 里时，查找会退化成 record 的逐组件 equals —— 那栋超大建筑的
+        // pattern 有 58 万条，等于每帧、每个建筑比 58 万次。入服同步 / 重复注册走的正是这里。
+        BuildingConfig previous = configs.get(fullId);
+        if (previous != null && previous.equals(config)) {
+            rawJsons.put(fullId, json);
+            return previous;
+        }
+
         configs.put(fullId, config);
         rawJsons.put(fullId, json);
 
@@ -302,11 +319,9 @@ public final class BuildingConfigLoader {
 
         // Ensure package exists in packages map
         packages.computeIfAbsent(pkgId, k -> new BuildingPackage(
-                k, k, "", "", "1.0.0", "minecraft:stone_bricks", 100, List.of()
+                k, k, Map.of(), "", Map.of(), "", "1.0.0", "minecraft:stone_bricks", 100, List.of()
         ));
 
-        Log.info(TAG, "loaded BuildingConfig: {} [package={}] (category={}, blocks={})",
-                fullId, pkgId, config.category(), config.pattern().size());
         return config;
     }
 }

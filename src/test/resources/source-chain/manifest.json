@@ -5,7 +5,7 @@
   "upstream_source_head": "cba249863f0eb068d49c4d68330562dd64de41db",
   "scope": "Source parser/request compiler and pure rule evaluation only; effective ResourceManager catalog and server task effects are verified separately.",
   "resources": {
-    "data/wandscape/buildings/nodewood.json": "18fdb58e966de694febaabfc82fc36034e5fea025f27a5faf0bb8f7b2a414618",
+    "data/wandscape/buildings/nodewood.json": "d9caf8da378f030b0ed654f060aef5d050f1c283dc4fabcfd53bd6c92a86295b",
     "data/wandscape/element_mappings/minecraft_oak_log.json": "61947bdd74db6064aa32ee9a7be8407d83aec19d0604b3f64467368fcf8b446c"
   },
   "profile": {

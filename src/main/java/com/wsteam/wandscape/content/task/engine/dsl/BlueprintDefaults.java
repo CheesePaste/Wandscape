@@ -12,6 +12,7 @@ import com.wsteam.wandscape.content.task.types.ResourceStack;
 import com.wsteam.wandscape.content.task.runtime.TaskSequence;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,9 @@ import java.util.Map;
  * <p>Registered in {@link EngineBootstrap} via {@link #register}.
  */
 public final class BlueprintDefaults {
+
+    /** 序列标签查的蓝图名键前缀：标签复用蓝图自己的名字（见 lang_src/content/blueprint.json）。 */
+    private static final String BLUEPRINT_NAME_KEY = "blueprint.wandscape.";
 
     private BlueprintDefaults() {}
 
@@ -74,14 +78,16 @@ public final class BlueprintDefaults {
                     ? o.get("nbt").getAsString() : null;
             ops.add(new AtomicOp.SpawnDecorationOp(anchor.add(offset), type, facing, nbt));
         }
-        Map<String, String> data = new LinkedHashMap<>();
-        data.put("building_name", str(p, "name"));
-        data.put("blocks_placed", String.valueOf(offsets.size()));
-        data.put("anchor", str(p, "anchor"));
-        putBuildingId(data, p);
-        ops.add(new AtomicOp.EmitEventOp("build_complete", data));
+        if (!bool(p, "omit_complete_event", false)) {
+            Map<String, String> data = new LinkedHashMap<>();
+            data.put("building_name", str(p, "name"));
+            data.put("blocks_placed", String.valueOf(offsets.size()));
+            data.put("anchor", str(p, "anchor"));
+            putBuildingId(data, p);
+            ops.add(new AtomicOp.EmitEventOp("build_complete", data));
+        }
 
-        return new TaskSequence(ops, label("Build Structure", p));
+        return new TaskSequence(ops, label("build:place_structure", p));
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -89,12 +95,15 @@ public final class BlueprintDefaults {
     // offsets/blocks it is given)
     //
     // Whether the boundary box is cleared is decided upstream in EnqueueHelper: when
-    // box clearing is on (default), it expands offsets/blocks to the whole rotated
-    // boundary with non-pattern voxels mapped to "minecraft:air", so this loop single-
-    // passes the box exactly like the pre-overlap "clear then build" did. When off,
-    // only the pattern voxels arrive and construction is pure placement (overlapping
-    // interiors untouched). This method itself always just places each given offset's
-    // mapped block — an air mapping is a normal (free) place.
+    // box clearing is on (default) the params carry the rotated boundary box, and this
+    // method turns it into ONE ClearBoxOp whose box is enumerated at execution time
+    // (先清场、后放置，与 pre-overlap 的 "clear then build" 同序同结果). When off, no
+    // boundary params arrive and construction is pure placement (overlapping interiors
+    // untouched). 放置循环本身只管把给定 offset 的方块放下去。
+    //
+    // 参数形态是自描述的，所以不需要版本迁移：动作与旧档的老参数形态（offsets 里自带
+    // "minecraft:air" 条目、没有 boundary_*）都仍然可用 —— 老形态不产生 ClearBoxOp，
+    // 那些 air 条目会在下面的循环里逐格放掉，与改前完全一致。
     // ─────────────────────────────────────────────────────────────────
 
     private static TaskSequence clearAndBuild(Map<String, JsonElement> p) {
@@ -106,6 +115,10 @@ public final class BlueprintDefaults {
 
         // Inline of the former `call build:place_structure` macro-expansion.
         addMaterialRequest(ops, p);
+        List<GridPos> clearExclusions = p.containsKey("pattern_offsets")
+                ? posList(p, "pattern_offsets")
+                : offsets;
+        addBoxClear(ops, p, anchor, clearExclusions);
         for (GridPos off : offsets) {
             String key = key(off);
             String block = blocks.get(key);
@@ -122,14 +135,54 @@ public final class BlueprintDefaults {
                     ? o.get("nbt").getAsString() : null;
             ops.add(new AtomicOp.SpawnDecorationOp(anchor.add(offset), type, facing, nbt));
         }
-        Map<String, String> data = new LinkedHashMap<>();
-        data.put("building_name", str(p, "name"));
-        data.put("blocks_placed", String.valueOf(offsets.size()));
-        data.put("anchor", str(p, "anchor"));
-        putBuildingId(data, p);
-        ops.add(new AtomicOp.EmitEventOp("build_complete", data));
+        if (!bool(p, "omit_complete_event", false)) {
+            Map<String, String> data = new LinkedHashMap<>();
+            data.put("building_name", str(p, "name"));
+            data.put("blocks_placed", String.valueOf(offsets.size()));
+            data.put("anchor", str(p, "anchor"));
+            putBuildingId(data, p);
+            ops.add(new AtomicOp.EmitEventOp("build_complete", data));
+        }
 
-        return new TaskSequence(ops, label("Clear and Build", p));
+        return new TaskSequence(ops, label("build:clear_and_build", p));
+    }
+
+    /**
+     * 整箱清空：把 {@code boundary_min} / {@code boundary_max} 换成**一个**盒内枚举的
+     * {@link AtomicOp.ClearBoxOp}（范围由 {@code EnqueueHelper#fillBoundaryParams} 写入）。
+     *
+     * <p>排除集 = 编译期的 pattern 全集，编成盒内一维索引并排序，执行器用「游标只前进」的
+     * 双指针逐格跳过它们 —— 一栋超大建筑 58 万条 pattern 只占约 4.6 MB 的 long[]，而原先
+     * 那 666 万条 air 条目要撑出 710 万条 op。
+     *
+     * <p>落在盒外的 pattern 格不进排除集：清场只在盒内走，走不到那里，也就不会误伤它。
+     */
+    private static void addBoxClear(List<AtomicOp> ops, Map<String, JsonElement> p,
+                                    GridPos anchor, List<GridPos> offsets) {
+        if (!p.containsKey("boundary_min") || !p.containsKey("boundary_max")) return;
+        GridPos min = pos(p, "boundary_min");
+        GridPos max = pos(p, "boundary_max");
+        int dx = max.x() - min.x() + 1;
+        int dy = max.y() - min.y() + 1;
+        int dz = max.z() - min.z() + 1;
+
+        // offsets 相对 anchor，搬到「盒内相对坐标」再编码。
+        int ox = anchor.x() - min.x();
+        int oy = anchor.y() - min.y();
+        int oz = anchor.z() - min.z();
+        long[] excluded = new long[offsets.size()];
+        int n = 0;
+        for (GridPos off : offsets) {
+            int rx = off.x() + ox;
+            int ry = off.y() + oy;
+            int rz = off.z() + oz;
+            if (rx < 0 || rx >= dx || ry < 0 || ry >= dy || rz < 0 || rz >= dz) continue;
+            excluded[n++] = AtomicOp.ClearBoxOp.index(dx, dz, rx, ry, rz);
+        }
+        if (n != excluded.length) excluded = Arrays.copyOf(excluded, n);
+        Arrays.sort(excluded);
+
+        ops.add(new AtomicOp.ClearBoxOp(min, max, excluded));
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -147,7 +200,7 @@ public final class BlueprintDefaults {
         data.put("building_id", str(p, "building_id"));
         ops.add(new AtomicOp.EmitEventOp("demolish_complete", data));
 
-        return new TaskSequence(ops, label("Demolish Structure", p));
+        return new TaskSequence(ops, label("build:demolish_structure", p));
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -168,7 +221,7 @@ public final class BlueprintDefaults {
         data.put("tiles_placed", String.valueOf(tiles.size()));
         ops.add(new AtomicOp.EmitEventOp("road_segment_complete", data));
 
-        return new TaskSequence(ops, label("Road Segment", p));
+        return new TaskSequence(ops, label("road:build_segment", p));
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -187,7 +240,7 @@ public final class BlueprintDefaults {
         data.put("blocks_placed", String.valueOf(tiles.size()));
         ops.add(new AtomicOp.EmitEventOp("terrain_fill_complete", data));
 
-        return new TaskSequence(ops, label("Fill Box", p));
+        return new TaskSequence(ops, label("terrain:fill_box", p));
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -216,7 +269,7 @@ public final class BlueprintDefaults {
         data.put("fill_block", fillBlock);
         ops.add(new AtomicOp.EmitEventOp("terrain_flatten_complete", data));
 
-        return new TaskSequence(ops, label("Terrain Flatten", p));
+        return new TaskSequence(ops, label("terrain:flatten", p));
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -229,7 +282,7 @@ public final class BlueprintDefaults {
         params.put("altar", str(p, "altar"));
         params.put("duration", str(p, "duration"));
         List<AtomicOp> ops = List.of(new AtomicOp.AltarCastOp(anchor, str(p, "magic_id"), params));
-        return new TaskSequence(ops, label("Altar Cast", p));
+        return new TaskSequence(ops, label("magic:altar_cast", p));
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -242,28 +295,28 @@ public final class BlueprintDefaults {
         params.put("amount", str(p, "amount"));
         List<AtomicOp> ops = List.of(new AtomicOp.BlockInteractOp(
                 pos(p, "anchor"), new InteractAction("gather"), params, asInt(p, "channel_ticks")));
-        return new TaskSequence(ops, label("节点采集", p));
+        return new TaskSequence(ops, label("node:gather", p));
     }
 
     private static TaskSequence productionCraft(Map<String, JsonElement> p) {
         List<AtomicOp> ops = List.of(new AtomicOp.BlockInteractOp(
                 pos(p, "anchor"), new InteractAction("craft"),
                 interactParams(p, "recipe_id", "count"), asInt(p, "channel_ticks")));
-        return new TaskSequence(ops, label("制作物品", p));
+        return new TaskSequence(ops, label("production:craft", p));
     }
 
     private static TaskSequence productionCraftSpell(Map<String, JsonElement> p) {
         List<AtomicOp> ops = List.of(new AtomicOp.BlockInteractOp(
                 pos(p, "anchor"), new InteractAction("craft_spell"),
                 interactParams(p, "recipe_id", "count"), asInt(p, "channel_ticks")));
-        return new TaskSequence(ops, label("制作魔法卷轴", p));
+        return new TaskSequence(ops, label("production:craft_spell", p));
     }
 
     private static TaskSequence productionDecompose(Map<String, JsonElement> p) {
         List<AtomicOp> ops = List.of(new AtomicOp.BlockInteractOp(
                 pos(p, "anchor"), new InteractAction("decompose"),
                 interactParams(p, "item_id", "count"), asInt(p, "channel_ticks")));
-        return new TaskSequence(ops, label("分解物品", p));
+        return new TaskSequence(ops, label("production:decompose", p));
     }
 
     private static TaskSequence productionSynthesize(Map<String, JsonElement> p) {
@@ -276,7 +329,7 @@ public final class BlueprintDefaults {
         List<AtomicOp> ops = List.of(new AtomicOp.BlockInteractOp(
                 pos(p, "anchor"), new InteractAction("synthesize"),
                 params, asInt(p, "channel_ticks")));
-        return new TaskSequence(ops, label("合成物品", p));
+        return new TaskSequence(ops, label("production:synthesize", p));
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -306,9 +359,13 @@ public final class BlueprintDefaults {
         return params;
     }
 
-    /** Format the task label like the old interpreter's {@code buildLabel}: displayName at anchor. */
-    private static String label(String displayName, Map<String, JsonElement> p) {
-        String label = displayName;
+    /**
+     * Format the task label like the old interpreter's {@code buildLabel}: {@code <蓝图名> at (<位置>)}。
+     * 名字查蓝图自己的 lang 键 {@code blueprint.wandscape.<蓝图 id>}，客户端按本地语言解析
+     * （见 {@code TaskText#sequenceLabel}）；位置段与语言无关，原样拼在后面。
+     */
+    private static String label(String blueprintId, Map<String, JsonElement> p) {
+        String label = BLUEPRINT_NAME_KEY + blueprintId;
         JsonElement anchor = p.get("anchor");
         if (anchor != null && anchor.isJsonArray()) {
             try { label += " at " + pos(anchor); } catch (RuntimeException ignored) {}
@@ -391,6 +448,16 @@ public final class BlueprintDefaults {
         return el.getAsJsonPrimitive().isNumber()
                 ? el.getAsJsonPrimitive().getAsInt()
                 : Integer.parseInt(el.getAsJsonPrimitive().getAsString());
+    }
+
+    private static boolean bool(Map<String, JsonElement> p, String key, boolean defaultValue) {
+        JsonElement el = p.get(key);
+        if (el == null || !el.isJsonPrimitive()) return defaultValue;
+        try {
+            return el.getAsBoolean();
+        } catch (Exception e) {
+            return defaultValue;
+        }
     }
 
     private static JsonElement require(Map<String, JsonElement> p, String key) {

@@ -1,7 +1,5 @@
 package com.wsteam.wandscape.content.task.boundary;
 import com.wsteam.wandscape.content.production.ProductionEligibility;
-import com.wsteam.wandscape.content.production.ProductionRules;
-import com.wsteam.wandscape.content.task.engine.ChannelTiming;
 import com.wsteam.wandscape.impl.EngineBootstrap;
 import com.wsteam.wandscape.content.task.boundary.EntityOps;
 import com.wsteam.wandscape.content.task.component.Position;
@@ -23,6 +21,8 @@ import com.wsteam.wandscape.content.task.op.api.AtomicOp;
 import com.wsteam.wandscape.content.task.op.executor.OpExecutor;
 import com.wsteam.wandscape.content.task.op.executor.ResourceShortageException;
 import com.wsteam.wandscape.content.production.ProductionRecipeLoader;
+import com.wsteam.wandscape.content.production.ProductionRules;
+import com.wsteam.wandscape.content.task.engine.ChannelTiming;
 import com.wsteam.wandscape.content.production.data.CraftRecipeView;
 import com.wsteam.wandscape.content.production.data.SynthesizeRecipe;
 import com.wsteam.wandscape.api.BuildingApi;
@@ -92,17 +92,19 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         final long taskId;
         /** {@link GlobalTask#channelEpoch} at channel start — stale channels are cancelled. */
         final int epoch;
+        final int totalTicks;
         int remainingTicks;
         boolean cancelled;
 
         Pending(CompletableFuture<Void> future, AtomicOp.BlockInteractOp op, World world,
-                long npcId, long taskId, int epoch, int remainingTicks) {
+                long npcId, long taskId, int epoch, int totalTicks, int remainingTicks) {
             this.future = future;
             this.op = op;
             this.world = world;
             this.npcId = npcId;
             this.taskId = taskId;
             this.epoch = epoch;
+            this.totalTicks = totalTicks;
             this.remainingTicks = remainingTicks;
         }
     }
@@ -166,19 +168,20 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         long taskId = -1;
         int epoch = 0;
         int total = effectiveChannel(world, npcId, op.channelTicks());
+        int remaining = total;
         TaskExecutor exec = world.get(npcId, TaskExecutor.class);
         if (exec != null && exec.globalTaskId != null && world.taskPool != null) {
             GlobalTask task = world.taskPool.get(exec.globalTaskId);
             if (task != null) {
                 taskId = task.id;
-                total = ChannelTiming.resume(total, task.channelRemainingTicks);
+                remaining = ChannelTiming.resume(total, task.channelRemainingTicks);
                 epoch = ++task.channelEpoch; // invalidate any stale channel from an earlier execution
             }
         }
-        Pending p = new Pending(future, op, world, npcId, taskId, epoch, total);
+        Pending p = new Pending(future, op, world, npcId, taskId, epoch, total, remaining);
         pending.add(p);
 
-        CompletableFuture<Void> result = future.thenRun(() -> {
+        future.thenRun(() -> {
             if (p.cancelled) return; // orphaned channel from a released task — don't produce output
             try {
                 executeAsyncAction(op, world, npcId);
@@ -199,13 +202,8 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
                 Log.warn(TAG, "executeAsyncAction threw unexpected error: {}", t.getMessage());
             }
         });
-        result.whenComplete((ignored, failure) -> {
-            if (result.isCancelled()) {
-                p.cancelled = true;
-                future.cancel(false);
-            }
-        });
-        return result;
+
+        return future;
     }
 
     /** Effective channel duration for this NPC: base channelTicks divided by WORK_SPEED. */
@@ -221,7 +219,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         Iterator<Pending> it = pending.iterator();
         while (it.hasNext()) {
             Pending p = it.next();
-            if (p.cancelled) {
+            if (p.cancelled || p.future.isCancelled()) {
                 it.remove();
                 continue;
             }
@@ -286,7 +284,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
             if (p.cancelled) continue;
             GridPos t = p.op.target();
             if (t != null && t.equals(target)) {
-                return new int[]{p.remainingTicks, p.op.channelTicks()};
+                return new int[]{p.remainingTicks, p.totalTicks};
             }
         }
         return new int[]{-1, -1};
@@ -336,7 +334,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
             if (bank.available(colonyId, key) < count) {
                 int colonIdx = inputItemId.lastIndexOf(':');
                 String shortId = colonIdx >= 0 ? inputItemId.substring(colonIdx + 1) : inputItemId;
-                Log.warn(TAG, "{}: insufficient input item {} (need={})", action, inputItemId, count);
+                Log.debug(LogCategory.PRODUCTION, "shortage", "{}: insufficient input item {} (need={})", action, inputItemId, count);
                 throw new ResourceShortageException(
                         List.of(new ResourceStack(new ResourceId(shortId), count)));
             }
@@ -355,7 +353,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         for (var e : required.entrySet()) {
             if (bank.countElement(colonyId, e.getKey()) < e.getValue()) {
                 String elementId = e.getKey().name().toLowerCase();
-                Log.warn(TAG, "{}: insufficient {} (need={})", blueprintId, e.getKey(), e.getValue());
+                Log.debug(LogCategory.PRODUCTION, "shortage", "{}: insufficient {} (need={})", blueprintId, e.getKey(), e.getValue());
                 throw new ResourceShortageException(
                         List.of(new ResourceStack(new ResourceId(elementId), e.getValue().intValue())));
             }
@@ -546,7 +544,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
             long needed = scaledCraftCost(entry.getValue(), count);
             if (bank.countElement(colonyId, entry.getKey()) < needed) {
                 String elementId = entry.getKey().name().toLowerCase();
-                Log.warn(TAG, "synthesize: insufficient {} (need={})", entry.getKey(), needed);
+                Log.debug(LogCategory.PRODUCTION, "shortage", "synthesize: insufficient {} (need={})", entry.getKey(), needed);
                 throw new ResourceShortageException(
                         List.of(new ResourceStack(new ResourceId(elementId), (int) needed)));
             }
@@ -615,7 +613,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
             long needed = scaledCraftCost(entry.getValue(), count);
             if (bank.countElement(colonyId, entry.getKey()) < needed) {
                 String elementId = entry.getKey().name().toLowerCase();
-                Log.warn(TAG, "{}: insufficient {} (need={})", action, entry.getKey(), needed);
+                Log.debug(LogCategory.PRODUCTION, "shortage", "{}: insufficient {} (need={})", action, entry.getKey(), needed);
                 throw new ResourceShortageException(
                         List.of(new ResourceStack(new ResourceId(elementId), (int) needed)));
             }
@@ -625,7 +623,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
             if (bank.available(colonyId, key) < count) {
                 int colonIdx = inputItemId.lastIndexOf(':');
                 String shortId = colonIdx >= 0 ? inputItemId.substring(colonIdx + 1) : inputItemId;
-                Log.warn(TAG, "{}: insufficient input item {} (need={})", action, inputItemId, count);
+                Log.debug(LogCategory.PRODUCTION, "shortage", "{}: insufficient input item {} (need={})", action, inputItemId, count);
                 throw new ResourceShortageException(
                         List.of(new ResourceStack(new ResourceId(shortId), count)));
             }
@@ -671,13 +669,12 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         if (tag == null || colonyId == null) return;
         String colonyIdStr = colonyId.toString();
         for (String key : tag.keySet()) {
-            byte type = tag.get(key).getId();
-            if (type == Tag.TAG_STRING) {
+            if (tag.get(key) instanceof net.minecraft.nbt.StringTag) {
                 String val = tag.getStringOr(key, "");
                 if (val.contains("$colony_id")) {
                     tag.putString(key, val.replace("$colony_id", colonyIdStr));
                 }
-            } else if (type == Tag.TAG_COMPOUND) {
+            } else if (tag.get(key) instanceof net.minecraft.nbt.CompoundTag) {
                 substitutePlaceholders(tag.getCompoundOrEmpty(key), colonyId);
             }
         }
@@ -797,7 +794,7 @@ public class WandscapeBlockInteractExecutor implements OpExecutor<AtomicOp.Block
         ColonyItemBank bank = ColonyItemBank.get(level);
         if (bank == null) return;
         if (bank.hasCapacity(colonyId, count)) return;
-        Log.warn(TAG, "{}: warehouse capacity full (need {} items, free={})", blueprintId,
+        Log.debug(LogCategory.PRODUCTION, "shortage", "{}: warehouse capacity full (need {} items, free={})", blueprintId,
                 count, bank.remainingCapacity(colonyId));
         throw new ResourceShortageException(
                 List.of(new ResourceStack(new ResourceId(ColonyItemBank.CAPACITY_SHORTAGE_RESOURCE), 1)));

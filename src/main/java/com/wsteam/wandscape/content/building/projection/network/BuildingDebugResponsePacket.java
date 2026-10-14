@@ -1,6 +1,7 @@
 package com.wsteam.wandscape.content.building.projection.network;
 
 import com.wsteam.wandscape.content.building.data.WorkItem;
+import com.wsteam.wandscape.foundation.networking.ClientPayloadDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -31,7 +32,11 @@ public record BuildingDebugResponsePacket(
         int magic,
         int wonder,
         List<WorkItem> queue,
-        UUID currentTaskId
+        UUID currentTaskId,
+        /** 该建筑是否支持委派（类别白名单 + 已建成）——面板据此决定是否出「委派」按钮。 */
+        boolean delegatable,
+        /** 被委派法师的显示名；未委派为空串。 */
+        String delegatedMageName
 ) implements CustomPacketPayload {
 
     private static final String TAG = "BuildingDebugResponsePacket";
@@ -47,11 +52,9 @@ public record BuildingDebugResponsePacket(
         return TYPE;
     }
 
-    private static java.util.function.Consumer<BuildingDebugResponsePacket> clientHandler = packet -> {};
-    public static void setClientHandler(java.util.function.Consumer<BuildingDebugResponsePacket> handler) { clientHandler = handler; }
 
     public static void handleClient(BuildingDebugResponsePacket packet) {
-        clientHandler.accept(packet);
+        ClientPayloadDispatcher.dispatch(packet);
     }
 
     // ── StreamCodec ──
@@ -92,6 +95,9 @@ public record BuildingDebugResponsePacket(
         } else {
             buf.writeBoolean(false);
         }
+
+        buf.writeBoolean(pkt.delegatable());
+        buf.writeUtf(pkt.delegatedMageName() != null ? pkt.delegatedMageName() : "", 64);
     }
 
     static BuildingDebugResponsePacket read(RegistryFriendlyByteBuf buf) {
@@ -121,11 +127,15 @@ public record BuildingDebugResponsePacket(
 
         UUID currentTaskId = buf.readBoolean() ? buf.readUUID() : null;
 
+        boolean delegatable = buf.readBoolean();
+        String delegatedMageName = buf.readUtf(64);
+
         return new BuildingDebugResponsePacket(
                 buildingId, buildingTypeId, displayName, category,
                 colonyId, anchor, intact, needsRepair,
                 underConstruction, constructionStarted, demolishing,
-                comfort, magic, wonder, queue, currentTaskId
+                comfort, magic, wonder, queue, currentTaskId,
+                delegatable, delegatedMageName
         );
     }
 }

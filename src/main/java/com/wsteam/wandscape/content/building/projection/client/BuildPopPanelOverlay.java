@@ -19,10 +19,14 @@ import net.minecraft.core.BlockPos;
  * and a Submit button (always shown — construction does not require pinning
  * first). Rotation itself is done with left-click on the ghost. Kept compact so
  * the panel bottom never reaches the bottom building-selection bar.
+ *
+ * <p><b>面板不放键位提示</b>：操作提示一律写在手册《建造子模式》里，面板只留按钮与状态。
+ * 别再往这里加提示行——它会占掉一整行高度，而且和手册形成第二份说法。
  */
 public final class BuildPopPanelOverlay {
 
     public static final int PANEL_W = 164;
+    /** 面板高度：到「提交施工」按钮下沿 + 3px 为止（无提示行）。 */
     public static final int PANEL_H = 114;
     public static final int PANEL_RIGHT_MARGIN = 8;
     public static final int PANEL_TOP_MARGIN = WandscapePanelOverlay.TOP_BAR_H + 2;
@@ -36,6 +40,10 @@ public final class BuildPopPanelOverlay {
     private static final int NUDGE_Y = ROT_Y + 13;
     private static final int CLEAR_Y = NUDGE_Y + 16;
     private static final int SUBMIT_Y = CLEAR_Y + 17;
+
+    /** 「旋转」按钮：落在朝向那行右侧，与左键共用同一个动作（键盘侧走左键，不再占独立键位）。 */
+    private static final int ROTATE_BTN_W = 44;
+    private static final int ROTATE_BTN_H = 14;
 
     private static final int BTN_W = 58;
     private static final int BTN_H = 16;
@@ -58,14 +66,11 @@ public final class BuildPopPanelOverlay {
     private BuildPopPanelOverlay() {}
 
     public static boolean isActive() {
-        Minecraft mc = Minecraft.getInstance();
-        long window = (mc != null && mc.getWindow() != null) ? mc.getWindow().handle() : 0L;
-        boolean rightDown = (window != 0L && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS)
-                || (mc != null && mc.mouseHandler != null && mc.mouseHandler.isRightPressed());
+        // 面板常驻：以前按住右键会让整块面板消失（拖拽定位时看不到坐标/朝向/状态），
+        // 现在瞄准阶段自动跟随准心、不再需要按住右键，面板也就没有隐藏的理由。
         return WandscapePanelState.isPanelOpen()
                 && ProjectionClientState.isProjecting()
-                && WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.BUILD_PROJECTION
-                && !rightDown;
+                && WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.BUILD_PROJECTION;
     }
 
     public static int getPanelX(int screenW) {
@@ -107,29 +112,52 @@ public final class BuildPopPanelOverlay {
         }
         g.text(font, I18n.name("gui.wandscape.buildpop.position", "§7位置: §f%s", posStr).getString(), panelX + 8, y, 0xFFFFFFFF, false);
 
-        // Status & Lock/Unlock Button
+        // 阶段按钮：瞄准「确认位置」→ 调整「定稿」→ 定稿「重新瞄准」（与 Enter、左键前进同源）
+        boolean isLocked = ProjectionClientState.isLocked();
         y = panelY + STATUS_Y;
-        String status = isPinned
-                ? I18n.name("gui.wandscape.buildpop.locked", "§a[已锁定]").getString()
-                : I18n.name("gui.wandscape.buildpop.aiming", "§e[瞄准中]").getString();
-        g.text(font, I18n.name("gui.wandscape.buildpop.status", "§7状态: %s", status).getString(), panelX + 8, y + 2, 0xFFFFFFFF, false);
+        String statusKey;
+        String statusFallback;
+        if (isLocked) {
+            statusKey = "gui.wandscape.buildpop.locked";
+            statusFallback = "§a[已定稿]";
+        } else if (isPinned) {
+            statusKey = "gui.wandscape.buildpop.adjusting";
+            statusFallback = "§b[调整中]";
+        } else {
+            statusKey = "gui.wandscape.buildpop.aiming";
+            statusFallback = "§e[瞄准中]";
+        }
+        g.text(font, I18n.name("gui.wandscape.buildpop.status", "§7状态: %s",
+                I18n.name(statusKey, statusFallback).getString()).getString(),
+                panelX + 8, y + 2, 0xFFFFFFFF, false);
 
         int btnLockX = panelX + PANEL_W - BTN_W - BTN_RIGHT_PAD;
         int btnLockY = y;
         boolean hoverLock = mouseX >= btnLockX && mouseX <= btnLockX + BTN_W && mouseY >= btnLockY && mouseY <= btnLockY + BTN_H;
         int lockBg = hoverLock ? 0xFF282C34 : 0xFF1C1F26;
-        int lockAccent = isPinned ? 0xFF28A745 : 0xFFC8A040;
+        int lockAccent = isLocked ? 0xFF28A745 : (isPinned ? 0xFF42A5F5 : 0xFFC8A040);
         g.fill(btnLockX, btnLockY, btnLockX + BTN_W, btnLockY + BTN_H, lockBg);
         g.fill(btnLockX, btnLockY + BTN_H - 1, btnLockX + BTN_W, btnLockY + BTN_H, lockAccent);
-        g.centeredText(font, isPinned
-                        ? I18n.name("gui.wandscape.buildpop.unlock", "解锁").getString()
-                        : I18n.name("gui.wandscape.buildpop.lock", "锁定").getString(),
+        String stageKey = isLocked ? "gui.wandscape.buildpop.unlock"
+                : (isPinned ? "gui.wandscape.buildpop.finalize" : "gui.wandscape.buildpop.confirm");
+        String stageFallback = isLocked ? "重新瞄准" : (isPinned ? "定稿" : "确认位置");
+        g.centeredText(font, I18n.name(stageKey, stageFallback).getString(),
                 btnLockX + BTN_W / 2, btnLockY + 4, hoverLock ? 0xFFFFFFFF : 0xFFCCCCCC);
 
-        // Rotation angle (read-only — rotate the ghost with left-click)
+        // Rotation angle + 「旋转」按钮（与左键同一动作；定稿后置灰不可用）
         y = panelY + ROT_Y;
         int rotDeg = ProjectionClientState.getRotationSteps() * 90;
-        g.text(font, I18n.name("gui.wandscape.buildpop.rotation", "§7朝向: §e%d°", rotDeg).getString(), panelX + 8, y + 3, 0xFFFFFFFF, false);
+        g.text(font, I18n.name("gui.wandscape.buildpop.rotation", "§7朝向: §e%s°", rotDeg).getString(), panelX + 8, y + 3, 0xFFFFFFFF, false);
+
+        int rotateX = panelX + PANEL_W - ROTATE_BTN_W - BTN_RIGHT_PAD;
+        int rotateY = y;
+        boolean hoverRotate = mouseX >= rotateX && mouseX <= rotateX + ROTATE_BTN_W && mouseY >= rotateY && mouseY <= rotateY + ROTATE_BTN_H;
+        int rotateBg = (!isLocked && hoverRotate) ? 0xFF282C34 : 0xFF1C1F26;
+        int rotateFg = isLocked ? 0xFF5A5F66 : (hoverRotate ? 0xFFFFFFFF : 0xFFCCCCCC);
+        g.fill(rotateX, rotateY, rotateX + ROTATE_BTN_W, rotateY + ROTATE_BTN_H, rotateBg);
+        g.fill(rotateX, rotateY + ROTATE_BTN_H - 1, rotateX + ROTATE_BTN_W, rotateY + ROTATE_BTN_H, 0xFF3A3E47);
+        g.centeredText(font, I18n.name("gui.wandscape.buildpop.rotate", "旋转").getString(),
+                rotateX + ROTATE_BTN_W / 2, rotateY + 3, rotateFg);
 
         // Axis nudge buttons (X-1 X+1 Y-1 Y+1 Z-1 Z+1) — move the ghost by one block along the axis
         y = panelY + NUDGE_Y;
@@ -185,13 +213,24 @@ public final class BuildPopPanelOverlay {
         return mouseX >= panelX && mouseX <= panelX + PANEL_W && mouseY >= panelY && mouseY <= panelY + panelH;
     }
 
-    public static boolean isOverLockButton(double mouseX, double mouseY, int screenW) {
+    /** 命中「阶段」按钮（瞄准→确认位置 / 调整中→定稿 / 已定稿→重新瞄准）。 */
+    public static boolean isOverStageButton(double mouseX, double mouseY, int screenW) {
         if (!isActive()) return false;
         int panelX = getPanelX(screenW);
         int panelY = getPanelY();
         int btnX = panelX + PANEL_W - BTN_W - BTN_RIGHT_PAD;
         int btnY = panelY + STATUS_Y;
         return mouseX >= btnX && mouseX <= btnX + BTN_W && mouseY >= btnY && mouseY <= btnY + BTN_H;
+    }
+
+    /** 命中「旋转」按钮（朝向那行右侧，与左键同一动作）。 */
+    public static boolean isOverRotateButton(double mouseX, double mouseY, int screenW) {
+        if (!isActive()) return false;
+        int panelX = getPanelX(screenW);
+        int panelY = getPanelY();
+        int btnX = panelX + PANEL_W - ROTATE_BTN_W - BTN_RIGHT_PAD;
+        int btnY = panelY + ROT_Y;
+        return mouseX >= btnX && mouseX <= btnX + ROTATE_BTN_W && mouseY >= btnY && mouseY <= btnY + ROTATE_BTN_H;
     }
 
     public static boolean isOverSubmitButton(double mouseX, double mouseY, int screenW) {

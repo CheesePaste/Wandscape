@@ -6,9 +6,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.wsteam.wandscape.content.building.data.BlockOffset;
 import com.wsteam.wandscape.content.building.data.BuildingPackage;
+import com.wsteam.wandscape.content.building.data.PatternCodec;
 import com.wsteam.wandscape.content.building.scanner.CreativeScannerBlockEntity;
 import com.wsteam.wandscape.content.building.scanner.CreativeScannerBlockEntity.ShopGoodData;
 import com.wsteam.wandscape.content.building.scanner.InteractSpotMarkerBlock;
+import com.wsteam.wandscape.content.building.scanner.ScannerExportDirs;
 import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
 import com.wsteam.wandscape.content.road.data.RoadPresetLoader;
 import com.wsteam.wandscape.foundation.log.Log;
@@ -43,7 +45,10 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 /**
  * Client→Server: Requests that the server scan the building and export a JSON file.
  * The server reads the scanner BE, scans world blocks, builds a JSON matching
- * the building config format, and writes it to wandscape_buildings/&lt;id&gt;.json.
+ * the building config format, and writes it into the world datapack's
+ * {@code data/wandscape/buildings/<package>/} directory — the actual paths live in
+ * {@link ScannerExportDirs}. Buildings export into the package the scanner carries
+ * (defaults to {@code custom}); roads export as road presets.
  */
 public record ScannerExportPacket(BlockPos pos, String targetPackage) implements CustomPacketPayload {
 
@@ -89,12 +94,12 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
             return;
         }
 
-        String targetPkg = (packet.targetPackage != null && !packet.targetPackage.isBlank())
-                ? packet.targetPackage.trim().toLowerCase(Locale.ROOT)
-                : scanner.getPackageId();
-        if (targetPkg == null || targetPkg.isBlank()) {
-            targetPkg = BuildingPackage.DEFAULT_ID;
-        }
+        // 包名会被拼进导出目录，而 packet.targetPackage 是客户端可控字符串，
+        // 必须净化成纯文件夹名，否则 "../.." 能把文件写到数据包目录之外。
+        String targetPkg = BuildingPackage.sanitizeId(
+                packet.targetPackage != null && !packet.targetPackage.isBlank()
+                        ? packet.targetPackage
+                        : scanner.getPackageId());
 
         // 导出保真分级：生存扫描器（isSafeExport=true）导出为纯建筑，连方块 NBT 都不写，
         // 从来源上杜绝“箱子里藏物品→扫描→打印”刷物品；创造扫描器完整保真（创作者专用）。
@@ -237,34 +242,15 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
         JsonObject root = new JsonObject();
         root.addProperty("id", id);
         root.addProperty("package_id", targetPkg);
-        root.addProperty("display_name", scanner.getDisplayName());
+        writeDisplayName(root, scanner.getDisplayName(), player);
         if (scanner.getCreator() != null && !scanner.getCreator().isBlank()) {
             root.addProperty("creator", scanner.getCreator());
         }
         root.addProperty("category", scanner.getCategory());
 
-        // Pattern
-        JsonArray patternArr = new JsonArray();
-        for (BlockOffset off : pattern) {
-            JsonArray arr = new JsonArray();
-            arr.add(off.x());
-            arr.add(off.y());
-            arr.add(off.z());
-            patternArr.add(arr);
-        }
-        root.add("pattern", patternArr);
-
-        // Palette + block_indices (parallel to pattern)
-        JsonArray paletteArr = new JsonArray();
-        for (String bid : palette) {
-            paletteArr.add(bid);
-        }
-        root.add("palette", paletteArr);
-        JsonArray idxArr = new JsonArray();
-        for (int i : blockIndices) {
-            idxArr.add(i);
-        }
-        root.add("block_indices", idxArr);
+        // Pattern：打包成 PatternCodec 的稀疏格式（palette 与索引都在里面）。
+        // 这是唯一被接受落盘形态 —— 旧的 pattern 数组 + block_indices 已断档。
+        root.add(PatternCodec.KEY, PatternCodec.encode(palette, pattern, blockIndices));
 
         // Block NBT (base64-encoded BlockEntity data)
         if (!blockNbt.isEmpty()) {
@@ -410,24 +396,37 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
         JsonObject bind = new JsonObject();
         bind.addProperty("offsets", "$pattern");
         bind.addProperty("blocks", "$block_mapping");
-        bind.addProperty("blocks_nbt", "$block_nbt");
+        // 参数名必须与蓝图读物一致：placeStructure/clearAndBuild 读的是 "block_nbt"。
+        // 这里曾写成 "blocks_nbt" → 扫描器导出的建筑在建造时既拿不到 NBT（箱子/告示牌内容物丢），
+        // 又多背一个永远没人读的整栋副本（拆批后每批一份）。
+        bind.addProperty("block_nbt", "$block_nbt");
         bind.addProperty("entities", "$entities");
         bind.addProperty("name", "$display_name");
         bp.add("bind", bind);
         root.add("blueprint", bp);
 
-        // Write file into the datapack-readable buildings directory so it can be built immediately
-        // and ships with the mod jar (dev source resources) or stays readable via /reload (world datapack).
+        // 写进世界数据包的 buildings 目录：即时注册进内存所以马上能建，
+        // 落盘则保证退出重进（以及 /reload）后还在。路径见 ScannerExportDirs。
         try {
-            Path buildingsDir = resolveDatapackDir(level, "buildings", "wandscape_builds");
-            Path exportDir = buildingsDir.resolve(targetPkg);
+            Path buildingsDir = ScannerExportDirs.prepareCategoryDir(level.getServer(),
+                    ScannerExportDirs.PACK_BUILDINGS, ScannerExportDirs.CATEGORY_BUILDINGS);
+            // 兜底断言：targetPkg 已在入口由 BuildingPackage.sanitizeId 净化，
+            // 这里再确认一次解析结果没逃出数据包目录，防止日后挪动入口时把漏洞带回来。
+            Path exportDir = buildingsDir.resolve(targetPkg).normalize();
+            if (!exportDir.startsWith(buildingsDir.normalize())) {
+                Log.warn(TAG, "Refusing export: package dir {} escapes datapack dir {} (pkg={})",
+                        exportDir, buildingsDir, targetPkg);
+                player.sendSystemMessage(I18n.name("message.wandscape.scanner.export_building_fail",
+                        "§cFailed to export: %s", targetPkg));
+                return;
+            }
             Files.createDirectories(exportDir);
             Path outFile = exportDir.resolve(sanitizeFileName(id) + ".json");
 
-            // Ensure package.json exists in target package directory
-            Path pkgJsonFile = exportDir.resolve("package.json");
+            // Ensure the package metadata file exists in the target package directory
+            Path packFile = exportDir.resolve(BuildingPackage.FILE_NAME + ".json");
             JsonObject pkgJson;
-            if (!Files.exists(pkgJsonFile)) {
+            if (!Files.exists(packFile)) {
                 pkgJson = new JsonObject();
                 pkgJson.addProperty("id", targetPkg);
                 String displayName = targetPkg.substring(0, 1).toUpperCase(Locale.ROOT) + targetPkg.substring(1);
@@ -437,10 +436,10 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
                 pkgJson.addProperty("version", "1.0.0");
                 pkgJson.addProperty("icon", "minecraft:stone_bricks");
                 pkgJson.addProperty("priority", 100);
-                Files.writeString(pkgJsonFile, new GsonBuilder().setPrettyPrinting().create().toJson(pkgJson));
+                Files.writeString(packFile, new GsonBuilder().setPrettyPrinting().create().toJson(pkgJson));
             } else {
                 try {
-                    pkgJson = com.google.gson.JsonParser.parseString(Files.readString(pkgJsonFile)).getAsJsonObject();
+                    pkgJson = com.google.gson.JsonParser.parseString(Files.readString(packFile)).getAsJsonObject();
                 } catch (Exception e) {
                     pkgJson = new JsonObject();
                     pkgJson.addProperty("id", targetPkg);
@@ -450,7 +449,8 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
             BuildingPackage pkgMeta = BuildingPackage.fromJson(targetPkg, pkgJson);
             BuildingConfigLoader.getInstance().registerPackage(pkgMeta);
 
-            String json = new GsonBuilder().setPrettyPrinting().create().toJson(root);
+            // 紧凑输出：pattern 已经是 base64 载荷，缩进只会白白撑大文件（见 PatternCodec）。
+            String json = new GsonBuilder().create().toJson(root);
             Files.writeString(outFile, json);
 
             // Register in-memory so the building is buildable right now, no /reload needed.
@@ -466,40 +466,6 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
             player.sendSystemMessage(I18n.name("message.wandscape.scanner.export_building_fail",
                     "§cFailed to export: %s", e.getMessage()));
         }
-    }
-
-    /**
-     * Resolve the datapack directory for a config category (e.g. "buildings").
-     *
-     * <p>Exports always go into a <b>world datapack</b> ({@code <world>/datapacks/<fallbackPack>}):
-     * the game loads world datapacks on every restart, so exported buildings/roads survive
-     * quitting and re-entering in both dev and production. (Dev serves the mod's data from
-     * {@code build/resources/main}, not {@code src/main/resources}, so writing into the source
-     * folder was lost on relaunch.) {@code pack.mcmeta} makes the folder a valid, auto-enabled
-     * datapack; without it the game ignores the folder entirely.
-     */
-    private static Path resolveDatapackDir(ServerLevel level, String category, String fallbackPack) throws IOException {
-        Path packRoot = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.DATAPACK_DIR)
-                .resolve(fallbackPack);
-        ensurePackMeta(packRoot);
-        return packRoot.resolve("data/wandscape/" + category);
-    }
-
-    /** Write a pack.mcmeta so the folder is recognized as a loadable world datapack. */
-    private static void ensurePackMeta(Path packRoot) throws IOException {
-        Path metaFile = packRoot.resolve("pack.mcmeta");
-        if (Files.exists(metaFile)) return;
-        Files.createDirectories(packRoot);
-        var format = net.minecraft.SharedConstants.getCurrentVersion()
-                .packVersion(net.minecraft.server.packs.PackType.SERVER_DATA);
-        var section = new net.minecraft.server.packs.metadata.pack.PackMetadataSection(
-                net.minecraft.network.chat.Component.literal("Wandscape exported buildings & road presets"),
-                new net.minecraft.util.InclusiveRange<>(format));
-        var metadata = new com.google.gson.JsonObject();
-        metadata.add("pack", net.minecraft.server.packs.metadata.pack.PackMetadataSection.SERVER_TYPE.codec()
-                .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, section).getOrThrow());
-        String meta = new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(metadata);
-        Files.writeString(metaFile, meta);
     }
 
     private static void exportRoad(CreativeScannerBlockEntity scanner,
@@ -536,7 +502,7 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
 
         JsonObject root = new JsonObject();
         root.addProperty("id", id);
-        root.addProperty("display_name", name);
+        writeDisplayName(root, name, player);
         root.addProperty("category", "road_preset");
 
         JsonArray blocksArr = new JsonArray();
@@ -549,8 +515,8 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
         root.add("blocks", blocksArr);
 
         try {
-            Path exportDir = resolveDatapackDir(level, "road_presets", "wandscape_roads");
-            Files.createDirectories(exportDir);
+            Path exportDir = ScannerExportDirs.prepareCategoryDir(level.getServer(),
+                    ScannerExportDirs.PACK_ROADS, ScannerExportDirs.CATEGORY_ROAD_PRESETS);
             Path outFile = exportDir.resolve(sanitizeFileName(id) + ".json");
             String json = new GsonBuilder().setPrettyPrinting().create().toJson(root);
             Files.writeString(outFile, json);
@@ -565,6 +531,24 @@ public record ScannerExportPacket(BlockPos pos, String targetPackage) implements
             player.sendSystemMessage(I18n.name("message.wandscape.scanner.export_road_fail",
                     "§cFailed to export road preset: %s", e.getMessage()));
         }
+    }
+
+    /**
+     * 导出时把名字写成"带语言标记"的对象形态（{@code {"zh_cn": "茶馆"}}），而不是裸字符串。
+     * 导出的那一刻只有导出者自己的语言是已知的，标出来之后作者补别的语言只要加一个键，
+     * 客户端就会按各自的语言挑（见 {@code LocalizedText}）。名字为空时保持裸字符串。
+     */
+    private static void writeDisplayName(JsonObject root, String name, ServerPlayer player) {
+        if (name == null || name.isBlank()) {
+            root.addProperty("display_name", name != null ? name : "");
+            return;
+        }
+        String locale = (player != null && player.getLanguage() != null && !player.getLanguage().isBlank())
+                ? player.getLanguage()
+                : com.wsteam.wandscape.foundation.util.LocalizedText.FALLBACK_LOCALE;
+        JsonObject localized = new JsonObject();
+        localized.addProperty(locale, name);
+        root.add("display_name", localized);
     }
 
     private static String sanitizeFileName(String id) {

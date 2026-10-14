@@ -1,5 +1,7 @@
 package com.wsteam.wandscape.content.building.network;
 
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
+
 import com.wsteam.wandscape.content.building.internal.MageHutServerHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -7,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.UUID;
 
@@ -50,16 +51,16 @@ public record MageHutActionPacket(BlockPos buildingPos, String action)
         return new MageHutActionPacket(buf.readBlockPos(), buf.readUtf());
     }
 
-    public static void handleServer(MageHutActionPacket pkt, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer sp)) return;
-        // 完全平行隔离：只能操作自己小镇的法师小屋（按建筑归属判定）。
+    public static void handleServer(MageHutActionPacket pkt, ServerPlayer sp) {
+        // 档位：法师小屋分配/升级/训练 = MANAGER，非成员与档位不足一律拒止。
         var data = com.wsteam.wandscape.content.building.internal.BuildingSavedData.get(sp.level());
         if (data != null) {
             UUID bid = data.getBuildingIdAt(pkt.buildingPos);
             var st = bid != null ? data.getBuilding(bid) : null;
             if (st != null && st.getColonyId() != null
-                    && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(st.getColonyId(), sp)) {
-                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "法师小屋");
+                    && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                            .hasRole(sp, st.getColonyId(), ColonyRole.MANAGER)) {
+                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "mage_hut", "法师小屋");
                 return;
             }
         }

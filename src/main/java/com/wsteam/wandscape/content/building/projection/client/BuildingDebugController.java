@@ -3,7 +3,9 @@ import com.wsteam.wandscape.content.task.component.Position;
 
 import com.wsteam.wandscape.content.building.projection.network.BuildingDebugRequestPacket;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.log.LogCategory;
 import com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -14,7 +16,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -75,7 +76,7 @@ public final class BuildingDebugController {
             // Looking at sky or a non-building block — keep the last info visible
             // briefly (debounced), then fall back to the top bar.
             if (BuildingDebugClientState.getLastRequestedPos() != null) {
-                Log.info(TAG, "[Debug] Look-away — clearing overlay (was pos={})",
+                Log.debug(LogCategory.BUILDING, TAG, "[Debug] Look-away — clearing overlay (was pos={})",
                         BuildingDebugClientState.getLastRequestedPos());
             }
             BuildingDebugClientState.setLastRequestedPos(null);
@@ -98,8 +99,8 @@ public final class BuildingDebugController {
         // Keep the previous building visible while this new request is in flight.
         BuildingDebugClientState.debouncedClear();
 
-        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new BuildingDebugRequestPacket(hitPos));
-        Log.info(TAG, "[Debug] Sent request: building={} at {}", buildingId, hitPos);
+        Net.toServer(new BuildingDebugRequestPacket(hitPos));
+        Log.debug(LogCategory.BUILDING, TAG, "[Debug] Sent request: building={} at {}", buildingId, hitPos);
     }
 
     // ── Raycast ─────────────────────────────────────────────────────────────

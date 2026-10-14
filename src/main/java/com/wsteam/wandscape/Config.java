@@ -76,38 +76,38 @@ public class Config {
 
     public static final ModConfigSpec.DoubleValue COLONY_OFFLINE_INCOME_MULTIPLIER = BUILDER
             .comment("创始人不在线时小镇的离线收益系数（0~1）：商店利润、服务设施元素产出、殖民地经验获取 × 该系数。"
-                    + "默认 0.2 = 离线收益降为 20%（1.0 = 离线与在线同收益）。"
+                    + "默认 0.1 = 离线收益降为 10%（1.0 = 离线与在线同收益）。"
                     + "只打折收入侧：物品售价不变（商店按成本+折减利润入账，永不亏损），"
                     + "NPC 建造/商店补货的元素消耗照常 100%。"
                     + "设为 0 = 玩家不在线时其小镇整体冻结（NPC 建造/生产、游客经济、每日结算暂停，上线恢复）。"
                     + "无创始人的小镇视为始终满收益。")
             .comment("Offline income multiplier for a town whose founder is offline (0~1): shop profit, service-element output, and colony XP gain are all multiplied by this factor. "
-                    + "Default 0.2 = offline income drops to 20% (1.0 = same income online or offline). "
+                    + "Default 0.1 = offline income drops to 10% (1.0 = same income online or offline). "
                     + "Only the income side is discounted: item prices are unchanged (shops book cost + reduced profit and never lose money), "
                     + "while element consumption for NPC building / shop restock stays a full 100%. "
                     + "Set 0 = the town fully freezes while its founder is offline (NPC building / production, tourist economy, and daily settlement pause; resumes on login). "
                     + "A town with no founder is treated as always at full income.")
-            .defineInRange("colony.offlineIncomeMultiplier", 0.2, 0.0, 1.0);
+            .defineInRange("colony.offlineIncomeMultiplier", 0.1, 0.0, 1.0);
 
     public static final ModConfigSpec.IntValue INITIAL_ELEMENT_COUNT = BUILDER
             .comment("每种元素在小镇仓库首次建立时的初始数量（每小镇一次，只种一次）。")
             .comment("Initial count of each element when a town's warehouse is first established (once per town, planted only once).")
-            .defineInRange("colony.initialElementCount", 6000, 0, 2147483647);
+            .defineInRange("colony.initialElementCount", 3000, 0, 2147483647);
 
     // ---- 元素系统 Element System ----
 
     public static final ModConfigSpec.DoubleValue ELEMENT_DECOMPOSE_DIVISOR = BUILDER
-            .comment("Workstation 分解产出除数：分解物品返回其映射元素值的 1/N。"
+            .comment("Item Workshop 分解产出除数：分解物品返回其映射元素值的 1/N。"
                     + "默认 5 = 1/5（原为硬编码 1/10，回收率偏低）。")
-            .comment("Workstation decompose output divisor: decomposing an item returns 1/N of its mapped element value. "
+            .comment("Item Workshop decompose output divisor: decomposing an item returns 1/N of its mapped element value. "
                     + "Default 5 = 1/5 (was hard-coded 1/10, which made the recovery rate too low).")
             .defineInRange("element.decomposeDivisor", 5.0, 1.0, 1000000.0);
 
     public static final ModConfigSpec.DoubleValue ELEMENT_CRAFT_COST_MULTIPLIER = BUILDER
-            .comment("合成/制作消耗倍率：Workstation 合成、法杖制作、酿造消耗的元素 × 该系数。"
+            .comment("合成/制作消耗倍率：Item Workshop 合成、法杖制作、酿造消耗的元素 × 该系数。"
                     + "默认 1.0；设为 2.0 则消耗翻倍（消耗向上取整，不会少扣）。"
                     + "警告：修改会导致利润率低于该数值的商店不盈利。")
-            .comment("Crafting / production cost multiplier: element consumption of Workstation crafting, wand crafting, and brewing × this factor. "
+            .comment("Crafting / production cost multiplier: element consumption of Item Workshop crafting, wand crafting, and brewing × this factor. "
                     + "Default 1.0; set 2.0 to double consumption (rounded up, never under-charged). "
                     + "Warning: changing this can make shops with a profit margin below this value unprofitable.")
             .defineInRange("element.craftCostMultiplier", 1.0, 1.0, 1000000.0);
@@ -118,6 +118,15 @@ public class Config {
             .comment("Auto-dispatch gather tasks on element shortage: whether to automatically dispatch gather tasks (node:gather) to element nodes when production queues or waiting tasks are blocked due to missing elements. "
                     + "Default false (disabled). When enabled, the system automatically queues gather tasks at corresponding element nodes to cover element deficits.")
             .define("element.autoGatherOnShortage", false);
+
+    // ---- 配方系统 Recipe System ----
+
+    public static final ModConfigSpec.BooleanValue RECIPE_LOCK_ENABLED = BUILDER
+            .comment("是否启用配方锁机制：true（默认）时，合成配方需通过存入仓库、使用物品图纸或法杖鉴定等途径解锁；"
+                    + "false 时关闭配方锁机制，所有配方默认全部解锁。可在设置中心「城镇经营」调整。")
+            .comment("Whether synthesize recipe locking is enabled: when true (default), synthesize recipes must be unlocked via warehouse deposit, item blueprint, or wand identify; "
+                    + "when false, the recipe lock mechanic is disabled and all recipes are unlocked by default. Adjustable in Settings Center, Colony tab.")
+            .define("recipe.lockEnabled", true);
 
     // ---- 仓库容量 Warehouse Capacity ----
 
@@ -134,7 +143,7 @@ public class Config {
                     + "and NPC crafting / production tasks show \"warehouse capacity is full\" and wait (the auto-crafting driven by shop restock is exempt "
                     + "to avoid paralyzing the colony economy). Elements are stored separately and do not count toward capacity. "
                     + "Set 0 = disable the capacity mechanic (no limit).")
-            .defineInRange("warehouse.itemCapacity", 50000, 0, Integer.MAX_VALUE);
+            .defineInRange("warehouse.itemCapacity", 20000, 0, Integer.MAX_VALUE);
 
     // ---- 游客系统 Tourist System ----
 
@@ -248,6 +257,22 @@ public class Config {
             .comment("Hostile mobs will not naturally spawn inside a building's complete bounding box.")
             .define("building.noSpawnInBuildingArea", true);
 
+    // ---- 建筑施工 Building Construction ----
+
+    public static final ModConfigSpec.BooleanValue CONSTRUCTION_MULTI_WORKER_ENABLED = BUILDER
+            .comment("是否启用多法师协同建造：设为 true（默认）时，大型建筑任务会自动拆分为多个批次供多名法师并行放置方块；"
+                    + "设为 false 时保持单人按序建造。可在设置中心「城镇经营」调整。")
+            .comment("Whether multi-worker construction is enabled: when true (default), large building tasks are split into multiple batches for multiple mages to place blocks in parallel; "
+                    + "when false, single-worker sequential construction is used. Adjustable in Settings Center, Colony tab.")
+            .define("building.multiWorkerEnabled", true);
+
+    public static final ModConfigSpec.IntValue CONSTRUCTION_BATCH_SIZE = BUILDER
+            .comment("多法师协同建造时单批次方块数：每个放置子任务包含的方块数量上限。"
+                    + "默认 32。建筑方块数超过此数值时才会触发分批。可在设置中心「城镇经营」调整。")
+            .comment("Block count per batch during multi-worker construction: maximum number of blocks assigned to each placement subtask. "
+                    + "Default 32. Buildings with block counts exceeding this value will be split into batches. Adjustable in Settings Center, Colony tab.")
+            .defineInRange("building.constructionBatchSize", 32, 4, 1024);
+
     public static final ModConfigSpec.IntValue TAVERN_RECRUIT_COST_PER_ELEMENT = BUILDER
             .comment("酒馆「招募 NPC」自第二次起每种元素的价格。")
             .comment("Price per element for the Tavern 'recruit NPC' from the second recruit onward.")
@@ -299,6 +324,18 @@ public class Config {
     public static boolean autoGatherOnShortage() {
         return SPEC.isLoaded() && AUTO_GATHER_ON_ELEMENT_SHORTAGE.get();
     }
+
+    public static boolean isRecipeLockEnabled() {
+        return !SPEC.isLoaded() || RECIPE_LOCK_ENABLED.get();
+    }
+
+    public static boolean isMultiWorkerConstructionEnabled() {
+        return !SPEC.isLoaded() || CONSTRUCTION_MULTI_WORKER_ENABLED.get();
+    }
+
+    public static int constructionBatchSize() {
+        return !SPEC.isLoaded() ? 32 : CONSTRUCTION_BATCH_SIZE.get();
+    }
     // ---- 友军误伤 Friendly Fire ----
 
     public static final ModConfigSpec.BooleanValue NPC_FRIENDLY_FIRE_PROTECTION = BUILDER
@@ -323,6 +360,51 @@ public class Config {
                     + "Note: colonies map 1:1 to founders; a colony with no founder (console-created) cannot "
                     + "identify its own players under PVP.")
             .define("npc.pvp", true);
+
+    // ---- 野外宝箱探索奖励 Exploration Chest Reward ----
+
+    public static final ModConfigSpec.BooleanValue EXPLORATION_CHEST_ENABLED = BUILDER
+            .comment("野外自然宝箱探索奖励开关：true（默认）时，玩家打开或破坏未开封的自然宝箱时为小镇增加经验与元素；false 时关闭此功能。")
+            .comment("Wilderness natural chest exploration reward toggle: when true (default), opening or breaking an unopened natural chest grants colony experience and elements; when false, disables this feature.")
+            .define("exploration.chestEnabled", true);
+
+    public static final ModConfigSpec.DoubleValue EXPLORATION_CHEST_EXP_MULTIPLIER = BUILDER
+            .comment("野外宝箱探索经验全局倍率：最终获得的小镇经验 × 该系数。默认 1.0（0 = 不给经验，2.0 = 经验翻倍）。取值范围 0~10，上线在设置中心「城镇经营」里调整。")
+            .comment("Global exploration chest experience multiplier: final gained colony EXP × this factor. Default 1.0 (0 = no EXP, 2.0 = double EXP). Range 0~10; adjustable in the Settings Center, Colony tab.")
+            .defineInRange("exploration.expMultiplier", 1.0, 0.0, 10000000.0);
+
+    public static final ModConfigSpec.DoubleValue EXPLORATION_CHEST_ELEMENT_MULTIPLIER = BUILDER
+            .comment("野外宝箱探索元素全局倍率：最终获得的小镇元素奖励 × 该系数。默认 1.0（0 = 不给元素，1.0 = 回到估值原值）。只乘元素、不动经验，取值范围 0~10，可在设置中心「城镇经营」里调整。")
+            .comment("Global exploration chest element multiplier: final gained colony elements × this factor. Default 1.0 (0 = no elements, 1.0 = the raw priced value). Elements only — experience is untouched. Range 0~10; adjustable in the Settings Center, Colony tab.")
+            .defineInRange("exploration.elementMultiplier", 1.0, 0.0, 1000000.0);
+
+    // ---- 游客经济元素产出阀门 Tourist Economy Element Valves ----
+
+    public static final ModConfigSpec.DoubleValue SHOP_ELEMENT_MULTIPLIER = BUILDER
+            .comment("商店元素产出全局倍率：游客在商店买走商品后入账给小镇的元素 × 该系数。默认 1.0（不缩放），"
+                    + "基准值配在每个建筑 JSON 的 profit_rate 上（入账 = 商品元素估价 × (1 + profit_rate)），本项只做全局缩放。"
+                    + "乘在结算最后一步（离线折减之后、与探索宝箱的 elementMultiplier 同一口径），所以系数压到成本线以下时"
+                    + "商店在元素意义上会净损耗。0 = 商店不再产出元素。取值范围 0~1000000，可在设置中心「城镇经营」里调整。")
+            .comment("Global shop element output multiplier: the elements credited to the colony when a tourist buys goods "
+                    + "× this factor. Default 1.0 (no scaling); the baseline lives in each building JSON's profit_rate "
+                    + "(payout = item element value × (1 + profit_rate)) and this is only a global scale. Applied as the last "
+                    + "step of the payout (after the offline reduction, the same convention as the exploration chest "
+                    + "elementMultiplier), so a factor below the cost line makes shops a net element sink. "
+                    + "0 = shops stop producing elements. Range 0~1000000; adjustable in the Settings Center, Colony tab.")
+            .defineInRange("shop.elementMultiplier", 1.0, 0.0, 1000000.0);
+
+    public static final ModConfigSpec.DoubleValue SERVICE_ELEMENT_MULTIPLIER = BUILDER
+            .comment("服务设施元素产出全局倍率：游客使用服务建筑后入账给小镇的元素 × 该系数。默认 1.0（不缩放），"
+                    + "基准值配在每个建筑 JSON 的 element_output 上，本项只做全局缩放。乘在结算最后一步"
+                    + "（离线折减之后、与探索宝箱的 elementMultiplier 同一口径）。0 = 服务设施不再产出元素。"
+                    + "取值范围 0~1000000，可在设置中心「城镇经营」里调整。")
+            .comment("Global service building element output multiplier: the elements credited to the colony when a tourist "
+                    + "uses a service building × this factor. Default 1.0 (no scaling); the baseline lives in each building "
+                    + "JSON's element_output and this is only a global scale. Applied as the last step of the payout (after the "
+                    + "offline reduction, the same convention as the exploration chest elementMultiplier). "
+                    + "0 = service buildings stop producing elements. Range 0~1000000; adjustable in the Settings Center, "
+                    + "Colony tab.")
+            .defineInRange("service.elementMultiplier", 1.0, 0.0, 1000000.0);
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 

@@ -1,14 +1,16 @@
 package com.wsteam.wandscape.content.npc.network;
+
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.types.EntityId;
 
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 /**
@@ -61,9 +63,11 @@ public record NpcTogglePacket(int entityId, String flag, boolean enabled) implem
             Log.warn(TAG, "Toggle target entity {} is not a WandscapeNpc", packet.entityId());
             return;
         }
-        // 完全平行隔离：只能操作自己小镇的法师。
-        if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(npc.colonyId, player)) {
-            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "法师");
+        // 档位：切换法师模式（和平/跟随/拾取）= MANAGER（映射「让法师跟随/调策略」）。
+        if (npc.colonyId != null
+                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                        .hasRole(player, npc.colonyId, ColonyRole.MANAGER)) {
+            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "mage", "法师");
             return;
         }
 
@@ -111,7 +115,7 @@ public record NpcTogglePacket(int entityId, String flag, boolean enabled) implem
         }
 
         // 回发最新数据，刷新打开中的 NPC 面板按钮状态
-        PacketDistributor.sendToPlayer(player, NpcDataPacket.from(npc));
+        Net.toPlayer(player, NpcDataPacket.from(npc));
         Log.info(TAG, "NPC {} {} → {} (by {})", npc.getUUID().toString().substring(0, 8),
                 packet.flag(), enabled, player.getName().getString());
     }

@@ -1,9 +1,10 @@
 package com.wsteam.wandscape.content.warehouse;
+
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.ecs.World;
 
-import com.wsteam.wandscape.foundation.log.Log;
-import com.wsteam.wandscape.api.WandscapeApis;
 import com.wsteam.wandscape.content.warehouse.network.WarehouseDataPacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,9 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
 
-import javax.annotation.Nullable;
 import java.util.UUID;
 
 /**
@@ -28,8 +27,6 @@ import java.util.UUID;
  * <p><b>本期不做：</b>Curios「手饰」槽位穿戴 + 穿戴时按键开面板（见 {@code docs/gaps.md}）。
  */
 public class WarehouseTerminalItem extends Item {
-
-    private static final String TAG = "WarehouseTerminalItem";
 
     public WarehouseTerminalItem(Properties properties) {
         super(properties);
@@ -44,12 +41,18 @@ public class WarehouseTerminalItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
-    /** 打开玩家自己殖民地的仓库菜单；无殖民地给出提示并返回 false。 */
+    /** 打开当前小镇的仓库菜单；无当前镇或档位不足给出提示并返回 false。 */
     public static boolean openWarehouse(ServerPlayer player) {
-        UUID colonyId = ownColony(player);
+        UUID colonyId = com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.activeColony(player);
         if (colonyId == null) {
             player.sendSystemMessage(
                     Component.translatable("message.wandscape.warehouse_terminal.no_colony"), true);
+            return false;
+        }
+        // 档位：便携终端存取 = MEMBER（映射「仓库存取」），非成员与档位不足一律拒止。
+        if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                .hasRole(player, colonyId, ColonyRole.MEMBER)) {
+            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "warehouse", "仓库");
             return false;
         }
         BlockPos pos = player.blockPosition();
@@ -93,20 +96,8 @@ public class WarehouseTerminalItem extends Item {
     private static void pushInitialData(ServerPlayer player, UUID colonyId, BlockPos pos) {
         ColonyItemBank bank = ColonyItemBank.get(player.level());
         if (bank == null) return;
-        PacketDistributor.sendToPlayer(player,
+        Net.toPlayer(player,
                 WarehouseDataPacket.from(pos, colonyId,
                         bank.getSnapshot(colonyId), bank.getElementSnapshot(colonyId)));
-    }
-
-    /** 玩家创建殖民地的 UUID；无殖民地（含 API 未就绪）返回 null。 */
-    @Nullable
-    private static UUID ownColony(ServerPlayer player) {
-        try {
-            var api = WandscapeApis.getColonyApiSilently();
-            return api != null ? api.getColonyByFounder(player.getUUID()) : null;
-        } catch (RuntimeException e) {
-            Log.warn(TAG, "Failed to resolve own colony for {}: {}", player.getUUID(), e.toString());
-            return null;
-        }
     }
 }

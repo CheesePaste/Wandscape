@@ -1,8 +1,8 @@
 package com.wsteam.wandscape.content.npc.client;
 
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.content.npc.NpcInventoryMenu;
 import com.wsteam.wandscape.content.npc.network.NpcOpenEquipPacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
@@ -47,7 +47,7 @@ public class NpcInventoryScreen extends AbstractContainerScreen<NpcInventoryMenu
         int entityId = menu.getEntityId() >= 0 ? menu.getEntityId() : NpcScreenNavigator.getLastEntityId();
         if (entityId >= 0 && minecraft != null) {
             NpcScreenNavigator.prepareTransition(entityId);
-            ClientPacketDistributor.sendToServer(new NpcOpenEquipPacket(entityId));
+            Net.toServer(new NpcOpenEquipPacket(entityId));
         } else if (minecraft != null && minecraft.player != null) {
             minecraft.player.closeContainer();
         }
@@ -56,10 +56,11 @@ public class NpcInventoryScreen extends AbstractContainerScreen<NpcInventoryMenu
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
+        extractTooltip(g, mouseX, mouseY);
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fillGradient(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight,
                 GLASS_TOP, GLASS_BOTTOM);
         drawGlowBorder(g, leftPos, topPos, imageWidth, imageHeight, MedievalColors.BORDER_GOLD);
@@ -72,10 +73,13 @@ public class NpcInventoryScreen extends AbstractContainerScreen<NpcInventoryMenu
         }
 
         // 玩家背包底（3×9 + 快捷栏）
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, leftPos + 8, topPos + NpcInventoryMenu.PLAYER_INV_Y, 8, 84, 9 * 18, 76, 256, 256);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, leftPos + 8, topPos + NpcInventoryMenu.PLAYER_INV_Y,
+                8.0F, 84.0F, 9 * 18, 76, 256, 256);
 
         // header 与背包区之间的分隔线
-        g.fill(leftPos + 8, topPos + NpcInventoryMenu.PLAYER_INV_Y - 4, leftPos + imageWidth - 8, topPos + NpcInventoryMenu.PLAYER_INV_Y - 3, MedievalColors.BORDER_GOLD_DARK);
+        g.fill(leftPos + 8, topPos + NpcInventoryMenu.PLAYER_INV_Y - 4,
+                leftPos + imageWidth - 8, topPos + NpcInventoryMenu.PLAYER_INV_Y - 3,
+                MedievalColors.BORDER_GOLD_DARK);
     }
 
     private void renderHeader(GuiGraphicsExtractor g) {

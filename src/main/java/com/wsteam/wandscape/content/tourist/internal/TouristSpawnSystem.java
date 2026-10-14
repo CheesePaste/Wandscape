@@ -3,13 +3,11 @@ import com.wsteam.wandscape.content.building.data.BuildingData;
 import com.wsteam.wandscape.foundation.util.CharacterNames;
 import com.wsteam.wandscape.content.tourist.data.BarRatio;
 import com.wsteam.wandscape.foundation.util.NameStyle;
-import com.wsteam.wandscape.content.colony.data.NarrativeEvent;
 
 import com.wsteam.wandscape.Config;
 import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
 import com.wsteam.wandscape.content.building.internal.BuildingSavedData;
 import com.wsteam.wandscape.content.building.internal.BuildingState;
-import com.wsteam.wandscape.content.task.event.NarrativeEventTriggered;
 import com.wsteam.wandscape.content.colony.ColonyActivation;
 import com.wsteam.wandscape.content.colony.ColonyLevelManager;
 import com.wsteam.wandscape.content.colony.ColonySavedData;
@@ -19,11 +17,17 @@ import com.wsteam.wandscape.api.ColonyApi;
 import com.wsteam.wandscape.api.TouristApi;
 // data imports updated
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.log.LogCategory;
 import com.wsteam.wandscape.api.WandscapeApis;
+import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.content.tourist.entity.TouristEntity;
+import com.wsteam.wandscape.content.warehouse.ColonyItemBank;
+import com.wsteam.wandscape.foundation.util.ItemKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -159,63 +163,61 @@ public final class TouristSpawnSystem {
 
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
-        try (var span = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tourist.spawn.on_server_tick")) {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return;
-        ServerLevel level = server.overworld();
-        if (level == null) return;
+    MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+    if (server == null) return;
+    ServerLevel level = server.overworld();
+    if (level == null) return;
 
-        long dayTime = level.getOverworldClockTime() % 24000;
-        long day = level.getOverworldClockTime() / 24000;
+    long dayTime = level.getOverworldClockTime() % 24000;
+    long day = level.getOverworldClockTime() / 24000;
 
-        // ── Morning: reset schedule flag + count overnight stayers（每 tick 检查，便宜）──
-        if (dayTime < 1000 && scheduleDay != day) {
+    // ── Morning: reset schedule flag + count overnight stayers（每 tick 检查，便宜）──
+    if (dayTime < 1000 && scheduleDay != day) {
+        scheduleCreated = false;
+        pendingSpawns.clear();
+        scheduleDay = day;
+        countOvernightStayers(level);
+    }
+
+    // ── Spawn window (1000-8000)：每 tick flush，不等 CHECK_INTERVAL ──
+    // 高 tick rate（如 1000）下游戏时间推进更快：若只在每 CHECK_INTERVAL tick 才
+    // flush，生成窗口可能被跳过去、每日游客「来不及生成」。改为每 tick flush，
+    // 每个 pending 的随机 spawnTime 一到就立即生成，窗口内绝不漏。
+    // 多殖民地平行：冻结/市政厅开关不再取"任意单镇"当全局门，逐镇在
+    // createSchedule（排期）与 flushPendingSpawns（落生）里判定。
+    boolean inSpawnWindow = dayTime >= TOURIST_SPAWN_WINDOW_START
+            && dayTime < TOURIST_SPAWN_WINDOW_END;
+    if (inSpawnWindow) {
+        if (Config.TOURIST_SPAWN_ENABLED.get()) {
+            if (!scheduleCreated || scheduleDay != day) {
+                createSchedule(level);
+                scheduleDay = day;
+            }
+            flushPendingSpawns(level);
+        } else if (scheduleCreated) {
+            // 全局开关中途关闭：清掉今日已排计划，避免重新开启时一次性倾泻游客
             scheduleCreated = false;
             pendingSpawns.clear();
-            scheduleDay = day;
-            countOvernightStayers(level);
         }
+    }
 
-        // ── Spawn window (1000-8000)：每 tick flush，不等 CHECK_INTERVAL ──
-        // 高 tick rate（如 1000）下游戏时间推进更快：若只在每 CHECK_INTERVAL tick 才
-        // flush，生成窗口可能被跳过去、每日游客「来不及生成」。改为每 tick flush，
-        // 每个 pending 的随机 spawnTime 一到就立即生成，窗口内绝不漏。
-        // 多殖民地平行：冻结/市政厅开关不再取"任意单镇"当全局门，逐镇在
-        // createSchedule（排期）与 flushPendingSpawns（落生）里判定。
-        boolean inSpawnWindow = dayTime >= TOURIST_SPAWN_WINDOW_START
-                && dayTime < TOURIST_SPAWN_WINDOW_END;
-        if (inSpawnWindow) {
-            if (Config.TOURIST_SPAWN_ENABLED.get()) {
-                if (!scheduleCreated || scheduleDay != day) {
-                    createSchedule(level);
-                    scheduleDay = day;
-                }
-                flushPendingSpawns(level);
-            } else if (scheduleCreated) {
-                // 全局开关中途关闭：清掉今日已排计划，避免重新开启时一次性倾泻游客
-                scheduleCreated = false;
-                pendingSpawns.clear();
-            }
-        }
+    // ── 周期性重型工作（每 CHECK_INTERVAL tick）──
+    tickCounter++;
+    if (tickCounter % CHECK_INTERVAL != 0) return;
 
-        // ── 周期性重型工作（每 CHECK_INTERVAL tick）──
-        tickCounter++;
-        if (tickCounter % CHECK_INTERVAL != 0) return;
+    // ── Night departure window (18000-24000) ──
+    boolean inDepartureWindow = dayTime >= TOURIST_DEPARTURE_WINDOW_START
+            && dayTime < TOURIST_DEPARTURE_WINDOW_END;
 
-        // ── Night departure window (18000-24000) ──
-        boolean inDepartureWindow = dayTime >= TOURIST_DEPARTURE_WINDOW_START
-                && dayTime < TOURIST_DEPARTURE_WINDOW_END;
+    // Always run cleanup for energy/idle/timeout regardless of time
+    cleanupTourists(level, inDepartureWindow);
 
-        // Always run cleanup for energy/idle/timeout regardless of time
-        cleanupTourists(level, inDepartureWindow);
-
-        // Night departure processing
-        if (inDepartureWindow) {
-            processNightDepartures(level);
-        } else {
-            pendingDepartures.clear(); // not in departure window, clear stale delays
-        }
-        }
+    // Night departure processing
+    if (inDepartureWindow) {
+        processNightDepartures(level);
+    } else {
+        pendingDepartures.clear(); // not in departure window, clear stale delays
+    }
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -273,8 +275,10 @@ public final class TouristSpawnSystem {
         }
 
         if (scheduledColonies == 0) {
-            Log.warn(TAG, "[Tourist] No colony scheduled today — every active colony lacks an intact "
-                    + "tourist-target building (shop/service/relax/atm) or has spawning disabled.");
+            // 静态同因（全镇都没有可用的游客目标建筑），每天重复一次没有新信息 → 每次会话只报一次。
+            Log.warnOnce(LogCategory.TOURIST, "tourist.noScheduleToday",
+                    "[Tourist] No colony scheduled today — every active colony lacks an intact "
+                            + "tourist-target building (shop/service/relax/atm) or has spawning disabled.");
         } else if (!pendingSpawns.isEmpty()) {
             Log.info(TAG, "[Tourist] Schedule created: {} tourists across {} colony(ies)",
                     pendingSpawns.size(), scheduledColonies);
@@ -381,10 +385,6 @@ public final class TouristSpawnSystem {
                     // 到达登记由 TouristEntity.onAddedToLevel 单点完成（覆盖刷怪蛋/命令路径）。
                     TouristSimSystem sim = TouristSimSystem.getActive();
                     if (sim != null) sim.adoptTourist(tourist);
-
-                    Log.info(TAG, "[Tourist] {} (Lv.{}) spawned at {} (colony {})",
-                            tourist.getTouristName(), ps.level, ground.toShortString(),
-                            ps.colonyId().toString().substring(0, 8));
                 } finally {
                     ChunkLoadManager.get().releaseChunk(cp);
                 }
@@ -664,11 +664,20 @@ public final class TouristSpawnSystem {
         }
     }
 
+    private static void grantBlueprintDrop(ServerLevel level, UUID colonyId, double x, double y, double z) {
+        ColonyItemBank bank = ColonyItemBank.get(level);
+        ItemKey key = ItemKey.of("wandscape:item_blueprint", null);
+        if (bank == null || !bank.tryAdd(colonyId, key, 1)) {
+            ItemEntity entity = new ItemEntity(level, x, y, z, new ItemStack(Wandscape.ITEM_BLUEPRINT.get()));
+            level.addFreshEntity(entity);
+        }
+    }
+
     // ════════════════════════════════════════════════════════════════
     // Departure
     // ════════════════════════════════════════════════════════════════
 
-    /** Register departure, grant experience, fire events, generate narrative. */
+    /** Register departure, grant experience, fire events. */
     private void onTouristDepart(TouristEntity t, ServerLevel level) {
         // Check out of hotel if still checked in
         HotelStayHandler hotel = HotelStayHandler.getActive();
@@ -679,11 +688,13 @@ public final class TouristSpawnSystem {
         UUID colonyId = t.getColonyId();
         BarRatio fill = BarRatio.of(t.getComfortSat(), t.getComfortNeed(),
                 t.getMagicSat(), t.getMagicNeed(), t.getWonderSat(), t.getWonderNeed());
-        int barRatioPct = fill.minPct(); // 离场语调（min-ratio×100）
 
-        // Grant colony experience only when fully satisfied
+        // Grant colony experience and chance for blueprint only when fully satisfied
         if (t.isFullySatisfied()) {
             grantExperience(t);
+            if (colonyId != null && level.getRandom().nextDouble() < 0.05) {
+                grantBlueprintDrop(level, colonyId, t.getX(), t.getY(), t.getZ());
+            }
         }
 
         // Safety net: store mage resume at departure if not already stored
@@ -700,14 +711,6 @@ public final class TouristSpawnSystem {
         // Remove the data shadow — a departed tourist has no sim state left.
         TouristSimSystem sim = TouristSimSystem.getActive();
         if (sim != null) sim.removeShadow(t.getUUID());
-
-        // Generate departure narrative (no on-screen text — silent by design)
-        int visitCount = t.getRecentVisits().size();
-
-        NarrativeEvent departureEvent = NarrativeGenerator.generateDeparture(
-                t.getTouristName(), barRatioPct, visitCount, t.level().getGameTime());
-        emitNarrativeEvent(departureEvent);
-
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -746,9 +749,6 @@ public final class TouristSpawnSystem {
             t.setTargetBuildingId(b.getBuildingId());
             t.setTargetBuildingCategory("service");
             t.setCommuteTarget(target);
-            Log.info(TAG, "[Tourist] {} routed to hotel {} (bars={}/{}/{} energy={})",
-                    t.getTouristName(), b.getBuildingId().toString().substring(0, 8),
-                    t.getComfortSat(), t.getMagicSat(), t.getWonderSat(), t.getEnergy());
             return true;
         }
         return false;
@@ -812,7 +812,6 @@ public final class TouristSpawnSystem {
             for (var entry : overnightCounts.entrySet()) {
                 impl.setOvernightStayerCount(entry.getKey(), entry.getValue());
             }
-            Log.info(TAG, "[Tourist] Overnight stayers counted: {}", overnightCounts);
         }
     }
 
@@ -892,12 +891,5 @@ public final class TouristSpawnSystem {
     private static TouristApi getTouristApi() {
         try { return WandscapeApis.getTouristApi(); }
         catch (IllegalStateException e) { return null; }
-    }
-
-    private static void emitNarrativeEvent(NarrativeEvent ne) {
-        var world = com.wsteam.wandscape.content.task.ecs.World.getActive();
-        if (world != null && world.eventBus != null) {
-            world.eventBus.emit(new NarrativeEventTriggered(ne));
-        }
     }
 }

@@ -55,7 +55,7 @@ public class MagicBeamEntity extends Entity {
      */
     public static final EntityDataSerializer<Optional<Vec3>> OPTIONAL_VEC3 = EntityDataSerializer.forValueType(
             ByteBufCodecs.VECTOR3F
-                    .map(v -> new Vec3(v.x(), v.y(), v.z()), v -> new Vector3f((float) v.x, (float) v.y, (float) v.z))
+                    .map(v -> new Vec3(v.x(), v.y(), v.z()), v -> new Vector3f((float) v.x(), (float) v.y(), (float) v.z()))
                     .apply(ByteBufCodecs::optional));
     private static final EntityDataAccessor<Optional<Vec3>> DATA_TARGET =
             SynchedEntityData.defineId(MagicBeamEntity.class, OPTIONAL_VEC3);
@@ -64,8 +64,8 @@ public class MagicBeamEntity extends Entity {
     /** 光束总寿命（tick，由施放方按法阵时长传入并同步）。 */
     private static final EntityDataAccessor<Integer> DATA_LIFETIME =
             SynchedEntityData.defineId(MagicBeamEntity.class, EntityDataSerializers.INT);
-    /** 施法 NPC 的 UUID（同步，客户端用它匹配法阵跟随）。 */
-    private static final EntityDataAccessor<Optional<net.minecraft.world.entity.EntityReference<LivingEntity>>> DATA_CASTER =
+    /** 施法 NPC 的引用（同步，客户端用它匹配法阵跟随；26.1 用 EntityReference 而非裸 UUID）。 */
+    private static final EntityDataAccessor<Optional<net.minecraft.world.entity.EntityReference<net.minecraft.world.entity.LivingEntity>>> DATA_CASTER =
             SynchedEntityData.defineId(MagicBeamEntity.class, EntityDataSerializers.OPTIONAL_LIVING_ENTITY_REFERENCE);
 
     /** 默认寿命（tick），同步数据到达前的兜底。 */
@@ -168,29 +168,11 @@ public class MagicBeamEntity extends Entity {
     }
 
     @Override
-    public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
-                              net.minecraft.world.damagesource.DamageSource source, float amount) {
-        return false; // 光束是有时限的视觉/伤害载体，不接受外部伤害。
-    }
-
-    private boolean loggedSpawn;
-
-    @Override
     public void tick() {
         super.tick();
         if (!level().isClientSide()) {
             trackTarget();
             damageTargets();
-        }
-        if (!loggedSpawn && tickCount >= 5) {
-            loggedSpawn = true;
-            Log.info("MagicBeam", "beam tick id={} client={} pos={} targetPresent={} target={} life={}",
-                    getId(), level().isClientSide(), position(), getTarget().isPresent(), getTarget().orElse(null),
-                    getLifetimeTicks());
-        }
-        if (tickCount == getLifetimeTicks() - 1) {
-            Log.info("MagicBeam", "beam expire id={} client={} tickCount={}",
-                    getId(), level().isClientSide(), tickCount);
         }
         // 两端都用 tickCount（客户端实体也自增），避免依赖未同步的字段导致客户端立即自毁
         if (tickCount >= getLifetimeTicks()) discard();
@@ -320,7 +302,18 @@ public class MagicBeamEntity extends Entity {
         return false;
     }
 
-    /** 渲染剔除包围盒覆盖源点到目标整段，避免相机看向光束末端时被视锥剔除。 */
+    /** 纯显示实体不可被伤害（26.1 的 hurt 拆成 hurtServer/hurtClient，两侧都拒）。 */
+    @Override
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float damage) {
+        return false;
+    }
+
+    @Override
+    public boolean hurtClient(net.minecraft.world.damagesource.DamageSource source) {
+        return false;
+    }
+
+    /** 渲染剔除包围盒覆盖源点到目标整段（26.1 无 Entity 级覆盖点，由本模组渲染器调用）。 */
     public AABB getBoundingBoxForCulling() {
         Vec3 tgt = getTarget().orElse(null);
         if (tgt != null) {
@@ -336,12 +329,9 @@ public class MagicBeamEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput input) {
-        CompoundTag tag = input.read(com.mojang.serialization.MapCodec.assumeMapUnsafe(CompoundTag.CODEC)).orElseThrow();
     }
 
     @Override
     protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
-        CompoundTag tag = new CompoundTag();
-            output.store(tag);
     }
 }

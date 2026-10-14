@@ -1,34 +1,46 @@
 package com.wsteam.wandscape;
-import com.wsteam.wandscape.content.colony.sound.ColonyAmbientTracker;
-import com.wsteam.wandscape.content.command.*;
-import com.wsteam.wandscape.content.npc.HostileTargetingHandler;
-import com.wsteam.wandscape.content.task.TaskPoolSavedData;
+import com.wsteam.wandscape.api.NpcMainHandApi;
+import com.wsteam.wandscape.api.WandscapeApis;
 import com.wsteam.wandscape.content.building.BuildingNoSpawnZoneHandler;
-import com.wsteam.wandscape.content.colony.ColonyApiImpl;
-
+import com.wsteam.wandscape.content.building.ChunkLoadManager;
 import com.wsteam.wandscape.content.building.internal.*;
 import com.wsteam.wandscape.content.building.network.*;
-import com.wsteam.wandscape.foundation.registry.dataconfig.internal.DatapackDataSyncChunkPacket;
+import com.wsteam.wandscape.content.building.projection.network.*;
 import com.wsteam.wandscape.content.building.scanner.CreativeScannerBlock;
 import com.wsteam.wandscape.content.building.scanner.CreativeScannerBlockEntity;
+import com.wsteam.wandscape.content.building.scanner.InteractSpotMarkerBlock;
 import com.wsteam.wandscape.content.building.scanner.ScannerBlock;
 import com.wsteam.wandscape.content.building.scanner.ScannerBlockEntity;
-import com.wsteam.wandscape.content.building.scanner.InteractSpotMarkerBlock;
-import com.wsteam.wandscape.content.building.scanner.network.ScannerExportPacket;
-import com.wsteam.wandscape.content.building.scanner.network.ScannerSyncPacket;
-import com.wsteam.wandscape.content.building.projection.network.*;
-import com.wsteam.wandscape.content.building.scanner.network.ScannerValuePacket;
+import com.wsteam.wandscape.content.building.scanner.ScannerExportDirs;
+import com.wsteam.wandscape.content.colony.ColonyApiImpl;
+import com.wsteam.wandscape.content.colony.ColonyLevelData;
+import com.wsteam.wandscape.content.colony.ColonyLevelManager;
+import com.wsteam.wandscape.content.colony.exploration.ExplorationRegionGenerator;
+import com.wsteam.wandscape.content.colony.exploration.ExplorationRegionLoader;
+import com.wsteam.wandscape.content.colony.exploration.ExplorationRewardService;
 import com.wsteam.wandscape.content.colony.raid.ColonyRaidTracker;
 import com.wsteam.wandscape.content.colony.raid.RaidTriggerScanner;
-import com.wsteam.wandscape.content.colony.stats.network.StatsSyncPacket;
+import com.wsteam.wandscape.content.colony.service.ColonyStatusService;
+import com.wsteam.wandscape.content.colony.sound.ColonyAmbientTracker;
+import com.wsteam.wandscape.content.colony.stats.internal.StatisticsCollector;
+import com.wsteam.wandscape.content.command.*;
+import com.wsteam.wandscape.content.element.data.ElementType;
+import com.wsteam.wandscape.content.element.internal.ElementApiImpl;
+import com.wsteam.wandscape.content.element.internal.ElementMappingLoader;
 import com.wsteam.wandscape.content.items.compass.CompassSyncHandler;
 import com.wsteam.wandscape.content.items.compass.CompassTier;
 import com.wsteam.wandscape.content.items.compass.MagicCompassItem;
-import com.wsteam.wandscape.content.items.compass.network.CompassTargetPacket;
+import com.wsteam.wandscape.content.items.element.ElementItem;
+import com.wsteam.wandscape.content.items.guidebook.item.GuideBookItem;
+import com.wsteam.wandscape.content.items.magic.SpellItem;
+import com.wsteam.wandscape.content.items.magic.wand.internal.WandApiImpl;
+import com.wsteam.wandscape.content.items.magic.wand.internal.WandPresetLoader.WandPreset;
+import com.wsteam.wandscape.content.items.magic.wand.internal.WandPresetLoader;
+import com.wsteam.wandscape.content.items.magic.wand.item.WandItem;
 import com.wsteam.wandscape.content.items.oathring.OathRingItem;
 import com.wsteam.wandscape.content.items.oathring.RingTier;
+import com.wsteam.wandscape.content.items.oathring.internal.OathRingSavedData;
 import com.wsteam.wandscape.content.items.oathring.internal.OathRingSyncHandler;
-import com.wsteam.wandscape.content.items.oathring.network.OathRingDataPacket;
 import com.wsteam.wandscape.content.items.scepter.OmniScepterItem;
 import com.wsteam.wandscape.content.items.scepter.ScepterItem;
 import com.wsteam.wandscape.content.items.scepter.ScepterKind;
@@ -36,80 +48,56 @@ import com.wsteam.wandscape.content.items.scepter.internal.ScepterApiImpl;
 import com.wsteam.wandscape.content.items.scepter.internal.ScepterDeathHandler;
 import com.wsteam.wandscape.content.items.scepter.internal.ScepterInteractHandler;
 import com.wsteam.wandscape.content.items.scepter.internal.ScepterMarksSavedData;
-import com.wsteam.wandscape.content.magic.internal.WandscapeEffects;
-import com.wsteam.wandscape.content.npc.guard.*;
-import com.wsteam.wandscape.content.road.data.RoadPresetLoader;
-import com.wsteam.wandscape.content.road.network.*;
-import com.wsteam.wandscape.content.tourist.internal.*;
-import com.wsteam.wandscape.content.tourist.network.TouristBubblePacket;
-import com.wsteam.wandscape.foundation.registry.dataconfig.internal.WandscapeBalanceLoader;
-import com.wsteam.wandscape.foundation.registry.dataconfig.internal.WandscapeDataLoader;
-import com.wsteam.wandscape.content.element.internal.ElementApiImpl;
-import com.wsteam.wandscape.content.element.internal.ElementMappingLoader;
-import com.wsteam.wandscape.content.items.element.ElementItem;
-// engine wildcard replaced
-import com.wsteam.wandscape.impl.EngineBootstrap;
-import com.wsteam.wandscape.content.production.ProductionEligibility;
-import com.wsteam.wandscape.content.task.boundary.WandscapeBlockInteractExecutor;
-import com.wsteam.wandscape.content.colony.ColonyLevelData;
-import com.wsteam.wandscape.content.colony.ColonyLevelManager;
-import com.wsteam.wandscape.content.building.ChunkLoadManager;
-import com.wsteam.wandscape.content.colony.service.ColonyStatusService;
-import com.wsteam.wandscape.foundation.registry.WandscapeSounds;
-import com.wsteam.wandscape.content.warehouse.transport.TransportItemEntity;
-import com.wsteam.wandscape.content.warehouse.transport.TransportStartPacket;
-import com.wsteam.wandscape.content.items.guidebook.item.GuideBookItem;
-import com.wsteam.wandscape.content.items.guidebook.network.GuideBookOpenPacket;
 import com.wsteam.wandscape.content.magic.data.MagicDef;
 import com.wsteam.wandscape.content.magic.entity.MagicBeamEntity;
 import com.wsteam.wandscape.content.magic.internal.MagicCastManager;
 import com.wsteam.wandscape.content.magic.internal.MagicCircleLoader;
 import com.wsteam.wandscape.content.magic.internal.SpellbookLoader;
 import com.wsteam.wandscape.content.magic.internal.SpellcastingApiImpl;
-import com.wsteam.wandscape.content.items.magic.SpellItem;
+import com.wsteam.wandscape.content.magic.internal.WandscapeEffects;
+import com.wsteam.wandscape.content.npc.HostileTargetingHandler;
+import com.wsteam.wandscape.content.npc.NpcInventoryMenu;
 import com.wsteam.wandscape.content.npc.NpcMenu;
 import com.wsteam.wandscape.content.npc.NpcStrategyMenu;
-import com.wsteam.wandscape.content.npc.NpcInventoryMenu;
 import com.wsteam.wandscape.content.npc.entity.EvilMage;
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
+import com.wsteam.wandscape.content.npc.guard.*;
 import com.wsteam.wandscape.content.npc.internal.EntityComponentBridge;
+import com.wsteam.wandscape.content.npc.internal.FriendlyForceApiImpl;
 import com.wsteam.wandscape.content.npc.internal.NpcApiImpl;
 import com.wsteam.wandscape.content.npc.internal.NpcAttributesApiImpl;
-import com.wsteam.wandscape.content.npc.network.*;
-import com.wsteam.wandscape.content.colony.overview.network.OverviewEntityInteractPacket;
-import com.wsteam.wandscape.content.colony.overview.network.OverviewInteractPacket;
+import com.wsteam.wandscape.content.npc.internal.NpcMainHandApiImpl;
+import com.wsteam.wandscape.content.production.DefaultRecipeUnlocks;
+import com.wsteam.wandscape.content.production.ProductionEligibility;
 import com.wsteam.wandscape.content.production.ProductionRecipeLoader;
-import com.wsteam.wandscape.content.production.network.CraftingStationPacket;
-import com.wsteam.wandscape.content.production.network.MagicStationPacket;
-import com.wsteam.wandscape.content.production.network.RequestProductionTaskPacket;
-import com.wsteam.wandscape.content.production.network.WorkstationDataPacket;
-import com.wsteam.wandscape.content.items.oathring.internal.OathRingSavedData;
+import com.wsteam.wandscape.content.production.ProductionRecipeManager;
+import com.wsteam.wandscape.content.road.data.RoadPresetLoader;
 import com.wsteam.wandscape.content.road.engine.RoadApiImpl;
 import com.wsteam.wandscape.content.road.engine.RoadSavedData;
 import com.wsteam.wandscape.content.road.engine.RoadSegmentListener;
-import com.wsteam.wandscape.content.element.data.ElementType;
-import com.wsteam.wandscape.foundation.log.Log;
-import com.wsteam.wandscape.content.magic.network.MagicCircleCastPacket;
-import com.wsteam.wandscape.api.WandscapeApis;
-import com.wsteam.wandscape.content.colony.stats.internal.StatisticsCollector;
+import com.wsteam.wandscape.content.task.TaskPoolSavedData;
+import com.wsteam.wandscape.content.task.boundary.WandscapeBlockInteractExecutor;
 import com.wsteam.wandscape.content.tourist.entity.TouristEntity;
-import com.wsteam.wandscape.content.tourist.network.TouristDataPacket;
-import com.wsteam.wandscape.content.items.magic.wand.internal.WandApiImpl;
-import com.wsteam.wandscape.content.items.magic.wand.internal.WandPresetLoader;
-import com.wsteam.wandscape.content.items.magic.wand.internal.WandPresetLoader.WandPreset;
-import com.wsteam.wandscape.content.items.magic.wand.item.WandItem;
+import com.wsteam.wandscape.content.tourist.internal.*;
 import com.wsteam.wandscape.content.warehouse.WarehouseManager;
 import com.wsteam.wandscape.content.warehouse.WarehouseMenu;
 import com.wsteam.wandscape.content.warehouse.WarehouseTerminalItem;
-import com.wsteam.wandscape.content.warehouse.network.WarehouseActionPacket;
-import com.wsteam.wandscape.content.warehouse.network.WarehouseDataPacket;
-import com.wsteam.wandscape.content.warehouse.network.WarehouseTerminalKeyPacket;
-import com.wsteam.wandscape.content.npc.internal.FriendlyForceApiImpl;
-import com.wsteam.wandscape.api.NpcMainHandApi;
-import com.wsteam.wandscape.content.npc.internal.NpcMainHandApiImpl;
+import com.wsteam.wandscape.content.warehouse.transport.TransportItemEntity;
+import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.util.ItemData;
+import com.wsteam.wandscape.foundation.networking.Net;
+import com.wsteam.wandscape.foundation.networking.PayloadRegistry;
+import com.wsteam.wandscape.foundation.registry.WandscapeSounds;
+import com.wsteam.wandscape.foundation.registry.dataconfig.internal.DatapackDataSyncChunkPacket;
+import com.wsteam.wandscape.foundation.registry.dataconfig.internal.WandscapeBalanceLoader;
+import com.wsteam.wandscape.foundation.registry.dataconfig.internal.WandscapeDataLoader;
+import com.wsteam.wandscape.impl.EngineBootstrap;
+import java.nio.charset.StandardCharsets;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
@@ -125,9 +113,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.api.distmarker.Dist;
@@ -146,7 +132,7 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
+
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -156,10 +142,8 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
-import java.nio.charset.StandardCharsets;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
+// engine wildcard replaced
+
 
 @Mod(Wandscape.MODID)
 public class Wandscape {
@@ -208,13 +192,12 @@ public class Wandscape {
             MENUS.register("npc_inventory", () ->
                     IMenuTypeExtension.create(NpcInventoryMenu::new));
 
-    // ---- Debug target ----
-    public static BlockPos debugDiamondTarget = null;
-
     // ---- Data loader ----
     public static final WandscapeDataLoader DATA_LOADER = new WandscapeDataLoader();
     /** 加载 data/wandscape/wandscape_balance.json，把可调平衡值灌进 BalanceValues（reload 时确定性重载）。 */
     public static final WandscapeBalanceLoader BALANCE_LOADER = new WandscapeBalanceLoader();
+    /** 加载 data/<命名空间>/exploration_regions/*.json（数据包声明层，本模组不自带任何文件），野外宝箱地域配置。 */
+    public static final ExplorationRegionLoader EXPLORATION_REGION_LOADER = new ExplorationRegionLoader(DATA_LOADER);
 
     // ---- 02 wand-system ----
     public static final DeferredItem<Item> WAND = ITEMS.register("wand",
@@ -258,6 +241,8 @@ public class Wandscape {
 
     // ---- 10 production-stations: loader ----
     public static ProductionRecipeLoader PRODUCTION_RECIPE_LOADER;
+    /** 加载 data/<命名空间>/default_recipes.json：开局即解锁的基础配方清单（不写进殖民地存档）。 */
+    public static final DefaultRecipeUnlocks DEFAULT_RECIPE_UNLOCKS = new DefaultRecipeUnlocks();
 
     // ---- 07 npc-system: entity ----
     public static final DeferredHolder<EntityType<?>, EntityType<WandscapeNpc>> WANDSCAPE_NPC =
@@ -331,7 +316,10 @@ public class Wandscape {
                             new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1),
                             RingTier.HIGH));
 
-    // ---- scepter: 玩家权杖（和平/跟随/庇护/敌对，合成站 1 级配方产出，见 scepter/）----
+    // ---- scepter: 玩家权杖（和平/跟随/庇护/敌对）----
+    // 已隐藏：配方 JSON 已从 data/wandscape/craft_recipes 删除、创造栏不再发放，玩家无法获得。
+    // 注册与全部实现保留（庇护/敌对现由法杖的 WandModeService 复用，见 ScepterService），
+    // 将来要重新放出只补回数据文件与本列表的 accept 即可。旧存档里的权杖仍能正常加载使用。
     public static final DeferredItem<Item> PEACE_WAND =
             ITEMS.register("peace_wand", registryId ->
                     new ScepterItem(
@@ -358,7 +346,7 @@ public class Wandscape {
     public static final ScepterApiImpl SCEPTER_API =
             new ScepterApiImpl();
 
-    // ---- compass: 魔法指南针（三档，指针指向玩家自己殖民地的市政厅，合成站 1/10/20 级配方产出）----
+    // ---- compass: 魔法指南针（三档，指针指向玩家自己殖民地的市政厅，装备工坊 1/10/20 级配方产出）----
     public static final DeferredItem<Item> MAGIC_COMPASS =
             ITEMS.register("magic_compass", registryId ->
                     new MagicCompassItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1), CompassTier.BASIC));
@@ -369,10 +357,20 @@ public class Wandscape {
             ITEMS.register("ultimate_magic_compass", registryId ->
                     new MagicCompassItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1), CompassTier.ULTIMATE));
 
-    // ---- warehouse terminal: 仓库终端（右键打开本殖民地仓库面板，合成站 20 级配方产出；Curios 手饰槽待办）----
+    // ---- warehouse terminal: 仓库终端（右键打开本殖民地仓库面板，装备工坊 20 级配方产出；Curios 手饰槽待办）----
     public static final DeferredItem<Item> WAREHOUSE_TERMINAL =
             ITEMS.register("warehouse_terminal", registryId ->
                     new WarehouseTerminalItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1)));
+
+    // ---- soulward charm: 守魂护符（法师饰品，Curios charm 槽；死亡不掉落并在复活时全额归还）----
+    public static final DeferredItem<Item> SOULWARD_CHARM =
+            ITEMS.register("soulward_charm", () ->
+                    new com.wsteam.wandscape.content.items.charm.SoulwardCharmItem(new Item.Properties().stacksTo(1)));
+
+    // ---- blueprint: 物品图纸（开启宝箱/游客满满意度离场 5% 概率产出，右键打开配方面板自选解锁任意配方）----
+    public static final DeferredItem<Item> ITEM_BLUEPRINT =
+            ITEMS.register("item_blueprint", () ->
+                    new com.wsteam.wandscape.content.production.BlueprintItem(new Item.Properties().stacksTo(64)));
 
     // ---- building-scanner blocks ----
     // Creative Building Scanner (full-featured, for creators) — renamed from building_scanner to
@@ -427,20 +425,19 @@ public class Wandscape {
                         output.accept(OATH_RING.get());
                         output.accept(OATH_RING_MID.get());
                         output.accept(OATH_RING_HIGH.get());
-                        output.accept(PEACE_WAND.get());
-                        output.accept(FOLLOW_WAND.get());
-                        output.accept(SHELTER_WAND.get());
-                        output.accept(HOSTILE_WAND.get());
-                        output.accept(OMNI_SCEPTER.get());
+                        // 权杖（PEACE/FOLLOW/SHELTER/HOSTILE/OMNI_SCEPTER）不在此列：物品与代码保留待复用，
+                        // 但从装备工坊配方与创造栏双双撤下（见 scepter/），玩家手里只留法杖这一件指挥道具。
                         output.accept(MAGIC_COMPASS.get());
                         output.accept(ADVANCED_MAGIC_COMPASS.get());
                         output.accept(ULTIMATE_MAGIC_COMPASS.get());
                         output.accept(WAREHOUSE_TERMINAL.get());
+                        output.accept(SOULWARD_CHARM.get());
                         output.accept(CREATIVE_BUILDING_SCANNER_ITEM.get());
                         output.accept(BUILDING_SCANNER_ITEM.get());
                         output.accept(INTERACT_SPOT_MARKER_ITEM.get());
                         output.accept(GUIDE_BOOK.get());
                         output.accept(SPELL_SCROLL.get());
+                        output.accept(ITEM_BLUEPRINT.get());
                         acceptBoundSpellScrolls(output);
                         ELEMENT_ITEMS.values().forEach(item -> output.accept(item.get()));
                     })
@@ -450,7 +447,7 @@ public class Wandscape {
     private static void acceptWandPresets(CreativeModeTab.Output output) {
         for (WandPreset preset : WAND_PRESET_LOADER.getAllPresets().values()) {
             ItemStack stack = new ItemStack(WAND.get());
-            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(preset.nbt().copy()));
+            ItemData.setTag(stack, preset.nbt());
             output.accept(stack);
         }
     }
@@ -493,17 +490,16 @@ public class Wandscape {
         WandscapeSounds.SOUNDS.register(modEventBus);
         com.wsteam.wandscape.content.npc.WandscapeAttributes.ATTRIBUTES.register(modEventBus);
         WandscapeEffects.PETRIFICATION.getId();
-        // 本模组挂在第三方实体上的数据附件（女仆的殖民地工作者状态）。附件类型是我们的全局注册项，
-        // 注册不依赖车万女仆是否加载，故无条件注册。
-        com.wsteam.wandscape.compat.tlm.MaidColonyAttachments.register(modEventBus);
 
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(HostileTargetingHandler.class);
         NeoForge.EVENT_BUS.register(BuildingNoSpawnZoneHandler.class);
         NeoForge.EVENT_BUS.register(OathRingSyncHandler.class);
         NeoForge.EVENT_BUS.register(CompassSyncHandler.class);
+        NeoForge.EVENT_BUS.register(com.wsteam.wandscape.foundation.ui.settings.ConfigSyncHandler.class);
         NeoForge.EVENT_BUS.register(ScepterInteractHandler.class);
         NeoForge.EVENT_BUS.register(ScepterDeathHandler.class);
+        NeoForge.EVENT_BUS.register(com.wsteam.wandscape.content.items.magic.wand.internal.WandInteractHandler.class);
         NeoForge.EVENT_BUS.register(SelfDefenseHandler.class);
         NeoForge.EVENT_BUS.register(FollowAttackHandler.class);
         NeoForge.EVENT_BUS.register(NpcSpellPowerHandler.class);
@@ -527,7 +523,6 @@ public class Wandscape {
         com.wsteam.wandscape.compat.goety.GoetyCompat.init(modEventBus);
         com.wsteam.wandscape.compat.curios.CuriosCompat.init(modEventBus);
         com.wsteam.wandscape.compat.patchouli.PatchouliCompat.init(modEventBus);
-        com.wsteam.wandscape.compat.tlm.TlmCompat.init(modEventBus);
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
 
@@ -563,7 +558,7 @@ public class Wandscape {
         PRODUCTION_RECIPE_LOADER = new ProductionRecipeLoader(DATA_LOADER, ELEMENT_MAPPING_LOADER);
 
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
-            WandscapeClient.init(modEventBus, modContainer);
+            WandscapeClient.init(modEventBus);
         }
     }
 
@@ -583,416 +578,7 @@ public class Wandscape {
     }
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar(MODID).versioned("1.0");
-        registrar
-                .playToClient(
-                        WarehouseDataPacket.TYPE,
-                        WarehouseDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> WarehouseDataPacket.handleClient(packet))
-                .playToClient(
-                        WorkstationDataPacket.TYPE,
-                        WorkstationDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> WorkstationDataPacket.handleClient(packet))
-                .playToClient(
-                        CraftingStationPacket.TYPE,
-                        CraftingStationPacket.STREAM_CODEC,
-                        (packet, ctx) -> CraftingStationPacket.handleClient(packet))
-                .playToClient(
-                        MagicStationPacket.TYPE,
-                        MagicStationPacket.STREAM_CODEC,
-                        (packet, ctx) -> MagicStationPacket.handleClient(packet))
-                .playToClient(
-                        ShopOpenPacket.TYPE,
-                        ShopOpenPacket.STREAM_CODEC,
-                        (packet, ctx) -> ShopOpenPacket.handleClient(packet))
-                .playToClient(
-                        BuildingConfigSyncChunkPacket.TYPE,
-                        BuildingConfigSyncChunkPacket.STREAM_CODEC,
-                        (packet, ctx) -> BuildingConfigSyncChunkPacket.handleClient(packet))
-                .playToClient(
-                        DatapackDataSyncChunkPacket.TYPE,
-                        DatapackDataSyncChunkPacket.STREAM_CODEC,
-                        (packet, ctx) -> DatapackDataSyncChunkPacket.handleClient(packet))
-                .playToServer(
-                        ShopMaxStockPacket.TYPE,
-                        ShopMaxStockPacket.STREAM_CODEC,
-                        (packet, ctx) -> ShopMaxStockPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        TavernOpenPacket.TYPE,
-                        TavernOpenPacket.STREAM_CODEC,
-                        (packet, ctx) -> TavernOpenPacket.handleClient(packet))
-                .playToClient(
-                        HotelOpenPacket.TYPE,
-                        HotelOpenPacket.STREAM_CODEC,
-                        (packet, ctx) -> HotelOpenPacket.handleClient(packet))
-                .playToClient(
-                        BuildingInfoPacket.TYPE,
-                        BuildingInfoPacket.STREAM_CODEC,
-                        (packet, ctx) -> BuildingInfoPacket.handleClient(packet))
-                .playToClient(
-                        TownHallOpenPacket.TYPE,
-                        TownHallOpenPacket.STREAM_CODEC,
-                        (packet, ctx) -> TownHallOpenPacket.handleClient(packet))
-                .playToServer(
-                        TownHallWarehouseRequestPacket.TYPE,
-                        TownHallWarehouseRequestPacket.STREAM_CODEC,
-                        (packet, ctx) -> TownHallWarehouseRequestPacket.handleServer(packet, ctx))
-                .playToClient(
-                        AltarOpenPacket.TYPE,
-                        AltarOpenPacket.STREAM_CODEC,
-                        (packet, ctx) -> AltarOpenPacket.handleClient(packet))
-                .playToServer(
-                        AltarCastRequestPacket.TYPE,
-                        AltarCastRequestPacket.STREAM_CODEC,
-                        (packet, ctx) -> AltarCastRequestPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        TaskQueueDataPacket.TYPE,
-                        TaskQueueDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> TaskQueueDataPacket.handleClient(packet))
-                // ── Construction-site panel (under-construction building) ──
-                .playToClient(
-                        ConstructionSiteDataPacket.TYPE,
-                        ConstructionSiteDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> ConstructionSiteDataPacket.handleClient(packet))
-                .playToServer(
-                        RoadPlacePacket.TYPE,
-                        RoadPlacePacket.STREAM_CODEC,
-                        (packet, ctx) -> RoadPlacePacket.handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        OathRingDataPacket.TYPE,
-                        OathRingDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> OathRingDataPacket.handleClient(packet))
-                .playToClient(
-                        CompassTargetPacket.TYPE,
-                        CompassTargetPacket.STREAM_CODEC,
-                        (packet, ctx) -> CompassTargetPacket.handleClient(packet))
-                .playToServer(
-                        DestroyFillPacket.TYPE,
-                        DestroyFillPacket.STREAM_CODEC,
-                        (packet, ctx) -> DestroyFillPacket.handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        FillBoxPacket.TYPE,
-                        FillBoxPacket.STREAM_CODEC,
-                        (packet, ctx) -> FillBoxPacket.handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        RequestProductionTaskPacket.TYPE,
-                        RequestProductionTaskPacket.STREAM_CODEC,
-                        RequestProductionTaskPacket::handleServer)
-                .playToServer(
-                        TaskQueueModifyPacket.TYPE,
-                        TaskQueueModifyPacket.STREAM_CODEC,
-                        TaskQueueModifyPacket::handleServer)
-                .playToClient(
-                        NodeDataPacket.TYPE,
-                        NodeDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> NodeDataPacket.handleClient(packet))
-                .playToServer(
-                        RequestGatherTaskPacket.TYPE,
-                        RequestGatherTaskPacket.STREAM_CODEC,
-                        RequestGatherTaskPacket::handleServer)
-                .playToServer(
-                        WarehouseActionPacket.TYPE,
-                        WarehouseActionPacket.STREAM_CODEC,
-                        WarehouseActionPacket::handleServer)
-                .playToServer(
-                        WarehouseTerminalKeyPacket.TYPE,
-                        WarehouseTerminalKeyPacket.STREAM_CODEC,
-                        (packet, ctx) -> WarehouseTerminalKeyPacket.handleServer(
-                                packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        TavernRecruitPacket.TYPE,
-                        TavernRecruitPacket.STREAM_CODEC,
-                        TavernRecruitPacket::handleServer)
-                // ── Mage Hut ──
-                .playToClient(
-                        MageHutDataPacket.TYPE,
-                        MageHutDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> MageHutDataPacket.handleClient(packet))
-                .playToServer(
-                        MageHutActionPacket.TYPE,
-                        MageHutActionPacket.STREAM_CODEC,
-                        (packet, ctx) -> MageHutActionPacket.handleServer(packet, ctx))
-                .playToServer(
-                        OpenWarehousePacket.TYPE,
-                        OpenWarehousePacket.STREAM_CODEC,
-                        (packet, ctx) -> OpenWarehousePacket.handleServer(packet, ctx))
-                // ── Soul Projection ──
-                .playToServer(
-                        ProjectionEnterPacket.TYPE,
-                        ProjectionEnterPacket.STREAM_CODEC,
-                        (packet, ctx) -> ProjectionEnterPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        ProjectionEnterResponsePacket.TYPE,
-                        ProjectionEnterResponsePacket.STREAM_CODEC,
-                        (packet, ctx) -> ProjectionEnterResponsePacket.handleClient(packet))
-                .playToServer(
-                        ProjectionExitPacket.TYPE,
-                        ProjectionExitPacket.STREAM_CODEC,
-                        (packet, ctx) -> ProjectionExitPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        ProjectionPlacePacket.TYPE,
-                        ProjectionPlacePacket.STREAM_CODEC,
-                        (packet, ctx) -> ProjectionPlacePacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        ProjectionSlotsRefreshPacket.TYPE,
-                        ProjectionSlotsRefreshPacket.STREAM_CODEC,
-                        (packet, ctx) -> ProjectionSlotsRefreshPacket.handleClient(packet))
-                // ── Overview ──
-                .playToServer(
-                        OverviewInteractPacket.TYPE,
-                        OverviewInteractPacket.STREAM_CODEC,
-                        (packet, ctx) -> OverviewInteractPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        OverviewEntityInteractPacket.TYPE,
-                        OverviewEntityInteractPacket.STREAM_CODEC,
-                        (packet, ctx) -> OverviewEntityInteractPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        BuildingDebugRequestPacket.TYPE,
-                        BuildingDebugRequestPacket.STREAM_CODEC,
-                        (packet, ctx) -> BuildingDebugRequestPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        BuildingDebugResponsePacket.TYPE,
-                        BuildingDebugResponsePacket.STREAM_CODEC,
-                        (packet, ctx) -> BuildingDebugResponsePacket.handleClient(packet))
-                .playToServer(
-                        BuildingActionPacket.TYPE,
-                        BuildingActionPacket.STREAM_CODEC,
-                        (packet, ctx) -> BuildingActionPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                // ── Building Scanner ──
-                .playToServer(
-                        ScannerSyncPacket.TYPE,
-                        ScannerSyncPacket.STREAM_CODEC,
-                        (packet, ctx) -> ScannerSyncPacket.handleServer(packet,
-                                (ServerPlayer) ctx.player()))
-                .playToServer(
-                        ScannerExportPacket.TYPE,
-                        ScannerExportPacket.STREAM_CODEC,
-                        (packet, ctx) -> ScannerExportPacket.handleServer(packet,
-                                (ServerPlayer) ctx.player()))
-                .playToServer(
-                        ScannerValuePacket.TYPE,
-                        ScannerValuePacket.STREAM_CODEC,
-                        (packet, ctx) -> ScannerValuePacket.handleServer(packet,
-                                (ServerPlayer) ctx.player()))
-                .playToServer(
-                        SplineBuildPacket.TYPE,
-                        SplineBuildPacket.STREAM_CODEC,
-                        (packet, ctx) -> SplineBuildPacket.handleServer(packet, (ServerPlayer) ctx.player()))
-                .playToServer(
-                        RoadInteractPacket.TYPE,
-                        RoadInteractPacket.STREAM_CODEC,
-                        (packet, ctx) -> RoadInteractPacket.handleServer(packet, (ServerPlayer) ctx.player()))
-                .playToServer(
-                        RoadWithdrawPacket.TYPE,
-                        RoadWithdrawPacket.STREAM_CODEC,
-                        (packet, ctx) -> RoadWithdrawPacket.handleServer(packet, (ServerPlayer) ctx.player()))
-                // ── Wandscape Panel ──
-                .playToServer(
-                        com.wsteam.wandscape.foundation.ui.panel.PanelStateTogglePacket.TYPE,
-                        com.wsteam.wandscape.foundation.ui.panel.PanelStateTogglePacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.foundation.ui.panel.PanelStateTogglePacket
-                                .handleServer(packet, (ServerPlayer) ctx.player()))
-                .playToClient(
-                        com.wsteam.wandscape.content.colony.network.ColonyStatsSyncPacket.TYPE,
-                        com.wsteam.wandscape.content.colony.network.ColonyStatsSyncPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.colony.network.ColonyStatsSyncPacket
-                                .handleClient(packet))
-                // ── Stats ──
-                .playToClient(
-                        StatsSyncPacket.TYPE,
-                        StatsSyncPacket.STREAM_CODEC,
-                        (packet, ctx) -> StatsSyncPacket
-                                .handleClient(packet))
-                // ── Building interaction area overlay ──
-                .playToClient(
-                        com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket.TYPE,
-                        com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket
-                                .handleClient(packet))
-                // ── Road construction ghost sync ──
-                .playToClient(
-                        com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket.TYPE,
-                        com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket
-                                .handleClient(packet))
-                // ── Transient action feedback (screen toast or action bar) ──
-                .playToClient(
-                        com.wsteam.wandscape.foundation.networking.ScreenFeedbackPacket.TYPE,
-                        com.wsteam.wandscape.foundation.networking.ScreenFeedbackPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.foundation.networking.ScreenFeedbackPacket
-                                .handleClient(packet))
-                // ── NPC info screen ──
-                .playToClient(
-                        NpcDataPacket.TYPE,
-                        NpcDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> NpcDataPacket.handleClient(packet))
-                .playToServer(
-                        NpcOpenStrategyPacket.TYPE,
-                        NpcOpenStrategyPacket.STREAM_CODEC,
-                        (packet, ctx) -> NpcOpenStrategyPacket.handleServer(packet, ctx))
-                .playToServer(
-                        NpcOpenInventoryPacket.TYPE,
-                        NpcOpenInventoryPacket.STREAM_CODEC,
-                        (packet, ctx) -> NpcOpenInventoryPacket.handleServer(packet, ctx))
-                .playToServer(
-                        NpcStrategyPacket.TYPE,
-                        NpcStrategyPacket.STREAM_CODEC,
-                        (packet, ctx) -> NpcStrategyPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        NpcRenamePacket.TYPE,
-                        NpcRenamePacket.STREAM_CODEC,
-                        (packet, ctx) -> NpcRenamePacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        NpcTogglePacket.TYPE,
-                        NpcTogglePacket.STREAM_CODEC,
-                        (packet, ctx) -> NpcTogglePacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        NpcDismissPacket.TYPE,
-                        NpcDismissPacket.STREAM_CODEC,
-                        (packet, ctx) -> NpcDismissPacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                // ── Tourist info screen ──
-                .playToClient(
-                        TouristDataPacket.TYPE,
-                        TouristDataPacket.STREAM_CODEC,
-                        (packet, ctx) -> TouristDataPacket.handleClient(packet))
-                // ── Tourist purchase / service bubble ──
-                .playToClient(
-                        TouristBubblePacket.TYPE,
-                        TouristBubblePacket.STREAM_CODEC,
-                        (packet, ctx) -> TouristBubblePacket.handleClient(packet))
-                // ── Colony day/night ambient ──
-                .playToClient(
-                        com.wsteam.wandscape.content.colony.network.ColonyAmbientPacket.TYPE,
-                        com.wsteam.wandscape.content.colony.network.ColonyAmbientPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.colony.network.ColonyAmbientPacket
-                                .handleClient(packet))
-                // ── Colony name update ──
-                .playToServer(
-                        com.wsteam.wandscape.content.colony.network.ColonyNameUpdatePacket.TYPE,
-                        com.wsteam.wandscape.content.colony.network.ColonyNameUpdatePacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.colony.network.ColonyNameUpdatePacket
-                                .handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                // ── Town hall naming rule switch ──
-                .playToServer(
-                        TownHallNameStylePacket.TYPE,
-                        TownHallNameStylePacket.STREAM_CODEC,
-                        (packet, ctx) -> TownHallNameStylePacket
-                                .handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                // ── Town hall tourist-spawn toggle ──
-                .playToServer(
-                        TownHallTouristSpawnPacket.TYPE,
-                        TownHallTouristSpawnPacket.STREAM_CODEC,
-                        (packet, ctx) -> TownHallTouristSpawnPacket
-                                .handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                // ── Town hall bootstrap revive (anti-deadlock, all wizards dead) ──
-                .playToServer(
-                        com.wsteam.wandscape.content.building.network.TownHallReviveRequestPacket.TYPE,
-                        com.wsteam.wandscape.content.building.network.TownHallReviveRequestPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.building.network.TownHallReviveRequestPacket
-                                .handleServer(packet, ctx))
-                .playToClient(
-                        com.wsteam.wandscape.content.building.network.TownHallReviveStatePacket.TYPE,
-                        com.wsteam.wandscape.content.building.network.TownHallReviveStatePacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.building.network.TownHallReviveStatePacket
-                                .handleClient(packet))
-                // ── Colony create (town hall naming flow) ──
-                .playToServer(
-                        com.wsteam.wandscape.content.colony.network.ColonyCreateRequestPacket.TYPE,
-                        com.wsteam.wandscape.content.colony.network.ColonyCreateRequestPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.colony.network.ColonyCreateRequestPacket
-                                .handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        com.wsteam.wandscape.content.colony.network.ColonyCreatePromptPacket.TYPE,
-                        com.wsteam.wandscape.content.colony.network.ColonyCreatePromptPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.colony.network.ColonyCreatePromptPacket
-                                .handleClient(packet))
-                // ── Transport start ──
-                .playToClient(
-                        TransportStartPacket.TYPE,
-                        TransportStartPacket.STREAM_CODEC,
-                        (packet, ctx) -> ctx.enqueueWork(() -> TransportStartPacket.handleClient(packet)))
-                // ── Magic circle cast ──
-                .playToClient(
-                        MagicCircleCastPacket.TYPE,
-                        MagicCircleCastPacket.STREAM_CODEC,
-                        (packet, ctx) -> MagicCircleCastPacket.handleClient(packet))
-                // ── Particle burst (colored FX) ──
-                .playToClient(
-                        com.wsteam.wandscape.foundation.networking.ParticleBurstPacket.TYPE,
-                        com.wsteam.wandscape.foundation.networking.ParticleBurstPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.foundation.networking.ParticleBurstPacket.handleClient(packet))
-                // ── Guide book (right-click to open tutorial home) ──
-                .playToClient(
-                        GuideBookOpenPacket.TYPE,
-                        GuideBookOpenPacket.STREAM_CODEC,
-                        (packet, ctx) -> GuideBookOpenPacket.handleClient(packet))
-                // ── Guide progress (onboarding persistence) ──
-                .playToClient(
-                        com.wsteam.wandscape.content.tutorial.network.TutorialProgressSyncPacket.TYPE,
-                        com.wsteam.wandscape.content.tutorial.network.TutorialProgressSyncPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.tutorial.network.TutorialProgressSyncPacket.handleClient(packet))
-                .playToServer(
-                        com.wsteam.wandscape.content.tutorial.network.TutorialProgressUpdatePacket.TYPE,
-                        com.wsteam.wandscape.content.tutorial.network.TutorialProgressUpdatePacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.tutorial.network.TutorialProgressUpdatePacket.handleServer(packet,
-                                (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                // ── Spline Road Editor ──
-                .playToClient(
-                        RoadStudioEnterPacket.TYPE,
-                        RoadStudioEnterPacket.STREAM_CODEC,
-                        RoadStudioEnterPacket::handleClient)
-                // ── Task & Mage Management Panel ──
-                .playToServer(
-                        com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket.TYPE,
-                        com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket
-                                .handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        com.wsteam.wandscape.content.task.network.TaskManagementSyncPacket.TYPE,
-                        com.wsteam.wandscape.content.task.network.TaskManagementSyncPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.task.network.TaskManagementSyncPacket
-                                .handleClient(packet))
-                .playToServer(
-                        com.wsteam.wandscape.content.task.network.TaskManagementActionPacket.TYPE,
-                        com.wsteam.wandscape.content.task.network.TaskManagementActionPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.task.network.TaskManagementActionPacket
-                                .handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToServer(
-                        com.wsteam.wandscape.content.task.network.MageModeActionPacket.TYPE,
-                        com.wsteam.wandscape.content.task.network.MageModeActionPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.content.task.network.MageModeActionPacket
-                                .handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                // ── NPC 装备界面重开（饰品屏返回按钮） ──
-                .playToServer(
-                        NpcOpenEquipPacket.TYPE,
-                        NpcOpenEquipPacket.STREAM_CODEC,
-                        (packet, ctx) -> NpcOpenEquipPacket.handleServer(packet, ctx))
-                // ── 设置中心配置同步 ──
-                .playToServer(
-                        com.wsteam.wandscape.foundation.ui.settings.network.ConfigUpdatePacket.TYPE,
-                        com.wsteam.wandscape.foundation.ui.settings.network.ConfigUpdatePacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.foundation.ui.settings.network.ConfigUpdatePacket
-                                .handleServer(packet, (net.minecraft.server.level.ServerPlayer) ctx.player()))
-                .playToClient(
-                        com.wsteam.wandscape.foundation.ui.settings.network.ConfigSyncPacket.TYPE,
-                        com.wsteam.wandscape.foundation.ui.settings.network.ConfigSyncPacket.STREAM_CODEC,
-                        (packet, ctx) -> com.wsteam.wandscape.foundation.ui.settings.network.ConfigSyncPacket
-                                .handleClient(packet));
-        // Curios 兼容：法师饰品栏打开请求（仅 Curios 加载时在实现类内注册；无 Curios 时此处不引用任何 Curios 类）
-        com.wsteam.wandscape.compat.curios.CuriosCompat.registerPayloads(registrar);
+        PayloadRegistry.register(event);
     }
 
     private void onEntityAttributeCreation(EntityAttributeCreationEvent event) {
@@ -1005,6 +591,7 @@ public class Wandscape {
     public void onAddReloadListener(AddServerReloadListenersEvent event) {
         event.addListener(net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, "content"), DATA_LOADER);
         event.addListener(net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, "balance"), BALANCE_LOADER);
+        event.addListener(net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, "default_recipe_unlocks"), DEFAULT_RECIPE_UNLOCKS);
     }
 
     @SubscribeEvent
@@ -1025,6 +612,7 @@ public class Wandscape {
 
         BuildCompleteListener.register();
         DemolishCompleteListener.register();
+        com.wsteam.wandscape.content.building.wonder.WonderTriggerRegistry.init();
         // Rebuild colony spatial index from saved data
         var colonyApi = com.wsteam.wandscape.api.WandscapeApis.getColonyApiSilently();
         if (colonyApi instanceof ColonyApiImpl impl) {
@@ -1045,7 +633,10 @@ public class Wandscape {
         WandscapeBlockInteractExecutor.setProductionRecipeLoader(PRODUCTION_RECIPE_LOADER);
         ProductionEligibility.setProductionRecipeLoader(PRODUCTION_RECIPE_LOADER);
 
-        // Load element seeds for Workstation decomposition
+        // 原版合成树：建图 + 按镇重推解锁（配方表没变就只花几次哈希查找）
+        ProductionRecipeManager.resyncTree(event.getServer());
+
+        // Load element seeds for Item Workshop decomposition
         try {
             var cl = Wandscape.class.getClassLoader();
             var is = cl.getResourceAsStream("data/wandscape/element_seeds.json");
@@ -1069,9 +660,13 @@ public class Wandscape {
         ServerLevel level = event.getServer().overworld();
         var world = runtime.getWorld();
         if (world != null && world.taskPool != null) {
-            var saved = TaskPoolSavedData.getOrCreate(level, world.taskPool);
+            var saved = TaskPoolSavedData.getOrCreate(level, world.taskPool, world.buildingTaskPool);
             // Mark dirty when pool changes so SavedData writes to disk
             world.taskPool.onChanged = saved::setDirty;
+            if (world.buildingTaskPool != null) {
+                world.buildingTaskPool.onChanged = saved::setDirty;
+                world.buildingTaskPool.rebuildFromPool(world.taskPool);
+            }
             Log.info(TAG, "Task persistence wired — pool has {} active tasks", world.taskPool.size());
         }
 
@@ -1112,6 +707,19 @@ public class Wandscape {
         // Tourist sim — drives unloaded tourists from data shadows.
         TouristSimSystem.register(level);
         Log.info(TAG, "Tourist sim system wired");
+
+        // Exploration regions: point the loader at this world's generated tier, then price every
+        // chest loot table nothing declares and write it down — so an unknown mod's chest pays out
+        // something sensible instead of nothing, without re-pricing on every opening.
+        // Declared regions always win over these.
+        if (EXPLORATION_REGION_LOADER != null) {
+            EXPLORATION_REGION_LOADER.setGeneratedDir(ExplorationRegionGenerator.generatedDir(level));
+        }
+        ExplorationRegionGenerator.generateMissing(level);
+
+        // 扫描器导出的落盘骨架：哪怕一条内容都没有，也把两个空数据包目录建出来，
+        // 玩家进存档就能看见建筑/道路该往哪放，不必去猜路径。幂等，已存在的文件不碰。
+        ScannerExportDirs.ensureSkeleton(event.getServer());
     }
 
     @SubscribeEvent
@@ -1123,16 +731,9 @@ public class Wandscape {
         TouristSpotManager.getActive().clear(); // 静态单例跨世界存活，需清空幽灵占位/排队
         com.wsteam.wandscape.content.task.runtime.TaskRuntime.reset();
         ColonyLevelManager.reset();
+        ExplorationRewardService.get().clearCache();
         com.wsteam.wandscape.content.warehouse.transport.ItemTransportManager.reset();
         EntityComponentBridge.INSTANCE.clear();
-    }
-
-    @SubscribeEvent
-    public void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
-        if (event.getState().is(Blocks.DIAMOND_BLOCK)) {
-            debugDiamondTarget = event.getPos();
-            Log.info(TAG, "[Debug] Diamond block placed at {}", debugDiamondTarget);
-        }
     }
 
     private int engineTickCount = 0;
@@ -1154,15 +755,16 @@ public class Wandscape {
                 .then(TavernCommand.node())
                 .then(RecoveryCommand.node())
                 .then(GuardCommand.node())
-                .then(GuideCommand.node());
+                .then(GuideCommand.node())
+                .then(RecipeCommand.node());
 
         // ── 开发者/调试：一律藏到 /wandscape test（整棵 op-2，普通玩家补全里不可见） ──
         root.then(Commands.literal("test")
                 .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
+                .executes(SpawnAllBuildingsCommand::startDefault)
+                .then(SpawnAllBuildingsCommand.node())
                 .then(LogCommand.node())
-                .then(ProfileCommand.node())
                 .then(AuditElementsCommand.node())
-                .then(GenerateElementMappingsCommand.node())
                 .then(FillBuildingCommand.fillNode())
                 .then(PublishBlueprintCommand.buildNode())
                 .then(MagicCommand.node())
@@ -1170,7 +772,10 @@ public class Wandscape {
                 .then(TouristCommand.devNode())
                 .then(TavernCommand.devNode())
                 .then(RoadStudioCommand.node())
-                .then(SplineEditorCommand.node()));
+                .then(SplineEditorCommand.node())
+                .then(RecipeCommand.node())
+                .then(RecoveryCommand.devNode())
+                .then(WonderTestCommand.node()));
 
         // ── Curios 兼容：法师饰品槽位管理（仅 Curios 加载时注册，避免无 Curios 时缺类崩溃） ──
         if (com.wsteam.wandscape.compat.curios.CuriosCompat.isLoaded()) {
@@ -1188,93 +793,74 @@ public class Wandscape {
 
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
-        com.wsteam.wandscape.foundation.util.TickProfiler.Span spanTotal =
-                com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.server_post");
-        try {
-            // Colony ambient: 建筑包围盒+20格内玩家昼夜环境音门控（服务端判断+发包）
-            try (var s = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.ambient")) {
-                ColonyAmbientTracker.tick(event.getServer());
-            }
+        // Colony ambient: 建筑包围盒+20格内玩家昼夜环境音门控（服务端判断+发包）
+        ColonyAmbientTracker.tick(event.getServer());
 
-            // Magic cast: 法阵动画结束后生成信标光束（不依赖 ECS）
-            try (var s = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.magic_cast")) {
-                MagicCastManager.tick();
-            }
+        // Debug: /wandscape test all 的建筑批量生成（按预算摊到多个 tick）
+        SpawnAllBuildingsCommand.tick();
 
-            // Altar: 每 tick 推进所有祭坛的魔法冷却（SavedData，按祭坛独立）
-            try (var s = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.altar_cast")) {
-                AltarCastHandler.tick(event.getServer().overworld());
-            }
+        // Magic cast: 法阵动画结束后生成信标光束（不依赖 ECS）
+        MagicCastManager.tick();
 
-            // Iron's Spells compat: 推进持续施法与长蓄力法术
-            if (com.wsteam.wandscape.compat.ironspellbooks.IronSpellsCompat.isLoaded()) {
-                com.wsteam.wandscape.compat.ironspellbooks.IronSpellsCaster.tickAll();
-            }
+        // Altar: 每 tick 推进所有祭坛的魔法冷却（SavedData，按祭坛独立）
+        AltarCastHandler.tick(event.getServer().overworld());
 
-            // Goety compat: 推进持续引导与长蓄力法术
-            if (com.wsteam.wandscape.compat.goety.GoetyCompat.isLoaded()) {
-                com.wsteam.wandscape.compat.goety.GoetyCaster.tickAll();
-            }
+        // Iron's Spells compat: 推进持续施法与长蓄力法术
+        if (com.wsteam.wandscape.compat.ironspellbooks.IronSpellsCompat.isLoaded()) {
+            com.wsteam.wandscape.compat.ironspellbooks.IronSpellsCaster.tickAll();
+        }
 
-            var rt = com.wsteam.wandscape.content.task.runtime.TaskRuntime.getActive();
-            if (rt == null) return;
-            var world = rt.getWorld();
+        // Goety compat: 推进持续引导与长蓄力法术
+        if (com.wsteam.wandscape.compat.goety.GoetyCompat.isLoaded()) {
+            com.wsteam.wandscape.compat.goety.GoetyCaster.tickAll();
+        }
 
-            mcTickCount++;
+        var rt = com.wsteam.wandscape.content.task.runtime.TaskRuntime.getActive();
+        if (rt == null) return;
+        var world = rt.getWorld();
 
-            // ①g1 Tick projectile dodge (walk away from incoming hostile arrows/skulls; throttled)
-            try (var s = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.projectile_dodge")) {
-                ProjectileDodge.tick(world);
-            }
+        mcTickCount++;
 
-            // ①h Tick raid trigger scanner + victory tracker (colonies live in the overworld)
-            var raidLevel = event.getServer().overworld();
-            if (raidLevel != null) {
-                try (var s = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.raid")) {
-                    RaidTriggerScanner.INSTANCE.tick(raidLevel);
-                    ColonyRaidTracker.INSTANCE.tick(raidLevel);
-                }
-            }
+        // ①g1 Tick projectile dodge (walk away from incoming hostile arrows/skulls; throttled)
+        ProjectileDodge.tick(world);
 
-            // ② Sync MC entity positions → ECS
-            try (var s = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.bridge_sync_pos")) {
-                EntityComponentBridge.INSTANCE.syncPositions(world);
-            }
+        // ①h Tick raid trigger scanner + victory tracker (colonies live in the overworld)
+        var raidLevel = event.getServer().overworld();
+        if (raidLevel != null) {
+            RaidTriggerScanner.INSTANCE.tick(raidLevel);
+            ColonyRaidTracker.INSTANCE.tick(raidLevel);
+        }
 
-            // ②a 对账清理被外部模组移除的第三方工作者（它们不会走本模组的 onRemovedFromLevel）
-            if (colonyWorkerApi != null) {
-                try (var s = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.worker_reconcile")) {
-                    colonyWorkerApi.tick();
-                }
-            }
+        // ② Sync MC entity positions → ECS
+        EntityComponentBridge.INSTANCE.syncPositions(world);
 
-            // ②b Flush any NPCs that loaded before the engine was ready
-            try (var s = com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.start("tick.bridge_flush_joins")) {
-                EntityComponentBridge.INSTANCE.flushDeferredJoins(world);
-            }
+        // ②a 对账清理被外部模组移除的第三方工作者（它们不会走本模组的 onRemovedFromLevel）
+        if (colonyWorkerApi != null) {
+            colonyWorkerApi.tick();
+        }
 
-            // ③ Task runtime tick (executors + ECS world)
-            engineTickCount++;
-            rt.tick(event.getServer().overworld());
+        // ②b Flush any NPCs that loaded before the engine was ready
+        EntityComponentBridge.INSTANCE.flushDeferredJoins(world);
 
-            // Heartbeat every ~5 seconds (100 MC ticks)
-            if (mcTickCount % 100 == 0) {
-                Log.debug(com.wsteam.wandscape.foundation.log.LogCategory.BOOTSTRAP, "engine", "engineTick=#{} mcTick=#{} — entities={} tasks_in_pool={} pendingAsync={}",
-                        engineTickCount, mcTickCount,
-                        world.getNextEntityId() - 1,
-                        world.taskPool != null ? world.taskPool.size() : 0,
-                        world.hasPendingAsyncOps() ? 1 : 0);
-            }
-        } finally {
-            com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.end(spanTotal);
-            var ow = event.getServer().overworld();
-            long time = ow != null ? ow.getGameTime() : 0;
-            com.wsteam.wandscape.foundation.util.TickProfiler.INSTANCE.flushTick(time);
+        // ③ Task runtime tick (executors + ECS world)
+        engineTickCount++;
+        rt.tick(event.getServer().overworld());
+
+        // Heartbeat every ~5 seconds (100 MC ticks)
+        if (mcTickCount % 100 == 0) {
+            Log.debug(com.wsteam.wandscape.foundation.log.LogCategory.BOOTSTRAP, "engine", "engineTick=#{} mcTick=#{} — entities={} tasks_in_pool={} pendingAsync={}",
+                    engineTickCount, mcTickCount,
+                    world.getNextEntityId() - 1,
+                    world.taskPool != null ? world.taskPool.size() : 0,
+                    world.hasPendingAsyncOps() ? 1 : 0);
         }
     }
 
     @SubscribeEvent
     public void onDatapackSync(net.neoforged.neoforge.event.OnDatapackSyncEvent event) {
+        // /reload 换了配方表就重建合成树并重推解锁；玩家加入时配方表没换，这一步只是几次哈希查找
+        ProductionRecipeManager.resyncTree(event.getPlayerList().getServer());
+
         var rawJsons = configLoader.getRawJsons();
         List<String> jsonList = new java.util.ArrayList<>();
         for (var json : rawJsons.values()) {
@@ -1298,9 +884,9 @@ public class Wandscape {
                         configIndex, chunkIndex, totalChunks, totalConfigs,
                         java.util.Arrays.copyOfRange(compressed, off, off + len));
                 if (event.getPlayer() != null) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(event.getPlayer(), pkt);
+                    Net.toPlayer(event.getPlayer(), pkt);
                 } else {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToAllPlayers(pkt);
+                    Net.toAll(pkt);
                 }
                 chunkIndex++;
                 totalChunksSent++;
@@ -1349,9 +935,9 @@ public class Wandscape {
                             fileIndex, chunkIndex, totalChunks, filesToSync.size(),
                             java.util.Arrays.copyOfRange(compressed, off, off + len));
                     if (event.getPlayer() != null) {
-                        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(event.getPlayer(), pkt);
+                        Net.toPlayer(event.getPlayer(), pkt);
                     } else {
-                        net.neoforged.neoforge.network.PacketDistributor.sendToAllPlayers(pkt);
+                        Net.toAll(pkt);
                     }
                     chunkIndex++;
                     syncChunks++;

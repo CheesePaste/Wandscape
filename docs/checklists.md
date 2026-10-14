@@ -63,15 +63,52 @@
 
 ## 三、发版与发布清单（Release Checklist）
 
+版本号规范：**`<版本>-<游戏版本>`**，游戏版本去掉点号（1.21.1 → `-1211`，1.20.1 → `-1201`）。
+例：`mod_version=2.1.2-1211` → jar `wandscape-2.1.2-1211.jar`、tag `v2.1.2-1211`。
+双线并行后两版内容不同步，游戏版本必须焊进版本号，否则玩家在 CurseForge/Modrinth 上会装错线。
+
 发版时按顺序执行：
 
-1. [ ] 更新 `gradle.properties` 中的 `mod_version` 为新版本号。
+1. [ ] 更新 `gradle.properties` 中的 `mod_version` 为新版本号（含游戏版本后缀）。
 2. [ ] 清理 `build/libs/` 下旧构建 jar。
 3. [ ] 运行 `./gradlew build` 确认全量编译通过。
-4. [ ] 提交发版 commit（格式：`chore: mod_version X.Y.Z — 发布说明`）。
-5. [ ] 打 Git 标签 `git tag vX.Y.Z`。
-6. [ ] 推送分支与标签 `git push origin main --tags`。
+4. [ ] 提交发版 commit（格式：`chore: mod_version <版本>-<游戏版本> — 发布说明`）。
+5. [ ] 打 Git 标签 `git tag v<版本>-<游戏版本>`。
+6. [ ] 推送分支与标签（分支名 = 游戏版本：主线 `1.21.1`、副分支 `1.20.1-forge`）：
+   ```bash
+   git push origin 1.21.1 --tags
+   ```
 7. [ ] 使用 GitHub CLI 发布 Release 并上传构建产物：
    ```bash
-   gh release create vX.Y.Z build/libs/wandscape-X.Y.Z.jar --title "Wandscape X.Y.Z" --notes-file RELEASE_NOTES.md
+   gh release create "v<版本>-<游戏版本>" "build/libs/wandscape-<版本>-<游戏版本>.jar" \
+     --title "Wandscape <版本>-<游戏版本>" --notes-file RELEASE_NOTES.md
    ```
+8. [ ] CurseForge / Modrinth 的 Game Version 标签按线选（1.21.1 或 1.20.1），文件名保持同一格式。
+9. [ ] **不兼容提示**：本次发版若含**破坏存档兼容**的改动（数据格式断档、SavedData 迁移链缺口、
+   已放置建筑/道路/殖民地的既有数据无法解析），release 正文（`RELEASE_NOTES.md`）**必须**有一段
+   醒目的不兼容说明：说清楚哪种世界会受影响、需要开新档还是有部分数据会丢。
+   **部署默认保档**：常规上线**不动世界**（只删模组的 `config/*.toml` 让新默认值生效）；
+   只有本项判定为不兼容、或用户明确要求时才删档，且删前先备份世界。别把「不兼容时要提示」误读成「默认删档」。
+10. [ ] **CurseForge / Modrinth 描述是本地文件，不入库**：`curseforge-description.md` 与
+    `modrinth-description.md` 都在 `.gitignore` 里（那是平台发布文案，避免与 GitHub release notes 双源维护）。
+    用户要求「更新 curseforge 描述」时，**改完文件即算完成**，不需要 `git add` / `commit`；发布 GitHub release 时
+    工作树可能仍是 clean 的，别因为「没改动可提交」而困惑。GitHub release notes 另写（发布时临时生成，不入库）。
+
+**关于不兼容的口径**（硬规则 7）：项目**不维护新旧两套格式并存的兼容层** —— 断档是允许的选择，
+但代价是"发布时说清楚"，不是"代码里长期养一个兼容分支"。所以发版前先问一句：
+这次改动有没有让旧档读不出来？有就写进正文，没有就跳过第 9 步。
+
+---
+
+## 四、遗留待办（性能 · 工具 · 待验证）
+
+> 2026-10-04 从已删的性能考察文档（`docs/plan/server-tick-hotspots.md`、`docs/plan/large-building-render-perf.md`、`docs/plan/earlygame-building-materials.md`）收拢，**它们是这些未完成项的唯一留存**。
+
+- [ ] **C12 对象模型去装箱**：`List<BlockOffset>` → `int[]`、`List<Integer>` → `short[]`；`blockMapping()`（`BuildingConfig.java:209`，58 万条 String 键 HashMap，被 `BuildCompleteListener.java:189` / `BuildingRepairHandler.java:43` / `EnqueueHelper.java:448` 调用）要么删、要么改 int 键。收益：常驻堆 −30 MB 级，并消掉一个约 100 MB 的瞬时峰值。
+- [ ] **C13 `rawJsons` 不再常驻 Gson `JsonElement` 树**（`BuildingConfigLoader.java:289`）；网络同步直接走序列化字节（`Wandscape.java:905` 现在是先 `json.toString()` 再压）。影响 `getRawJsons()` 的全部消费者。**量级是估算不是实测**：单三元组约 270 B、58 万条 ⇒ 150–200 MB。
+- [ ] **A5 `warmAll()` / `stableName()`**：当初按决策未做（预设超大建筑优化到位后不再是问题）。注：`stableName()` 每次重建约 15 MB 字符串，与建筑大小无关。
+- [ ] **`block_nbt` 是下一个压缩目标**：现为最大单项（magic_academy 159 KB / 1087 条逐条 gzip 的 base64 NBT）。
+- [ ] **`extract_buildings.py:97` 售价取整 bug**：写成 `-(-int(cost * (1.0 + profit_rate)))`，注释说 ceil，但对正数实际是 **floor**（Python `int()` 向零截断）；游戏侧 `ShopStockManager:258` 用的是真 `Math.ceil`。**会让商店收入系统性偏低**，低档商品最明显（1 元素商品被工具记成 2），修法一行：换 `math.ceil`。
+- [ ] **清场（C1）世界状态一致性未验证**：清场后盒内方块集合与仓库回收量是否与改前逐格一致。建议小建筑先做 A/B：提交 → 比较「清场后盒内非 pattern 格是否全为空气」与「回收进仓库的物品数量」，再用大建筑复跑 spark 看单帧尖峰是否消失。
+- [ ] **批量跳过尖峰从未实测**：`TaskExecutionSystem` 4a 的「已是目标方块就 skip」路径，外推 2–7 s 单帧（666 万次 `blockOps.getBlock()`）。C1 预期已消掉它，但没有实测数据。
+- [ ] **SavedData 任务参数序列化残留**：`BuildingSavedData:674` 把每个 WorkItem 的 params 用 Gson 序列化进 NBT；C1 已把 340 MB 级压到 25 MB 级。彻底消掉要让 params 不再携带 pattern（蓝图按 building_type 自查配置），但那违反「蓝图不 import MC」的纯逻辑边界，暂不做。

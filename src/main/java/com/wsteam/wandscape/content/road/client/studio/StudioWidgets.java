@@ -1,4 +1,6 @@
 package com.wsteam.wandscape.content.road.client.studio;
+import com.wsteam.wandscape.content.task.component.Position;
+import com.wsteam.wandscape.foundation.ui.I18n;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -297,11 +299,10 @@ public final class StudioWidgets {
         }
 
         // 1. Flush previous panel draw calls so text does not draw over dropdown
-        g.nextStratum();
 
         var poseStack = g.pose();
         poseStack.pushMatrix();
-        g.nextStratum();
+        poseStack.translate(0, 0);
 
         // 2. Opaque solid background & bright gold border
         g.fill(x, y, x + w, y + dropH, StudioColors.DROPDOWN_BG);
@@ -341,7 +342,6 @@ public final class StudioWidgets {
             g.fill(x + w - sbW - 2, thumbY, x + w - 2, thumbY + thumbH, StudioColors.BORDER_GOLD_BRIGHT);
         }
 
-        g.nextStratum();
         poseStack.popMatrix();
 
         if (mouseClicked && (System.currentTimeMillis() - comboOpenTime > 50)
@@ -570,19 +570,22 @@ public final class StudioWidgets {
             int clearW = font.width("×") + 10;
             int clearX = x + w - clearW;
             boolean clearHov = isHovered(clearX, y, clearW, rowH);
-            g.fill(clearX, y, clearX + clearW, y + rowH, clearHov ? StudioColors.BUTTON_RED_HOVER : StudioColors.BUTTON_RED);
+            g.fill(clearX, y, clearX + clearW, y + rowH,
+                    clearHov ? StudioColors.BUTTON_RED_HOVER : StudioColors.BUTTON_RED);
             g.text(font, "×", clearX + 5, y + 4, StudioColors.TEXT_WARM);
             if (clearHov && mouseClicked) result = 1;
             y += rowH;
         } else {
-            g.text(font, "  [未设置]", x + 4, y + 2, StudioColors.TEXT_DISABLED);
+            g.text(font, I18n.name("gui.wandscape.roadstudio.pos_unset", "  [未设置]").getString(),
+                    x + 4, y + 2, StudioColors.TEXT_DISABLED);
             y += LINE_H + 2;
 
             int capH = 20;
             boolean capHov = isHovered(x, y, w, capH);
-            g.fill(x, y, x + w, y + capH, capHov ? StudioColors.BUTTON_HOVER : StudioColors.BUTTON_NORMAL);
+            g.fill(x, y, x + w, y + capH,
+                    capHov ? StudioColors.BUTTON_HOVER : StudioColors.BUTTON_NORMAL);
             drawBorder(x, y, w, capH, capHov ? StudioColors.BORDER_GOLD_BRIGHT : StudioColors.BORDER_GOLD);
-            String capLabel = "捕捉脚下位点";
+            String capLabel = I18n.name("gui.wandscape.roadstudio.capture_feet_pos", "捕捉脚下位点").getString();
             int ctw = font.width(capLabel);
             g.text(font, capLabel, x + (w - ctw) / 2, y + 4,
                     capHov ? StudioColors.TEXT_GOLD : StudioColors.TEXT_WARM);
@@ -654,7 +657,8 @@ public final class StudioWidgets {
         int thumbY = y + (int)(scrollRatio * (h - thumbH));
 
         boolean thumbHov = mouseX >= x && mouseX < x + barW && mouseY >= thumbY && mouseY < thumbY + thumbH;
-        g.fill(x, thumbY, x + barW, thumbY + thumbH, thumbHov ? StudioColors.SCROLLBAR_THUMB_HOVER : StudioColors.SCROLLBAR_THUMB);
+        g.fill(x, thumbY, x + barW, thumbY + thumbH,
+                thumbHov ? StudioColors.SCROLLBAR_THUMB_HOVER : StudioColors.SCROLLBAR_THUMB);
 
         return scrollOffset;
     }

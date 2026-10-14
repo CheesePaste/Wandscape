@@ -1,8 +1,11 @@
 package com.wsteam.wandscape.content.building.network;
 
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
+
 import com.wsteam.wandscape.content.building.internal.ShopStockManager;
 import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
 import com.wsteam.wandscape.content.building.internal.BuildingSavedData;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -10,7 +13,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Map;
 import java.util.UUID;
@@ -36,9 +38,11 @@ public record ShopMaxStockPacket(UUID buildingId, BlockPos buildingPos,
     public static void handleServer(ShopMaxStockPacket packet, ServerPlayer player) {
         ShopStockManager manager = ShopStockManager.getActive();
         if (manager == null) return;
-        // 完全平行隔离：只能调自己小镇商店的最大库存。
-        if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(packet.colonyId(), player)) {
-            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "商店");
+        // 档位：改商店最大库存是经营配置（MANAGER）；开商店面板本身只要 MEMBER。
+        if (packet.colonyId() != null
+                && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                        .hasRole(player, packet.colonyId(), ColonyRole.MANAGER)) {
+            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "shop", "商店");
             return;
         }
 
@@ -48,9 +52,9 @@ public record ShopMaxStockPacket(UUID buildingId, BlockPos buildingPos,
         Map<String, Integer> stock = manager.getStock(packet.buildingId);
         Map<String, Integer> maxStocks = manager.getAllMaxStocks(packet.buildingId);
         String creator = resolveCreator(packet.buildingPos, player.level());
-        var refresh = new ShopOpenPacket(packet.buildingPos, packet.colonyId,
+        var refresh = ShopOpenPacket.of(packet.buildingPos, packet.colonyId,
                 packet.buildingId, creator, stock, maxStocks);
-        PacketDistributor.sendToPlayer(player, refresh);
+        Net.toPlayer(player, refresh);
     }
 
     /** Resolve the shop building's config creator (for the bottom-left label). */

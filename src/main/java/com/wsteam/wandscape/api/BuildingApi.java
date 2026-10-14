@@ -44,11 +44,13 @@ public interface BuildingApi {
 
     /**
      * Undo an under-construction (not yet completed) building. Returns true when
-     * the building was cancelled. If construction has started the built parts are
-     * demolished and the full material cost is refunded to the colony warehouse;
-     * if construction has not started the pending building is removed outright
-     * (nothing was consumed, so nothing is refunded). Completed buildings cannot
-     * be cancelled.
+     * the building was cancelled. Nothing is refunded before construction actually
+     * charges the warehouse: materials are deducted in one bulk commit at
+     * construction start, and only what that commit charged can be returned. Once
+     * charged, the parts not yet built are refunded and the built parts are
+     * demolished without salvage (their materials stay consumed). A building whose
+     * construction never charged anything (never started, or first-build free) is
+     * removed with no refund at all. Completed buildings cannot be cancelled.
      */
     boolean cancelBuilding(UUID buildingId);
 
@@ -113,7 +115,7 @@ public interface BuildingApi {
     /**
      * 带归属 + 清盒开关的放置：同 {@link #placeBuilding(BlockPos, String, int, java.util.UUID)}，
      * 额外决定建造是否清掉包围盒内方块（{@code clearBox}）。true=整盒清（默认，等价 pre-overlap
-     * 行为）；false=纯 pattern 放置（允许叠放/嵌套）。修复/拆除不受此参数影响。
+     * 行为）；false=纯 pattern 放置（允许叠放/嵌套）。复原/拆除不受此参数影响。
      */
     PlacementResult placeBuilding(BlockPos anchor, String buildingTypeId, int rotationSteps,
                                   @javax.annotation.Nullable java.util.UUID ownerColony,

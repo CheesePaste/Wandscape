@@ -30,7 +30,7 @@ public record TownHallTouristSpawnPacket(UUID colonyId, boolean enabled) impleme
         if (packet.colonyId == null) return;
         // 完全平行隔离：只能改自己小镇的游客生成开关。
         if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(packet.colonyId, player)) {
-            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "小镇");
+            com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(player, "town", "小镇");
             return;
         }
         player.level().getServer().execute(() -> {

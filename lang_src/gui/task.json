@@ -52,12 +52,16 @@
     "en_us": "Backlog"
   },
   "gui.wandscape.task.cat.repair": {
-    "zh_cn": "维修",
-    "en_us": "Repair"
+    "zh_cn": "复原",
+    "en_us": "Restore"
   },
   "gui.wandscape.task.close": {
     "zh_cn": "返回鸟瞰 (ESC)",
     "en_us": "Back to overview (ESC)"
+  },
+  "gui.wandscape.task.death_cause.unknown": {
+    "zh_cn": "未知原因",
+    "en_us": "Unknown causes"
   },
   "gui.wandscape.task.default_mage": {
     "zh_cn": "法师",
@@ -80,8 +84,8 @@
     "en_us": "Loop running: an element node has posted a node:gather task and mages are gathering."
   },
   "gui.wandscape.task.deps.loop_blocked": {
-    "zh_cn": "采集阻塞: 当前殖民地缺少对应元素节点建筑，或所有法师均忙碌中。",
-    "en_us": "Gathering blocked: the colony has no matching element node, or every mage is busy."
+    "zh_cn": "采集阻塞: 当前小镇缺少对应元素节点建筑，或所有法师均忙碌中。",
+    "en_us": "Gathering blocked: the town has no matching element node, or every mage is busy."
   },
   "gui.wandscape.task.deps.loop_ready": {
     "zh_cn": "物资已就绪: 所需元素已全部齐备，排队就绪即可自动开工。",
@@ -139,6 +143,26 @@
     "zh_cn": "工坊: %s | 产物: %s × %s | 状态: %s",
     "en_us": "Workshop: %s | Output: %s × %s | Status: %s"
   },
+  "gui.wandscape.task.dim.overworld": {
+    "zh_cn": "主世界",
+    "en_us": "Overworld"
+  },
+  "gui.wandscape.task.dim.the_end": {
+    "zh_cn": "末地",
+    "en_us": "The End"
+  },
+  "gui.wandscape.task.dim.the_nether": {
+    "zh_cn": "下界",
+    "en_us": "The Nether"
+  },
+  "gui.wandscape.task.empty.alive_mages": {
+    "zh_cn": "当前小镇暂无在世法师",
+    "en_us": "No living mages in this colony"
+  },
+  "gui.wandscape.task.empty.dead_mages": {
+    "zh_cn": "当前小镇暂无阵亡法师",
+    "en_us": "No deceased mages in this colony"
+  },
   "gui.wandscape.task.empty.mages": {
     "zh_cn": "当前小镇暂无法师",
     "en_us": "This town has no mages yet"
@@ -193,19 +217,35 @@
   },
   "gui.wandscape.task.group.magic_workshop": {
     "zh_cn": "魔法工坊",
-    "en_us": "Magic workshop"
+    "en_us": "Magic Workshop"
   },
   "gui.wandscape.task.group.node": {
     "zh_cn": "元素节点",
     "en_us": "Element node"
   },
   "gui.wandscape.task.group.workstation": {
-    "zh_cn": "工作站",
-    "en_us": "Workstation"
+    "zh_cn": "物品工坊",
+    "en_us": "Item Workshop"
   },
   "gui.wandscape.task.mage.attrs": {
     "zh_cn": "法强:%s  工速:%s  护甲:%s",
     "en_us": "Power:%s  Work:%s  Armor:%s"
+  },
+  "gui.wandscape.task.mage.death_cause": {
+    "zh_cn": "死因: %s",
+    "en_us": "Cause: %s"
+  },
+  "gui.wandscape.task.mage.death_pos": {
+    "zh_cn": "地点: %s (%s, %s, %s)",
+    "en_us": "Location: %s (%s, %s, %s)"
+  },
+  "gui.wandscape.task.mage.filter.alive": {
+    "zh_cn": "在世",
+    "en_us": "Alive"
+  },
+  "gui.wandscape.task.mage.filter.dead": {
+    "zh_cn": "已阵亡",
+    "en_us": "Deceased"
   },
   "gui.wandscape.task.mage.follow": {
     "zh_cn": "跟随",
@@ -231,6 +271,10 @@
     "zh_cn": "施法中: %s",
     "en_us": "Casting: %s"
   },
+  "gui.wandscape.task.mage_state.dead": {
+    "zh_cn": "已阵亡",
+    "en_us": "Deceased"
+  },
   "gui.wandscape.task.mage_state.following": {
     "zh_cn": "跟随中",
     "en_us": "Following"
@@ -243,9 +287,9 @@
     "zh_cn": "前往工作中",
     "en_us": "Heading to work"
   },
-  "gui.wandscape.task.mage_state.resting": {
-    "zh_cn": "回屋休息中",
-    "en_us": "Resting at home"
+  "gui.wandscape.task.metrics.mages": {
+    "zh_cn": "在世: %s  |  空闲: %s  |  阵亡待复活: %s",
+    "en_us": "Alive: %s  |  Idle: %s  |  Deceased: %s"
   },
   "gui.wandscape.task.metrics.production": {
     "zh_cn": "工坊建筑: %s  |  制作中: %s  |  排队: %s  |  缺元素: %s",
@@ -291,6 +335,14 @@
     "zh_cn": "来源: %s",
     "en_us": "Source: %s"
   },
+  "gui.wandscape.task.prod.unknown_item": {
+    "zh_cn": "未知生产项",
+    "en_us": "Unknown item"
+  },
+  "gui.wandscape.task.source.auto": {
+    "zh_cn": "自动化供应链补料",
+    "en_us": "Auto supply"
+  },
   "gui.wandscape.task.source.manual": {
     "zh_cn": "工坊手动排队",
     "en_us": "Queued by hand"
@@ -298,6 +350,10 @@
   "gui.wandscape.task.source.manual_production": {
     "zh_cn": "工坊手动排队生产",
     "en_us": "Queued by hand in the workshop"
+  },
+  "gui.wandscape.task.source.running": {
+    "zh_cn": "正在执行中",
+    "en_us": "Running"
   },
   "gui.wandscape.task.status.building_queued": {
     "zh_cn": "建筑队列排队中 (待办阶段)",
@@ -334,6 +390,14 @@
   "gui.wandscape.task.tab.tasks": {
     "zh_cn": "任务大厅 (%s)",
     "en_us": "Tasks (%s)"
+  },
+  "gui.wandscape.task.title.building": {
+    "zh_cn": "%s 任务",
+    "en_us": "%s task"
+  },
+  "gui.wandscape.task.title.unknown": {
+    "zh_cn": "未知任务 #%s",
+    "en_us": "Unknown task #%s"
   },
   "gui.wandscape.task.worker_tag": {
     "zh_cn": "[小镇工人]",

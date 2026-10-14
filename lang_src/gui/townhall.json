@@ -1,20 +1,4 @@
 {
-  "gui.wandscape.townhall.exp_eq": {
-    "zh_cn": "游客等级 = 魔法小镇等级 → 200 经验",
-    "en_us": "Tourist level = town level → 200 XP"
-  },
-  "gui.wandscape.townhall.exp_gt": {
-    "zh_cn": "游客等级 > 魔法小镇等级 → 500 经验",
-    "en_us": "Tourist level > town level → 500 XP"
-  },
-  "gui.wandscape.townhall.exp_lt": {
-    "zh_cn": "游客等级 < 魔法小镇等级 → 0 经验",
-    "en_us": "Tourist level < town level → 0 XP"
-  },
-  "gui.wandscape.townhall.exp_source": {
-    "zh_cn": "经验来源（游客三条需求全满时）：",
-    "en_us": "Experience source (when a tourist's three bars are full):"
-  },
   "gui.wandscape.townhall.founder": {
     "zh_cn": "创建者：%s",
     "en_us": "Founder: %s"
@@ -30,10 +14,6 @@
   "gui.wandscape.townhall.name_hint": {
     "zh_cn": "魔法小镇名称",
     "en_us": "Town name"
-  },
-  "gui.wandscape.townhall.naming_style": {
-    "zh_cn": "命名风格",
-    "en_us": "Naming Style"
   },
   "gui.wandscape.townhall.revive": {
     "zh_cn": "复活法师",
@@ -61,23 +41,11 @@
   },
   "gui.wandscape.townhall.revive_still_alive": {
     "zh_cn": "尚有法师存活，保底复活只在全员阵亡时可用",
-    "en_us": "Wizards are still alive; the fallback revive only works when the colony is wiped out"
+    "en_us": "Wizards are still alive; the fallback revive only works when the town is wiped out"
   },
-  "gui.wandscape.townhall.spawn_tourists": {
-    "zh_cn": "生成游客",
-    "en_us": "Tourists"
-  },
-  "gui.wandscape.townhall.style_chinese": {
-    "zh_cn": "中文",
-    "en_us": "Chinese"
-  },
-  "gui.wandscape.townhall.style_english": {
-    "zh_cn": "英文",
-    "en_us": "English"
-  },
-  "gui.wandscape.townhall.style_fantasy": {
-    "zh_cn": "西幻",
-    "en_us": "Fantasy"
+  "gui.wandscape.townhall.revive_tooltip": {
+    "zh_cn": "团灭时复活一名法师，未团灭请前往祭坛复活",
+    "en_us": "Revives one wizard when the whole town is wiped out; otherwise go to the altar to revive"
   },
   "gui.wandscape.townhall.title": {
     "zh_cn": "市政厅",

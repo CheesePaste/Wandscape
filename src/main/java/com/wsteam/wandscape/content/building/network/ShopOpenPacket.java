@@ -1,5 +1,7 @@
 package com.wsteam.wandscape.content.building.network;
 
+import com.wsteam.wandscape.content.production.ProductionRecipeManager;
+import com.wsteam.wandscape.foundation.networking.ClientPayloadDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -8,18 +10,20 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 import static com.wsteam.wandscape.Wandscape.MODID;
 /**
  * Server→client packet: opens the Shop GUI with current stock, max stock per good,
- * and building context.
+ * the goods whose synthesize recipe is still locked, and building context.
  */
 public record ShopOpenPacket(BlockPos buildingPos, UUID colonyId, UUID buildingId,
                               String creator,
-                              Map<String, Integer> stock, Map<String, Integer> maxStocks)
+                              Map<String, Integer> stock, Map<String, Integer> maxStocks,
+                              Set<String> lockedGoods)
         implements CustomPacketPayload {
 
     public static final Type<ShopOpenPacket> TYPE =
@@ -31,13 +35,25 @@ public record ShopOpenPacket(BlockPos buildingPos, UUID colonyId, UUID buildingI
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
-    // Client handler
-    private static Consumer<ShopOpenPacket> clientHandler;
+    /**
+     * Builds the packet, resolving which goods the colony cannot produce yet
+     * (synthesize recipe exists but is still locked). The client only renders the hint;
+     * gating itself stays server-side.
+     */
+    public static ShopOpenPacket of(BlockPos buildingPos, UUID colonyId, UUID buildingId, String creator,
+                                    Map<String, Integer> stock, Map<String, Integer> maxStocks) {
+        Set<String> locked = new LinkedHashSet<>();
+        for (String itemId : maxStocks.keySet()) {
+            if (ProductionRecipeManager.isSynthesizeRecipeLocked(colonyId, itemId)) locked.add(itemId);
+        }
+        return new ShopOpenPacket(buildingPos, colonyId, buildingId, creator, stock, maxStocks, locked);
+    }
 
-    public static void setClientHandler(Consumer<ShopOpenPacket> handler) { clientHandler = handler; }
+    // Client handler
+
 
     public static void handleClient(ShopOpenPacket packet) {
-        if (clientHandler != null) clientHandler.accept(packet);
+        ClientPayloadDispatcher.dispatch(packet);
     }
 
     // ── StreamCodec helpers ──
@@ -58,6 +74,13 @@ public record ShopOpenPacket(BlockPos buildingPos, UUID colonyId, UUID buildingI
             maxTag.putInt(entry.getKey(), entry.getValue());
         }
         tag.put("max", maxTag);
+        CompoundTag lockedTag = new CompoundTag();
+        if (pkt.lockedGoods != null) {
+            for (String itemId : pkt.lockedGoods) {
+                lockedTag.putBoolean(itemId, true);
+            }
+        }
+        tag.put("locked", lockedTag);
         buf.writeNbt(tag);
     }
 
@@ -65,7 +88,7 @@ public record ShopOpenPacket(BlockPos buildingPos, UUID colonyId, UUID buildingI
         CompoundTag tag = buf.readNbt();
         if (tag == null) {
             return new ShopOpenPacket(BlockPos.ZERO, new UUID(0, 0),
-                    new UUID(0, 0), "", Map.of(), Map.of());
+                    new UUID(0, 0), "", Map.of(), Map.of(), Set.of());
         }
         Map<String, Integer> stock = new HashMap<>();
         CompoundTag stockTag = tag.getCompoundOrEmpty("stock");
@@ -77,12 +100,18 @@ public record ShopOpenPacket(BlockPos buildingPos, UUID colonyId, UUID buildingI
         for (String key : maxTag.keySet()) {
             maxStocks.put(key, maxTag.getIntOr(key, 0));
         }
+        Set<String> lockedGoods = new LinkedHashSet<>();
+        CompoundTag lockedTag = tag.getCompoundOrEmpty("locked");
+        for (String key : lockedTag.keySet()) {
+            lockedGoods.add(key);
+        }
         return new ShopOpenPacket(
                 BlockPos.of(tag.getLongOr("pos", 0L)),
                 tag.read("colony", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
                 tag.read("building", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
                 tag.getStringOr("creator", ""),
                 stock,
-                maxStocks);
+                maxStocks,
+                lockedGoods);
     }
 }

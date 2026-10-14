@@ -37,7 +37,11 @@ public class Slider extends AbstractWidget {
     }
 
     public void setValue(int value) {
+        int old = this.value;
         this.value = Math.clamp(value, minValue, maxValue);
+        if (this.value != old && onValueChanged != null) {
+            onValueChanged.accept(this.value);
+        }
     }
 
     public void setMax(int newMax) {
@@ -65,57 +69,73 @@ public class Slider extends AbstractWidget {
         if (!visible) return;
 
         var font = Minecraft.getInstance().font;
+        int trackX = getX();
         int trackY = getY() + LABEL_H + 2;
+        int trackW = width;
+        int trackH = TRACK_H;
 
         // Value label centered above track
         g.centeredText(font, String.valueOf(value),
-                getX() + width / 2, getY(), MedievalColors.TEXT_WARM_WHITE);
+                trackX + trackW / 2, getY(), isMouseOver(mouseX, mouseY) ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE);
 
-        // Track — dark blue-black
-        g.fill(getX(), trackY, getX() + width, trackY + TRACK_H, MedievalColors.SLIDER_TRACK);
+        // Track outline / inset border
+        g.fill(trackX - 1, trackY - 1, trackX + trackW + 1, trackY + trackH + 1, 0xFF262E3E);
 
-        // Fill — pure blue, proportional to value
+        // Track — dark background
+        g.fill(trackX, trackY, trackX + trackW, trackY + trackH, MedievalColors.SLIDER_TRACK);
+
+        // Fill — blue progress proportional to value
         double ratio = maxValue > minValue
                 ? (double) (value - minValue) / (maxValue - minValue) : 0;
-        int fillW = (int) (width * ratio);
+        int fillW = (int) Math.round(trackW * ratio);
         if (fillW > 0) {
-            g.fill(getX(), trackY, getX() + fillW, trackY + TRACK_H, MedievalColors.SLIDER_FILL);
+            g.fill(trackX, trackY, trackX + fillW, trackY + trackH, MedievalColors.SLIDER_FILL);
         }
+
+        // Prominent draggable thumb / handle
+        int thumbW = 8;
+        int thumbH = trackH + 4; // 12px tall, extends 2px above and below track
+        int thumbX = trackX + (int) Math.round((trackW - thumbW) * ratio);
+        int thumbY = trackY - 2;
+
+        boolean hovered = isMouseOver(mouseX, mouseY);
+        int borderColor = hovered ? MedievalColors.BORDER_GOLD_BRIGHT : MedievalColors.BORDER_GOLD;
+        int bodyColor = hovered ? 0xFF2B3347 : 0xFF181C28;
+        int ridgeColor = hovered ? 0xFFFFE082 : MedievalColors.ACCENT_GOLD;
+
+        // Thumb outer border
+        g.fill(thumbX, thumbY, thumbX + thumbW, thumbY + thumbH, borderColor);
+        // Thumb body
+        g.fill(thumbX + 1, thumbY + 1, thumbX + thumbW - 1, thumbY + thumbH - 1, bodyColor);
+        // Vertical center grip ridge
+        g.fill(thumbX + thumbW / 2, thumbY + 2, thumbX + thumbW / 2 + 1, thumbY + thumbH - 2, ridgeColor);
     }
 
     // ── input ──
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
-        if (!visible || !active || button != 0) return false;
-        if (isMouseOver(mouseX, mouseY)) {
-            updateValueFromMouse(mouseX);
+        if (!visible || !active || event.button() != 0) return false;
+        if (isMouseOver(event.x(), event.y())) {
+            updateValueFromMouse(event.x());
             return true;
         }
         return false;
     }
 
     @Override
-    protected void onDrag(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        updateValueFromMouse(mouseX);
+    protected void onDrag(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        updateValueFromMouse(event.x());
     }
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        int keyCode = event.key();
-        int scanCode = event.scancode();
-        int modifiers = event.modifiers();
-        if (keyCode == 263) { // left arrow
+        if (event.key() == 263) { // left arrow
             setValue(value - 1);
             if (onValueChanged != null) onValueChanged.accept(value);
             return true;
         }
-        if (keyCode == 262) { // right arrow
+        if (event.key() == 262) { // right arrow
             setValue(value + 1);
             if (onValueChanged != null) onValueChanged.accept(value);
             return true;

@@ -1,10 +1,11 @@
 package com.wsteam.wandscape.content.building.client;
 
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.content.building.network.TavernRecruitPacket;
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import com.wsteam.wandscape.content.npc.data.MageResume;
+import com.wsteam.wandscape.foundation.networking.Net;
+import com.wsteam.wandscape.foundation.registry.WandscapeConstants;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
@@ -222,9 +223,9 @@ public class TavernScreen extends MedievalScreen {
                     cx, ly + 50, MedievalColors.TEXT_MUTED);
             String[] hintLines = I18n.name("gui.wandscape.tavern.resume_hint",
                     "满条法师游客离城时\n会在此留下求职简历").getString().split("\n", 2);
-            g.centeredText(font, hintLines[0], cx, ly + 68, MedievalColors.TEXT_DIM);
+            g.text(font, hintLines[0], cx - font.width(hintLines[0]) / 2, ly + 68, MedievalColors.TEXT_DIM);
             if (hintLines.length > 1) {
-                g.centeredText(font, hintLines[1], cx, ly + 80, MedievalColors.TEXT_DIM);
+                g.text(font, hintLines[1], cx - font.width(hintLines[1]) / 2, ly + 80, MedievalColors.TEXT_DIM);
             }
         } else {
             int cardH = 26;
@@ -237,16 +238,16 @@ public class TavernScreen extends MedievalScreen {
 
                 // Card background & borders
                 if (isSel) {
-                    g.fill(lx + 3, cy, lx + lw - 3, cy + cardH, 0x66C8A040);
+                    g.fill(lx + 3, cy, lx + lw - 3, cy + cardH, 0x66283550);
                     drawGlowBorder(g, lx + 3, cy, lw - 6, cardH, MedievalColors.BORDER_GOLD);
                     // Gold vertical indicator
                     g.fill(lx + 4, cy + 2, lx + 6, cy + cardH - 2, MedievalColors.ACCENT_GOLD);
                 } else if (isHov) {
-                    g.fill(lx + 3, cy, lx + lw - 3, cy + cardH, 0x33C8A040);
-                    g.fill(lx + 3, cy, lx + lw - 3, cy + 1, MedievalColors.BORDER_GOLD_DARK);
-                    g.fill(lx + 3, cy + cardH - 1, lx + lw - 3, cy + cardH, MedievalColors.BORDER_GOLD_DARK);
+                    g.fill(lx + 3, cy, lx + lw - 3, cy + cardH, 0x33364560);
+                    g.fill(lx + 3, cy, lx + lw - 3, cy + 1, MedievalColors.CARD_BORDER);
+                    g.fill(lx + 3, cy + cardH - 1, lx + lw - 3, cy + cardH, MedievalColors.CARD_BORDER);
                 } else {
-                    g.fill(lx + 3, cy, lx + lw - 3, cy + cardH, 0x22000000);
+                    g.fill(lx + 3, cy, lx + lw - 3, cy + cardH, 0x22121724);
                 }
 
                 // Card text
@@ -280,7 +281,7 @@ public class TavernScreen extends MedievalScreen {
             int py = ry + 6;
             int pw = 52;
             int ph = 64;
-            g.fill(px, py, px + pw, py + ph, MedievalColors.PARCHMENT_DEEPEST);
+            g.fill(px, py, px + pw, py + ph, 0xDD0D1018);
             drawGlowBorder(g, px, py, pw, ph, MedievalColors.BORDER_GOLD);
             if (previewNpc != null) {
                 InventoryScreen.extractEntityInInventoryFollowsMouse(
@@ -343,28 +344,19 @@ public class TavernScreen extends MedievalScreen {
         drawInsetField(g, bx, by, bw, bh);
         drawGlowBorder(g, bx, by, bw, bh, MedievalColors.BORDER_GOLD);
 
-        if (recruitCount == 0) {
-            g.centeredText(font, I18n.name("gui.wandscape.tavern.first_free", "首次招募免费").getString(),
-                    cx, by + 14, MedievalColors.SUCCESS_GREEN);
-            g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_arrive",
-                    "招募后法师将即刻抵达酒馆并加入小镇").getString(),
-                    cx, by + 32, MedievalColors.TEXT_WARM_WHITE);
-            g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_cost_future",
-                    "（此后每次招募将消耗 6 种元素各 %d）",
-                    com.wsteam.wandscape.Config.TAVERN_RECRUIT_COST_PER_ELEMENT.get()).getString(),
-                    cx, by + 48, MedievalColors.TEXT_DIM);
-        } else {
-            g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_cost_now",
-                    "招募代价：6 种基础元素各 %d",
-                    com.wsteam.wandscape.Config.TAVERN_RECRUIT_COST_PER_ELEMENT.get()).getString(),
-                    cx, by + 14, MedievalColors.TEXT_WARM_WHITE);
-            g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_count",
-                    "已累计招募：%d 位法师", recruitCount).getString(),
-                    cx, by + 32, MedievalColors.ACCENT_GOLD);
-            g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_deduct",
-                    "将自动从小镇仓库中结算扣除所需元素").getString(),
-                    cx, by + 48, MedievalColors.TEXT_DIM);
-        }
+        g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_cost_now",
+                "招募代价：6 种基础元素各 %d",
+                com.wsteam.wandscape.Config.TAVERN_RECRUIT_COST_PER_ELEMENT.get()).getString(),
+                cx, by + 12, MedievalColors.TEXT_WARM_WHITE);
+        g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_arrive",
+                "招募后法师将即刻抵达酒馆并加入小镇").getString(),
+                cx, by + 28, MedievalColors.TEXT_MUTED);
+        g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_deduct",
+                "将自动从小镇仓库中结算扣除所需元素").getString(),
+                cx, by + 44, MedievalColors.TEXT_DIM);
+        g.centeredText(font, I18n.name("gui.wandscape.tavern.recruit_count",
+                "已累计招募：%d 位法师", recruitCount).getString(),
+                cx, by + 60, MedievalColors.ACCENT_GOLD);
     }
 
     private String getSpecialtyTag(MageResume r) {
@@ -381,9 +373,6 @@ public class TavernScreen extends MedievalScreen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
         // Confirm dialog open: base class routes it to the dialog, blocking card clicks behind.
         if (confirmDialog.isOpen()) {
             return super.mouseClicked(event, doubleClick);
@@ -400,7 +389,7 @@ public class TavernScreen extends MedievalScreen {
 
             for (int i = 0; i < mageResumes.size(); i++) {
                 int cy = ly + 20 + i * (cardH + cardGap);
-                if (isInRect(mouseX, mouseY, lx + 3, cy, lw - 6, cardH)) {
+                if (isInRect(event.x(), event.y(), lx + 3, cy, lw - 6, cardH)) {
                     if (selectedIndex != i) {
                         selectedIndex = i;
                         rebuildPreviewNpc();
@@ -418,7 +407,7 @@ public class TavernScreen extends MedievalScreen {
     }
 
     private void onRecruit() {
-        ClientPacketDistributor.sendToServer(new TavernRecruitPacket(buildingPos, "spawn_npc"));
+        Net.toServer(new TavernRecruitPacket(buildingPos, "spawn_npc"));
         Minecraft.getInstance().getSoundManager().play(
                 SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.1f));
         setToast(I18n.name("gui.wandscape.tavern.recruit_published", "已发布招募令，正在派遣法师..."), MedievalColors.SUCCESS_GREEN);
@@ -427,7 +416,7 @@ public class TavernScreen extends MedievalScreen {
     private void onRecruitMage(int index) {
         if (index < 0 || index >= mageResumes.size()) return;
         MageResume r = mageResumes.get(index);
-        ClientPacketDistributor.sendToServer(new TavernRecruitPacket(buildingPos, "recruit_mage:" + index));
+        Net.toServer(new TavernRecruitPacket(buildingPos, "recruit_mage:" + index));
         Minecraft.getInstance().getSoundManager().play(
                 SimpleSoundInstance.forUI(SoundEvents.VILLAGER_YES, 1.0f));
         setToast(I18n.name("gui.wandscape.tavern.hired_success", "已成功聘用法师：%s！", r.touristName()), MedievalColors.SUCCESS_GREEN);
@@ -439,7 +428,7 @@ public class TavernScreen extends MedievalScreen {
         openConfirmDialog(
                 I18n.name("gui.wandscape.tavern.reject_confirm", "确定拒绝 %s 的求职简历？", r.touristName()),
                 () -> {
-                    ClientPacketDistributor.sendToServer(new TavernRecruitPacket(buildingPos, "reject_mage:" + index));
+                    Net.toServer(new TavernRecruitPacket(buildingPos, "reject_mage:" + index));
                     Minecraft.getInstance().getSoundManager().play(
                             SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
                 });

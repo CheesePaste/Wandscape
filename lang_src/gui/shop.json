@@ -6,5 +6,13 @@
   "gui.wandscape.shop.title": {
     "zh_cn": "商店",
     "en_us": "Shop"
+  },
+  "gui.wandscape.shop.recipe_locked": {
+    "zh_cn": "配方未解锁",
+    "en_us": "Locked"
+  },
+  "gui.wandscape.shop.craft_hint": {
+    "zh_cn": "商品可以在物品工坊制作",
+    "en_us": "Goods can be crafted at the item workshop"
   }
 }

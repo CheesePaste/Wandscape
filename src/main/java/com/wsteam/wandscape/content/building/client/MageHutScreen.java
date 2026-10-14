@@ -1,6 +1,5 @@
 package com.wsteam.wandscape.content.building.client;
 
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.wsteam.wandscape.Wandscape;
 import com.wsteam.wandscape.content.building.network.MageHutActionPacket;
 import com.wsteam.wandscape.content.building.network.MageHutDataPacket;
@@ -10,6 +9,7 @@ import com.wsteam.wandscape.content.npc.attributes.NpcAttributes.AttributeType;
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import com.wsteam.wandscape.content.element.data.ElementType;
 import com.wsteam.wandscape.content.npc.attributes.NpcAttributes;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.I18n;
 import com.wsteam.wandscape.foundation.ui.component.MedievalButton;
 import com.wsteam.wandscape.foundation.ui.component.MedievalScreen;
@@ -51,7 +51,6 @@ public class MageHutScreen extends MedievalScreen {
     private int colonyLevel;
     private boolean hasResident;
     private boolean alive;
-    private boolean resting;
     private String mageName;
     private int mageLevel;
     private int skinVariant;
@@ -94,7 +93,6 @@ public class MageHutScreen extends MedievalScreen {
         this.colonyLevel = packet.colonyLevel();
         this.hasResident = packet.hasResident();
         this.alive = packet.alive();
-        this.resting = packet.resting();
         this.mageName = packet.mageName() != null ? packet.mageName() : "";
         this.mageLevel = packet.mageLevel();
         this.skinVariant = packet.skinVariant();
@@ -225,13 +223,6 @@ public class MageHutScreen extends MedievalScreen {
                 () -> sendAction("open_strategy"));
         strategyBtn.active = canOperate();
         addRenderableWidget(strategyBtn);
-
-        MedievalButton restBtn = new MedievalButton(
-                rx + 8 + (bW + bGap) * 2, bY, bW, bH,
-                I18n.name("gui.wandscape.mage_hut.rest", "休息"),
-                this::onRest);
-        restBtn.active = canOperate() && !resting;
-        addRenderableWidget(restBtn);
     }
 
     private void initEmpty(int contentTop) {
@@ -313,7 +304,7 @@ public class MageHutScreen extends MedievalScreen {
         int py = ly + 6;
         int pw = 46;
         int ph = 56;
-        g.fill(px, py, px + pw, py + ph, MedievalColors.PARCHMENT_DEEPEST);
+        g.fill(px, py, px + pw, py + ph, 0xDD0D1018);
         drawGlowBorder(g, px, py, pw, ph, MedievalColors.BORDER_GOLD);
         if (previewNpc != null) {
             InventoryScreen.extractEntityInInventoryFollowsMouse(
@@ -337,9 +328,6 @@ public class MageHutScreen extends MedievalScreen {
         if (!alive) {
             status = I18n.name("gui.wandscape.mage_hut.status_dead", "已阵亡").getString();
             statusCol = 0xFFFF5555;
-        } else if (resting) {
-            status = I18n.name("gui.wandscape.mage_hut.status_resting", "休息中").getString();
-            statusCol = MedievalColors.INFO_BLUE;
         } else {
             status = I18n.name("gui.wandscape.mage_hut.status_idle", "正常执勤").getString();
             statusCol = MedievalColors.SUCCESS_GREEN;
@@ -360,15 +348,15 @@ public class MageHutScreen extends MedievalScreen {
 
             // Card highlight
             if (isSel) {
-                g.fill(rx, rowY, rx + rw, rowY + 15, 0x66C8A040);
+                g.fill(rx, rowY, rx + rw, rowY + 15, 0x66283550);
                 drawGlowBorder(g, rx, rowY, rw, 15, MedievalColors.BORDER_GOLD);
                 g.fill(rx + 1, rowY + 2, rx + 3, rowY + 13, MedievalColors.ACCENT_GOLD);
             } else if (isHov) {
-                g.fill(rx, rowY, rx + rw, rowY + 15, 0x33C8A040);
-                g.fill(rx, rowY, rx + rw, rowY + 1, MedievalColors.BORDER_GOLD_DARK);
-                g.fill(rx, rowY + 14, rx + rw, rowY + 15, MedievalColors.BORDER_GOLD_DARK);
+                g.fill(rx, rowY, rx + rw, rowY + 15, 0x33364560);
+                g.fill(rx, rowY, rx + rw, rowY + 1, MedievalColors.CARD_BORDER);
+                g.fill(rx, rowY + 14, rx + rw, rowY + 15, MedievalColors.CARD_BORDER);
             } else {
-                g.fill(rx, rowY, rx + rw, rowY + 15, (i % 2 == 0) ? 0x22000000 : 0x11000000);
+                g.fill(rx, rowY, rx + rw, rowY + 15, (i % 2 == 0) ? 0x22121724 : 0x11101420);
             }
 
             // Stat name
@@ -381,11 +369,11 @@ public class MageHutScreen extends MedievalScreen {
             int barY = rowY + 5;
             int barW = 46;
             int barH = 6;
-            g.fill(barX, barY, barX + barW, barY + barH, 0xFF0E0804);
-            g.fill(barX, barY, barX + barW, barY + 1, 0xFF3D2A14);
-            g.fill(barX, barY + barH - 1, barX + barW, barY + barH, 0xFF3D2A14);
-            g.fill(barX, barY, barX + 1, barY + barH, 0xFF3D2A14);
-            g.fill(barX + barW - 1, barY, barX + barW, barY + barH, 0xFF3D2A14);
+            g.fill(barX, barY, barX + barW, barY + barH, MedievalColors.PROGRESS_BG);
+            g.fill(barX, barY, barX + barW, barY + 1, MedievalColors.INSET_BORDER);
+            g.fill(barX, barY + barH - 1, barX + barW, barY + barH, MedievalColors.INSET_BORDER);
+            g.fill(barX, barY, barX + 1, barY + barH, MedievalColors.INSET_BORDER);
+            g.fill(barX + barW - 1, barY, barX + barW, barY + barH, MedievalColors.INSET_BORDER);
 
             float b = base[i];
             float lower = NpcAttributes.lower(type);
@@ -496,9 +484,9 @@ public class MageHutScreen extends MedievalScreen {
                     cx, ly + 50, MedievalColors.TEXT_MUTED);
             String[] hintLines = I18n.name("gui.wandscape.mage_hut.no_candidate_sub",
                     "在酒馆招募法师后\n可在此指派入住").getString().split("\n", 2);
-            g.centeredText(font, hintLines[0], cx, ly + 70, MedievalColors.TEXT_DIM);
+            g.text(font, hintLines[0], cx - font.width(hintLines[0]) / 2, ly + 70, MedievalColors.TEXT_DIM);
             if (hintLines.length > 1) {
-                g.centeredText(font, hintLines[1], cx, ly + 82, MedievalColors.TEXT_DIM);
+                g.text(font, hintLines[1], cx - font.width(hintLines[1]) / 2, ly + 82, MedievalColors.TEXT_DIM);
             }
         } else {
             int cardH = 26;
@@ -525,15 +513,15 @@ public class MageHutScreen extends MedievalScreen {
                         && mouseY >= viewY && mouseY <= viewY + viewH;
 
                 if (isSel) {
-                    g.fill(cx, cy, cx + cw, cy + cardH, 0x66C8A040);
+                    g.fill(cx, cy, cx + cw, cy + cardH, 0x66283550);
                     drawGlowBorder(g, cx, cy, cw, cardH, MedievalColors.BORDER_GOLD);
                     g.fill(cx + 1, cy + 2, cx + 3, cy + cardH - 2, MedievalColors.ACCENT_GOLD);
                 } else if (isHov) {
-                    g.fill(cx, cy, cx + cw, cy + cardH, 0x33C8A040);
-                    g.fill(cx, cy, cx + cw, cy + 1, MedievalColors.BORDER_GOLD_DARK);
-                    g.fill(cx, cy + cardH - 1, cx + cw, cy + cardH, MedievalColors.BORDER_GOLD_DARK);
+                    g.fill(cx, cy, cx + cw, cy + cardH, 0x33364560);
+                    g.fill(cx, cy, cx + cw, cy + 1, MedievalColors.CARD_BORDER);
+                    g.fill(cx, cy + cardH - 1, cx + cw, cy + cardH, MedievalColors.CARD_BORDER);
                 } else {
-                    g.fill(cx, cy, cx + cw, cy + cardH, 0x22000000);
+                    g.fill(cx, cy, cx + cw, cy + cardH, 0x22121724);
                 }
 
                 String cName = (i + 1) + ". " + c.name();
@@ -543,7 +531,10 @@ public class MageHutScreen extends MedievalScreen {
                 g.text(font, cName, cx + 6, cy + 3,
                         isSel ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE);
 
-                String cStatus = c.idle() ? "空闲待命" : "正在忙碌";
+                String cStatus = I18n.name(c.idle()
+                        ? "gui.wandscape.mage_hut.candidate_idle"
+                        : "gui.wandscape.mage_hut.candidate_busy",
+                        c.idle() ? "空闲待命" : "正在忙碌").getString();
                 g.text(font, cStatus, cx + 6, cy + 14,
                         c.idle() ? MedievalColors.SUCCESS_GREEN : MedievalColors.TEXT_MUTED);
             }
@@ -556,7 +547,8 @@ public class MageHutScreen extends MedievalScreen {
                 // Track
                 g.fill(sbX, viewY, sbX + sbW, viewY + viewH, MedievalColors.SCROLLBAR_TRACK);
                 // Thumb
-                g.fill(sbX, thumbY, sbX + sbW, thumbY + thumbH, candidateScrollDragging ? MedievalColors.BORDER_GOLD : MedievalColors.SCROLLBAR_THUMB);
+                g.fill(sbX, thumbY, sbX + sbW, thumbY + thumbH,
+                        candidateScrollDragging ? MedievalColors.BORDER_GOLD : MedievalColors.SCROLLBAR_THUMB);
             }
         }
 
@@ -582,7 +574,7 @@ public class MageHutScreen extends MedievalScreen {
             int py = ry + 18;
             int pw = 44;
             int ph = 52;
-            g.fill(px, py, px + pw, py + ph, MedievalColors.PARCHMENT_DEEPEST);
+            g.fill(px, py, px + pw, py + ph, 0xDD0D1018);
             drawGlowBorder(g, px, py, pw, ph, MedievalColors.BORDER_GOLD);
             if (previewNpc != null) {
                 InventoryScreen.extractEntityInInventoryFollowsMouse(
@@ -592,9 +584,13 @@ public class MageHutScreen extends MedievalScreen {
             // Summary text
             int hx = rx + 56;
             g.text(font, c.name(), hx, ry + 22, MedievalColors.ACCENT_GOLD);
-            g.text(font, c.idle() ? "状态: 空闲待命" : "状态: 任务执行中",
+            g.text(font, I18n.name(c.idle()
+                            ? "gui.wandscape.mage_hut.assign_status_idle"
+                            : "gui.wandscape.mage_hut.assign_status_busy",
+                    c.idle() ? "状态: 空闲待命" : "状态: 任务执行中").getString(),
                     hx, ry + 36, MedievalColors.TEXT_WARM_WHITE);
-            g.text(font, "居所: 尚未分配专属居所", hx, ry + 50, MedievalColors.TEXT_MUTED);
+            g.text(font, I18n.name("gui.wandscape.mage_hut.assign_home",
+                    "居所: 尚未分配专属居所").getString(), hx, ry + 50, MedievalColors.TEXT_MUTED);
 
             // Description Box
             drawMinimalBox(g, rx + 6, ry + 74, rw - 12, 64, false, false);
@@ -606,16 +602,18 @@ public class MageHutScreen extends MedievalScreen {
                     dx, dy + 13, MedievalColors.TEXT_MUTED);
             g.text(font, I18n.name("gui.wandscape.mage_hut.assign_desc_3", "• 随小镇等级晋升职业等阶").getString(),
                     dx, dy + 25, MedievalColors.TEXT_MUTED);
-            g.text(font, I18n.name("gui.wandscape.mage_hut.assign_desc_4", "• 获得专属休息与恢复据点").getString(),
-                    dx, dy + 37, MedievalColors.TEXT_MUTED);
         } else {
             int cx = rx + rw / 2;
             g.centeredText(font, I18n.name("gui.wandscape.mage_hut.title", "法师专属住宅").getString(),
                     cx, ry + 35, MedievalColors.ACCENT_GOLD);
-            g.centeredText(font, "法师小屋是小镇法师的成长居所", cx, ry + 58, MedievalColors.TEXT_WARM_WHITE);
-            g.centeredText(font, "• 招募法师后在此完成入住指派", cx, ry + 78, MedievalColors.TEXT_MUTED);
-            g.centeredText(font, "• 定向强化法师的施法与建造属性", cx, ry + 94, MedievalColors.TEXT_MUTED);
-            g.centeredText(font, "• 随小镇等级提升职业等阶", cx, ry + 110, MedievalColors.TEXT_MUTED);
+            g.centeredText(font, I18n.name("gui.wandscape.mage_hut.empty_lead",
+                    "法师小屋是小镇法师的成长居所").getString(), cx, ry + 58, MedievalColors.TEXT_WARM_WHITE);
+            g.centeredText(font, I18n.name("gui.wandscape.mage_hut.empty_bullet_1",
+                    "• 招募法师后在此完成入住指派").getString(), cx, ry + 78, MedievalColors.TEXT_MUTED);
+            g.centeredText(font, I18n.name("gui.wandscape.mage_hut.empty_bullet_2",
+                    "• 定向强化法师的施法与建造属性").getString(), cx, ry + 94, MedievalColors.TEXT_MUTED);
+            g.centeredText(font, I18n.name("gui.wandscape.mage_hut.empty_bullet_3",
+                    "• 随小镇等级提升职业等阶").getString(), cx, ry + 110, MedievalColors.TEXT_MUTED);
         }
     }
 
@@ -632,19 +630,27 @@ public class MageHutScreen extends MedievalScreen {
         List<Component> tooltip = new ArrayList<>();
         tooltip.add(Component.literal(attrKeyLabel(type) + " " + I18n.name("gui.wandscape.mage_hut.dossier_title", "属性详情").getString())
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        tooltip.add(Component.literal(String.format("• 基础数值: %s / %s%s",
-                fmt(b), fmt(upper), b >= upper - 0.001f ? " (已达上限)" : "")).withStyle(ChatFormatting.WHITE));
-        tooltip.add(Component.literal(String.format("• 等阶加成: +%s (Lv.%d, 每级+%s)",
-                fmt(lvl), mageLevel, fmt(perLvl))).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal(String.format("• 装备加成: +%s", fmt(eq))).withStyle(ChatFormatting.AQUA));
+        String maxedSuffix = b >= upper - 0.001f
+                ? I18n.name("gui.wandscape.mage_hut.tip_base_maxed", " (已达上限)").getString()
+                : "";
+        tooltip.add(I18n.name("gui.wandscape.mage_hut.tip_base",
+                "• 基础数值: %s / %s%s", fmt(b), fmt(upper), maxedSuffix).withStyle(ChatFormatting.WHITE));
+        tooltip.add(I18n.name("gui.wandscape.mage_hut.tip_level_bonus",
+                "• 等阶加成: +%s (Lv.%s, 每级+%s)",
+                fmt(lvl), mageLevel, fmt(perLvl)).withStyle(ChatFormatting.GRAY));
+        tooltip.add(I18n.name("gui.wandscape.mage_hut.tip_equip_bonus",
+                "• 装备加成: +%s", fmt(eq)).withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.literal("──────────────────────").withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.literal(String.format("综合生效: %s", fmt(eff))).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        tooltip.add(I18n.name("gui.wandscape.mage_hut.tip_total",
+                "综合生效: %s", fmt(eff)).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
 
         if (canOperate() && NpcAttributes.canTrain(type, b)) {
-            tooltip.add(Component.literal(String.format("点击该行可特训 (每次+%s)", fmt(step)))
+            tooltip.add(I18n.name("gui.wandscape.mage_hut.tip_click_train",
+                            "点击该行可特训 (每次+%s)", fmt(step))
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.ITALIC));
         } else if (b >= upper - 0.001f) {
-            tooltip.add(Component.literal("该属性基础已达特训极限")
+            tooltip.add(I18n.name("gui.wandscape.mage_hut.tip_at_limit",
+                            "该属性基础已达特训极限")
                     .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
         }
 
@@ -653,10 +659,7 @@ public class MageHutScreen extends MedievalScreen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
-        if (button == 0) {
+        if (event.button() == 0) {
             int contentTop = topPos + headerHeight + 6;
             if (hasResident) {
                 int lx = leftPos + 12;
@@ -666,7 +669,7 @@ public class MageHutScreen extends MedievalScreen {
                 int rw = lw - 8;
                 for (int i = 0; i < NpcAttributes.ORDER.size(); i++) {
                     int rowY = ly + 68 + i * 16;
-                    if (isInRect(mouseX, mouseY, rx, rowY, rw, 15)) {
+                    if (isInRect(event.x(), event.y(), rx, rowY, rw, 15)) {
                         if (selectedTrain != i) {
                             selectedTrain = i;
                             clearWidgets();
@@ -694,19 +697,19 @@ public class MageHutScreen extends MedievalScreen {
                 int sbX = lx + lw - sbW - 3;
 
                 // Check scrollbar click
-                if (maxScroll > 0 && mouseX >= sbX - 2 && mouseX <= sbX + sbW + 2
-                        && mouseY >= viewY && mouseY <= viewY + viewH) {
+                if (maxScroll > 0 && event.x() >= sbX - 2 && event.x() <= sbX + sbW + 2
+                        && event.y() >= viewY && event.y() <= viewY + viewH) {
                     int thumbH = Math.max(14, viewH * viewH / totalH);
                     int thumbY = viewY + candidateScrollOffset * (viewH - thumbH) / maxScroll;
-                    if (mouseY >= thumbY && mouseY <= thumbY + thumbH) {
+                    if (event.y() >= thumbY && event.y() <= thumbY + thumbH) {
                         candidateScrollDragging = true;
-                        candidateDragStartMouseY = mouseY;
+                        candidateDragStartMouseY = event.y();
                         candidateDragStartScrollOffset = candidateScrollOffset;
                     } else {
-                        double clickRatio = (mouseY - viewY - thumbH / 2.0) / (viewH - thumbH);
+                        double clickRatio = (event.y() - viewY - thumbH / 2.0) / (viewH - thumbH);
                         candidateScrollOffset = (int) Math.clamp(clickRatio * maxScroll, 0, maxScroll);
                         candidateScrollDragging = true;
-                        candidateDragStartMouseY = mouseY;
+                        candidateDragStartMouseY = event.y();
                         candidateDragStartScrollOffset = candidateScrollOffset;
                     }
                     return true;
@@ -714,10 +717,10 @@ public class MageHutScreen extends MedievalScreen {
 
                 // Check candidate card click
                 int cw = (maxScroll > 0) ? (lw - 6 - sbW - 3) : (lw - 6);
-                if (mouseX >= viewX && mouseX <= viewX + cw && mouseY >= viewY && mouseY <= viewY + viewH) {
+                if (event.x() >= viewX && event.x() <= viewX + cw && event.y() >= viewY && event.y() <= viewY + viewH) {
                     for (int i = 0; i < candidates.size(); i++) {
                         int cy = viewY + i * itemH - candidateScrollOffset;
-                        if (isInRect(mouseX, mouseY, viewX, cy, cw, cardH)) {
+                        if (isInRect(event.x(), event.y(), viewX, cy, cw, cardH)) {
                             if (selectedCandidate != i) {
                                 selectedCandidate = i;
                                 rebuildPreviewNpc();
@@ -761,9 +764,6 @@ public class MageHutScreen extends MedievalScreen {
 
     @Override
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
         if (candidateScrollDragging && !hasResident && !candidates.isEmpty()) {
             int contentTop = topPos + headerHeight + 6;
             int ly = contentTop;
@@ -777,7 +777,7 @@ public class MageHutScreen extends MedievalScreen {
             int thumbH = Math.max(14, viewH * viewH / totalH);
             int trackH = viewH - thumbH;
             if (trackH > 0) {
-                double deltaY = mouseY - candidateDragStartMouseY;
+                double deltaY = event.y() - candidateDragStartMouseY;
                 candidateScrollOffset = (int) Math.clamp(
                         candidateDragStartScrollOffset + (deltaY * maxScroll / trackH),
                         0, maxScroll);
@@ -789,9 +789,6 @@ public class MageHutScreen extends MedievalScreen {
 
     @Override
     public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
         candidateScrollDragging = false;
         return super.mouseReleased(event);
     }
@@ -810,13 +807,6 @@ public class MageHutScreen extends MedievalScreen {
         setToast(I18n.name("gui.wandscape.mage_hut.toast_upgraded", "法师已晋升至 Lv.%d！", mageLevel + 1), MedievalColors.SUCCESS_GREEN);
     }
 
-    private void onRest() {
-        sendAction("rest");
-        Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.8f));
-        setToast(I18n.name("gui.wandscape.mage_hut.toast_resting", "法师已前往小屋休息..."), MedievalColors.INFO_BLUE);
-    }
-
     private void onAssign(MageCandidate c) {
         sendAction("assign:" + c.npcId());
         Minecraft.getInstance().getSoundManager().play(
@@ -827,11 +817,11 @@ public class MageHutScreen extends MedievalScreen {
     /** Open the colony warehouse to check remaining element counts. */
     private void onOpenWarehouse() {
         if (buildingPos == null) return;
-        ClientPacketDistributor.sendToServer(new OpenWarehousePacket(buildingPos));
+        Net.toServer(new OpenWarehousePacket(buildingPos));
     }
 
     private void sendAction(String action) {
-        ClientPacketDistributor.sendToServer(new MageHutActionPacket(buildingPos, action));
+        Net.toServer(new MageHutActionPacket(buildingPos, action));
         Minecraft.getInstance().getSoundManager().play(
                 SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
     }

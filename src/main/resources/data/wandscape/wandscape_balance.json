@@ -19,7 +19,7 @@
   "guardFleeStartDist": 12.0,
   "guardFleeStandoff": 18.0,
 
-  "scepterHostileRange": 128.0,
+  "scepterHostileRange": 32.0,
 
   "transportTicksPerBlockOnRoad": 2,
   "transportTicksPerBlockOffRoad": 4,
@@ -28,7 +28,7 @@
   "workstationCraftTicksPerUnit": 2,
   "craftingStationCraftTicksPerUnit": 1200,
   "constructionPlaceTicksPerUnit": 1,
+  "productionBatchMax": 1000,
   "castSingleTargetMaxEnemies": 3,
-  "castAoeMinEnemies": 3,
-  "mageHutRestTicks": 2400
+  "castAoeMinEnemies": 3
 }

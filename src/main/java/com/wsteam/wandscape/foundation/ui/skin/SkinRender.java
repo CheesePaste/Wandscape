@@ -1,5 +1,8 @@
 package com.wsteam.wandscape.foundation.ui.skin;
 
+import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
+
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 /**
@@ -7,8 +10,6 @@ import net.minecraft.resources.Identifier;
  * All coordinates are in screen pixels; UVs come from {@link SkinSprite}.
  */
 public final class SkinRender {
-
-    private SkinRender() {}
 
     public static final com.mojang.blaze3d.pipeline.RenderPipeline ARROW_HIGHLIGHT_PIPELINE =
             com.mojang.blaze3d.pipeline.RenderPipeline.builder(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED_SNIPPET)
@@ -33,6 +34,8 @@ public final class SkinRender {
                 up ? SkinSprite.UP_ARROW_SHEET_W : SkinSprite.DOWN_ARROW_SHEET_W,
                 up ? SkinSprite.UP_ARROW_SHEET_H : SkinSprite.DOWN_ARROW_SHEET_H, color);
     }
+
+    private SkinRender() {}
 
     // ── 9-slice panel ──
 
@@ -95,26 +98,182 @@ public final class SkinRender {
              targetW, targetH);
     }
 
-    // ── Button rendering ──
+    // ── Button rendering (Code-driven Medieval Aesthetic) ──
 
     public static void drawButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
-        SkinSprite sprite = SkinSprite.BTN_A_STATES[state];
-        drawSprite(g, SkinSprite.BUTTON_A, x, y, w, h,
-                   sprite, SkinSprite.BUTTON_A_SHEET_W, SkinSprite.BUTTON_A_SHEET_H);
+        if (w <= 0 || h <= 0) return;
+
+        boolean disabled = (state == 3);
+        boolean hovered = (state == 1);
+        boolean pressed = (state == 2);
+
+        int bgTop, bgBottom, borderColor, innerHighlight, cornerAccent;
+
+        if (disabled) {
+            bgTop = 0xAA141722;
+            bgBottom = 0xAA0C0E16;
+            borderColor = 0x443C4458;
+            innerHighlight = 0;
+            cornerAccent = 0;
+        } else if (pressed) {
+            bgTop = 0xF410121A;
+            bgBottom = 0xF4080A0E;
+            borderColor = MedievalColors.BORDER_GOLD_DARK;
+            innerHighlight = 0x20000000;
+            cornerAccent = 0x88C8A040;
+        } else if (hovered) {
+            bgTop = 0xF6252C3E; // 曜石暮晶
+            bgBottom = 0xF6161B28;
+            borderColor = MedievalColors.BORDER_GOLD_BRIGHT; // 0xFFFFE082 亮金
+            innerHighlight = 0x40FFE8A0; // 顶部淡金高光
+            cornerAccent = 0xFFFFE8A0;   // 亮金四角铆钉
+        } else {
+            bgTop = 0xF0181B26; // 深邃曜石板岩
+            bgBottom = 0xF010121A;
+            borderColor = MedievalColors.BORDER_GOLD_DARK; // 0xFF6E5628 暗金
+            innerHighlight = 0x1EFFFFFF;
+            cornerAccent = 0x77C8A040;
+        }
+
+        // 1. 底色渐变与倒角填充（防直角呆板）
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, bgTop, bgBottom);
+        g.fill(x + 2, y, x + w - 2, y + 1, bgTop);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, bgBottom);
+        g.fill(x, y + 2, x + 1, y + h - 2, bgTop);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, bgBottom);
+
+        // 2. 切角边框（45度切角）
+        g.fill(x + 2, y, x + w - 2, y + 1, borderColor);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, borderColor);
+        g.fill(x, y + 2, x + 1, y + h - 2, borderColor);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, borderColor);
+        g.fill(x + 1, y + 1, x + 2, y + 2, borderColor);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + 2, borderColor);
+        g.fill(x + 1, y + h - 2, x + 2, y + h - 1, borderColor);
+        g.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, borderColor);
+
+        // 3. 悬停外发光晕（1px 微光）
+        if (hovered) {
+            int glow = 0x44C8A040;
+            g.fill(x + 2, y - 1, x + w - 2, y, glow);
+            g.fill(x + 2, y + h, x + w - 2, y + h + 1, glow);
+            g.fill(x - 1, y + 2, x, y + h - 2, glow);
+            g.fill(x + w, y + 2, x + w + 1, y + h - 2, glow);
+        }
+
+        // 4. 顶部内高光微光带
+        if (innerHighlight != 0 && w >= 6) {
+            g.fill(x + 3, y + 1, x + w - 3, y + 2, innerHighlight);
+        }
+
+        // 5. 四角金铆钉晶体点缀
+        if (cornerAccent != 0 && w >= 10 && h >= 10) {
+            g.fill(x + 2, y + 2, x + 3, y + 3, cornerAccent);
+            g.fill(x + w - 3, y + 2, x + w - 2, y + 3, cornerAccent);
+            g.fill(x + 2, y + h - 3, x + 3, y + h - 2, cornerAccent);
+            g.fill(x + w - 3, y + h - 3, x + w - 2, y + h - 2, cornerAccent);
+        }
+
+        // 6. 两端精致的微型金色符文折线刻印（Chevron Accent ⟨ ⟩）
+        if (!disabled && w >= 44 && h >= 12) {
+            int cy = y + h / 2;
+            int chevColor = hovered ? 0xFFFFDF7A : 0x669A7A38;
+            // 左折角 ⟨
+            g.fill(x + 6, cy - 2, x + 7, cy - 1, chevColor);
+            g.fill(x + 5, cy - 1, x + 6, cy + 1, chevColor);
+            g.fill(x + 6, cy + 1, x + 7, cy + 2, chevColor);
+            // 右折角 ⟩
+            g.fill(x + w - 7, cy - 2, x + w - 6, cy - 1, chevColor);
+            g.fill(x + w - 6, cy - 1, x + w - 5, cy + 1, chevColor);
+            g.fill(x + w - 7, cy + 1, x + w - 6, cy + 2, chevColor);
+        }
     }
 
-    // ── Close / icon button ──
+    // ── Close / icon button (Code-driven Gem Badge) ──
 
     public static void drawCloseButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
-        SkinSprite sprite = SkinSprite.CLOSE_STATES[state];
-        drawSprite(g, SkinSprite.CLOSE_BTN, x, y, w, h, sprite,
-                   SkinSprite.CLOSE_SHEET_W, SkinSprite.CLOSE_SHEET_H);
+        if (w <= 0 || h <= 0) return;
+
+        boolean disabled = (state == 3);
+        boolean hovered = (state == 1);
+
+        int bgTop, bgBottom, borderColor, innerHighlight;
+        if (disabled) {
+            bgTop = 0xAA141722;
+            bgBottom = 0xAA0C0E16;
+            borderColor = 0x443C4458;
+            innerHighlight = 0;
+        } else if (hovered) {
+            // 悬停：典雅石榴石/血珀晶石深红微光
+            bgTop = 0xF28A1828;
+            bgBottom = 0xF24E0C16;
+            borderColor = 0xFFFF8A80;
+            innerHighlight = 0x50FFFFFF;
+        } else {
+            bgTop = 0xDD161924;
+            bgBottom = 0xDD0E1018;
+            borderColor = 0xFF6E5628;
+            innerHighlight = 0x1AFFFFFF;
+        }
+
+        // 1. 底色与切角几何体
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, bgTop, bgBottom);
+        g.fill(x + 2, y, x + w - 2, y + 1, bgTop);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, bgBottom);
+        g.fill(x, y + 2, x + 1, y + h - 2, bgTop);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, bgBottom);
+
+        // 2. 切角边框
+        g.fill(x + 2, y, x + w - 2, y + 1, borderColor);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, borderColor);
+        g.fill(x, y + 2, x + 1, y + h - 2, borderColor);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, borderColor);
+        g.fill(x + 1, y + 1, x + 2, y + 2, borderColor);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + 2, borderColor);
+        g.fill(x + 1, y + h - 2, x + 2, y + h - 1, borderColor);
+        g.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, borderColor);
+
+        // 3. 悬停外发光
+        if (hovered) {
+            int glow = 0x44E53935;
+            g.fill(x + 2, y - 1, x + w - 2, y, glow);
+            g.fill(x + 2, y + h, x + w - 2, y + h + 1, glow);
+            g.fill(x - 1, y + 2, x, y + h - 2, glow);
+            g.fill(x + w, y + 2, x + w + 1, y + h - 2, glow);
+        }
+
+        // 4. 顶部微光线
+        if (innerHighlight != 0 && w >= 6) {
+            g.fill(x + 2, y + 1, x + w - 2, y + 2, innerHighlight);
+        }
+
+        // 5. 中间十字交叉 "×"（像素对称几何绘制）
+        int crossColor = disabled ? 0xFF545C6C : (hovered ? 0xFFFFFFFF : 0xFFC8A040);
+        if (w % 2 == 0 && h % 2 == 0) {
+            int midX1 = x + w / 2 - 1;
+            int midX2 = x + w / 2;
+            int midY1 = y + h / 2 - 1;
+            int midY2 = y + h / 2;
+            int arm = (w >= 18 && h >= 18) ? 3 : 2;
+            for (int d = 0; d <= arm; d++) {
+                g.fill(midX1 - d, midY1 - d, midX1 - d + 1, midY1 - d + 1, crossColor);
+                g.fill(midX2 + d, midY1 - d, midX2 + d + 1, midY1 - d + 1, crossColor);
+                g.fill(midX1 - d, midY2 + d, midX1 - d + 1, midY2 + d + 1, crossColor);
+                g.fill(midX2 + d, midY2 + d, midX2 + d + 1, midY2 + d + 1, crossColor);
+            }
+        } else {
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            int arm = Math.min(w, h) >= 17 ? 3 : 2;
+            for (int d = -arm; d <= arm; d++) {
+                g.fill(cx + d, cy + d, cx + d + 1, cy + d + 1, crossColor);
+                g.fill(cx + d, cy - d, cx + d + 1, cy - d + 1, crossColor);
+            }
+        }
     }
 
     public static void drawCloseButton(GuiGraphicsExtractor g, int x, int y, int state) {
-        SkinSprite sprite = SkinSprite.CLOSE_STATES[state];
-        drawSprite(g, SkinSprite.CLOSE_BTN, x, y, sprite,
-                   SkinSprite.CLOSE_SHEET_W, SkinSprite.CLOSE_SHEET_H);
+        drawCloseButton(g, x, y, 14, 14, state);
     }
 
     // ── Header bar (3-part: left cap + stretched center + right cap) ──
@@ -165,46 +324,241 @@ public final class SkinRender {
         drawBar(g, x, y, w, SkinSprite.BAR_A_SPRITE.height());
     }
 
-    // ── Less / More buttons ──
+    // ── Code-driven Badge Frame (Shared by gem tools, arrows, steppers) ──
+
+    public static void drawBadgeFrame(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
+        if (w <= 0 || h <= 0) return;
+
+        boolean disabled = (state == 3 || state == 2);
+        boolean hovered = (state == 1);
+
+        int bgTop, bgBottom, borderColor, innerHighlight;
+        if (disabled) {
+            bgTop = 0xAA141722;
+            bgBottom = 0xAA0C0E16;
+            borderColor = 0x443C4458;
+            innerHighlight = 0;
+        } else if (hovered) {
+            bgTop = 0xF0252C3E; // 曜石暮晶
+            bgBottom = 0xF0161B28;
+            borderColor = MedievalColors.BORDER_GOLD_BRIGHT; // 亮金
+            innerHighlight = 0x40FFE8A0;
+        } else {
+            bgTop = 0xDD161924; // 深邃板岩
+            bgBottom = 0xDD0E1018;
+            borderColor = MedievalColors.BORDER_GOLD_DARK; // 0xFF6E5628
+            innerHighlight = 0x1AFFFFFF;
+        }
+
+        // 1. 底色渐变与切角几何体
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, bgTop, bgBottom);
+        g.fill(x + 2, y, x + w - 2, y + 1, bgTop);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, bgBottom);
+        g.fill(x, y + 2, x + 1, y + h - 2, bgTop);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, bgBottom);
+
+        // 2. 切角边框
+        g.fill(x + 2, y, x + w - 2, y + 1, borderColor);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, borderColor);
+        g.fill(x, y + 2, x + 1, y + h - 2, borderColor);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, borderColor);
+        g.fill(x + 1, y + 1, x + 2, y + 2, borderColor);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + 2, borderColor);
+        g.fill(x + 1, y + h - 2, x + 2, y + h - 1, borderColor);
+        g.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, borderColor);
+
+        // 3. 悬停外发光
+        if (hovered) {
+            int glow = 0x44C8A040;
+            g.fill(x + 2, y - 1, x + w - 2, y, glow);
+            g.fill(x + 2, y + h, x + w - 2, y + h + 1, glow);
+            g.fill(x - 1, y + 2, x, y + h - 2, glow);
+            g.fill(x + w, y + 2, x + w + 1, y + h - 2, glow);
+        }
+
+        // 4. 顶部微高光线
+        if (innerHighlight != 0 && w >= 6) {
+            g.fill(x + 2, y + 1, x + w - 2, y + 2, innerHighlight);
+        }
+    }
+
+    // ── Less / More buttons (Code-driven Steppers) ──
+
+    public static void drawLessButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
+        drawBadgeFrame(g, x, y, w, h, state);
+        boolean disabled = (state == 3 || state == 2);
+        boolean hovered = (state == 1);
+        int color = disabled ? 0xFF545C6C : (hovered ? 0xFFFFDF7A : 0xFFC8A040);
+        if (w % 2 == 0 && h % 2 == 0) {
+            int midX1 = x + w / 2 - 1;
+            int midX2 = x + w / 2;
+            int midY1 = y + h / 2 - 1;
+            int midY2 = y + h / 2;
+            g.fill(midX1 - 2, midY1, midX2 + 3, midY2 + 1, color);
+        } else {
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            g.fill(cx - 2, cy - 1, cx + 3, cy + 1, color);
+        }
+    }
 
     public static void drawLessButton(GuiGraphicsExtractor g, int x, int y, int state) {
-        SkinSprite sprite = SkinSprite.LESS_STATES[state];
-        drawSprite(g, SkinSprite.LESS_BTN, x, y, sprite,
-                   SkinSprite.LESS_SHEET_W, SkinSprite.LESS_SHEET_H);
+        drawLessButton(g, x, y, 14, 14, state);
+    }
+
+    public static void drawMoreButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
+        drawBadgeFrame(g, x, y, w, h, state);
+        boolean disabled = (state == 3 || state == 2);
+        boolean hovered = (state == 1);
+        int color = disabled ? 0xFF545C6C : (hovered ? 0xFFFFDF7A : 0xFFC8A040);
+        if (w % 2 == 0 && h % 2 == 0) {
+            int midX1 = x + w / 2 - 1;
+            int midX2 = x + w / 2;
+            int midY1 = y + h / 2 - 1;
+            int midY2 = y + h / 2;
+            g.fill(midX1 - 2, midY1, midX2 + 3, midY2 + 1, color);
+            g.fill(midX1, midY1 - 2, midX2 + 1, midY2 + 3, color);
+        } else {
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            g.fill(cx - 2, cy - 1, cx + 3, cy + 1, color);
+            g.fill(cx - 1, cy - 2, cx + 1, cy + 3, color);
+        }
     }
 
     public static void drawMoreButton(GuiGraphicsExtractor g, int x, int y, int state) {
-        SkinSprite sprite = SkinSprite.MORE_STATES[state];
-        drawSprite(g, SkinSprite.MORE_BTN, x, y, sprite,
-                   SkinSprite.MORE_SHEET_W, SkinSprite.MORE_SHEET_H);
+        drawMoreButton(g, x, y, 14, 14, state);
     }
 
-    // ── Left / Right arrows ──
+    // ── Left / Right arrows (Code-driven Precision Geometric Accents) ──
+
+    public static void drawLeftArrow(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
+        drawBadgeFrame(g, x, y, w, h, state);
+        boolean disabled = (state == 3 || state == 2);
+        boolean hovered = (state == 1);
+        int color = disabled ? 0xFF545C6C : (hovered ? 0xFFFFDF7A : 0xFFC8A040);
+        if (w % 2 == 0 && h % 2 == 0) {
+            int midX1 = x + w / 2 - 1;
+            int midX2 = x + w / 2;
+            int midY1 = y + h / 2 - 1;
+            int midY2 = y + h / 2;
+            g.fill(midX1 - 1, midY1, midX1, midY2 + 1, color);
+            g.fill(midX1, midY1 - 1, midX1 + 1, midY2 + 2, color);
+            g.fill(midX2, midY1 - 2, midX2 + 1, midY2 + 3, color);
+            g.fill(midX2 + 1, midY1 - 2, midX2 + 2, midY1, color);
+            g.fill(midX2 + 1, midY2 + 1, midX2 + 2, midY2 + 3, color);
+        } else {
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            g.fill(cx - 2, cy, cx - 1, cy + 1, color);
+            g.fill(cx - 1, cy - 1, cx, cy + 2, color);
+            g.fill(cx, cy - 2, cx + 1, cy + 3, color);
+            g.fill(cx + 1, cy - 3, cx + 2, cy - 1, color);
+            g.fill(cx + 1, cy + 2, cx + 2, cy + 4, color);
+        }
+    }
 
     public static void drawLeftArrow(GuiGraphicsExtractor g, int x, int y, int state) {
-        SkinSprite sprite = SkinSprite.LEFT_ARROW_STATES[state];
-        drawSprite(g, SkinSprite.LEFT_ARROW, x, y, sprite,
-                   SkinSprite.LEFT_ARROW_SHEET_W, SkinSprite.LEFT_ARROW_SHEET_H);
+        drawLeftArrow(g, x, y, 20, 14, state);
+    }
+
+    public static void drawRightArrow(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
+        drawBadgeFrame(g, x, y, w, h, state);
+        boolean disabled = (state == 3 || state == 2);
+        boolean hovered = (state == 1);
+        int color = disabled ? 0xFF545C6C : (hovered ? 0xFFFFDF7A : 0xFFC8A040);
+        if (w % 2 == 0 && h % 2 == 0) {
+            int midX1 = x + w / 2 - 1;
+            int midX2 = x + w / 2;
+            int midY1 = y + h / 2 - 1;
+            int midY2 = y + h / 2;
+            g.fill(midX1 - 1, midY1 - 2, midX1, midY1, color);
+            g.fill(midX1 - 1, midY2 + 1, midX1, midY2 + 3, color);
+            g.fill(midX1, midY1 - 2, midX1 + 1, midY2 + 3, color);
+            g.fill(midX2, midY1 - 1, midX2 + 1, midY2 + 2, color);
+            g.fill(midX2 + 1, midY1, midX2 + 2, midY2 + 1, color);
+        } else {
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            g.fill(cx + 2, cy, cx + 3, cy + 1, color);
+            g.fill(cx + 1, cy - 1, cx + 2, cy + 2, color);
+            g.fill(cx, cy - 2, cx + 1, cy + 3, color);
+            g.fill(cx - 1, cy - 3, cx, cy - 1, color);
+            g.fill(cx - 1, cy + 2, cx, cy + 4, color);
+        }
     }
 
     public static void drawRightArrow(GuiGraphicsExtractor g, int x, int y, int state) {
-        SkinSprite sprite = SkinSprite.RIGHT_ARROW_STATES[state];
-        drawSprite(g, SkinSprite.RIGHT_ARROW, x, y, sprite,
-                   SkinSprite.RIGHT_ARROW_SHEET_W, SkinSprite.RIGHT_ARROW_SHEET_H);
+        drawRightArrow(g, x, y, 20, 14, state);
     }
 
-    // ── Help / Option / Exit buttons ──
-
-    public static void drawHelpButton(GuiGraphicsExtractor g, int x, int y, int state) {
-        SkinSprite sprite = SkinSprite.HELP_STATES[state];
-        drawSprite(g, SkinSprite.HELP_BTN, x, y, sprite,
-                   SkinSprite.HELP_SHEET_W, SkinSprite.HELP_SHEET_H);
-    }
+    // ── Help button (Code-driven Gem Badge) ──
 
     public static void drawHelpButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
-        SkinSprite sprite = SkinSprite.HELP_STATES[state];
-        drawSprite(g, SkinSprite.HELP_BTN, x, y, w, h, sprite,
-                   SkinSprite.HELP_SHEET_W, SkinSprite.HELP_SHEET_H);
+        if (w <= 0 || h <= 0) return;
+
+        boolean disabled = (state == 3);
+        boolean hovered = (state == 1);
+
+        int bgTop, bgBottom, borderColor, innerHighlight;
+        if (disabled) {
+            bgTop = 0xAA141722;
+            bgBottom = 0xAA0C0E16;
+            borderColor = 0x443C4458;
+            innerHighlight = 0;
+        } else if (hovered) {
+            // 悬停：奥术星空蓝晶石深邃微光
+            bgTop = 0xF2184880;
+            bgBottom = 0xF20C2850;
+            borderColor = 0xFF80D8FF;
+            innerHighlight = 0x50FFFFFF;
+        } else {
+            bgTop = 0xDD161924;
+            bgBottom = 0xDD0E1018;
+            borderColor = 0xFF6E5628;
+            innerHighlight = 0x1AFFFFFF;
+        }
+
+        // 1. 底色与切角几何体
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, bgTop, bgBottom);
+        g.fill(x + 2, y, x + w - 2, y + 1, bgTop);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, bgBottom);
+        g.fill(x, y + 2, x + 1, y + h - 2, bgTop);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, bgBottom);
+
+        // 2. 切角边框
+        g.fill(x + 2, y, x + w - 2, y + 1, borderColor);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, borderColor);
+        g.fill(x, y + 2, x + 1, y + h - 2, borderColor);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, borderColor);
+        g.fill(x + 1, y + 1, x + 2, y + 2, borderColor);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + 2, borderColor);
+        g.fill(x + 1, y + h - 2, x + 2, y + h - 1, borderColor);
+        g.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, borderColor);
+
+        // 3. 悬停外发光
+        if (hovered) {
+            int glow = 0x44389BFF;
+            g.fill(x + 2, y - 1, x + w - 2, y, glow);
+            g.fill(x + 2, y + h, x + w - 2, y + h + 1, glow);
+            g.fill(x - 1, y + 2, x, y + h - 2, glow);
+            g.fill(x + w, y + 2, x + w + 1, y + h - 2, glow);
+        }
+
+        // 4. 顶部微光线
+        if (innerHighlight != 0 && w >= 6) {
+            g.fill(x + 2, y + 1, x + w - 2, y + 2, innerHighlight);
+        }
+
+        // 5. 中间 "?" 居中绘制
+        var font = Minecraft.getInstance().font;
+        int textColor = disabled ? 0xFF545C6C : (hovered ? 0xFFFFFFFF : 0xFFC8A040);
+        int textY = y + (h - font.lineHeight) / 2 + 1;
+        g.text(font, "?", x + w / 2 - font.width("?") / 2, textY, textColor);
+    }
+
+    public static void drawHelpButton(GuiGraphicsExtractor g, int x, int y, int state) {
+        drawHelpButton(g, x, y, 14, 14, state);
     }
 
     public static void drawOptionButton(GuiGraphicsExtractor g, int x, int y, int state) {
@@ -231,30 +585,66 @@ public final class SkinRender {
                    SkinSprite.EXIT_SHEET_W, SkinSprite.EXIT_SHEET_H);
     }
 
-    // ── Up / Down arrows ──
-
-    public static void drawUpArrow(GuiGraphicsExtractor g, int x, int y, int state) {
-        SkinSprite sprite = SkinSprite.UP_ARROW_STATES[state];
-        drawSprite(g, SkinSprite.UP_ARROW, x, y, sprite,
-                   SkinSprite.UP_ARROW_SHEET_W, SkinSprite.UP_ARROW_SHEET_H);
-    }
+    // ── Up / Down arrows (Code-driven Precision Geometric Accents) ──
 
     public static void drawUpArrow(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
-        SkinSprite sprite = SkinSprite.UP_ARROW_STATES[state];
-        drawSprite(g, SkinSprite.UP_ARROW, x, y, w, h, sprite,
-                   SkinSprite.UP_ARROW_SHEET_W, SkinSprite.UP_ARROW_SHEET_H);
+        drawBadgeFrame(g, x, y, w, h, state);
+        boolean disabled = (state == 3 || state == 2);
+        boolean hovered = (state == 1);
+        int color = disabled ? 0xFF545C6C : (hovered ? 0xFFFFDF7A : 0xFFC8A040);
+        if (w % 2 == 0 && h % 2 == 0) {
+            int midX1 = x + w / 2 - 1;
+            int midX2 = x + w / 2;
+            int midY1 = y + h / 2 - 1;
+            int midY2 = y + h / 2;
+            g.fill(midX1, midY1 - 1, midX2 + 1, midY1, color);
+            g.fill(midX1 - 1, midY1, midX2 + 2, midY1 + 1, color);
+            g.fill(midX1 - 2, midY2, midX2 + 3, midY2 + 1, color);
+            g.fill(midX1 - 2, midY2 + 1, midX1, midY2 + 2, color);
+            g.fill(midX2 + 1, midY2 + 1, midX2 + 3, midY2 + 2, color);
+        } else {
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            g.fill(cx, cy - 2, cx + 1, cy - 1, color);
+            g.fill(cx - 1, cy - 1, cx + 2, cy, color);
+            g.fill(cx - 2, cy, cx + 3, cy + 1, color);
+            g.fill(cx - 3, cy + 1, cx - 1, cy + 2, color);
+            g.fill(cx + 2, cy + 1, cx + 4, cy + 2, color);
+        }
     }
 
-    public static void drawDownArrow(GuiGraphicsExtractor g, int x, int y, int state) {
-        SkinSprite sprite = SkinSprite.DOWN_ARROW_STATES[state];
-        drawSprite(g, SkinSprite.DOWN_ARROW, x, y, sprite,
-                   SkinSprite.DOWN_ARROW_SHEET_W, SkinSprite.DOWN_ARROW_SHEET_H);
+    public static void drawUpArrow(GuiGraphicsExtractor g, int x, int y, int state) {
+        drawUpArrow(g, x, y, 14, 14, state);
     }
 
     public static void drawDownArrow(GuiGraphicsExtractor g, int x, int y, int w, int h, int state) {
-        SkinSprite sprite = SkinSprite.DOWN_ARROW_STATES[state];
-        drawSprite(g, SkinSprite.DOWN_ARROW, x, y, w, h, sprite,
-                   SkinSprite.DOWN_ARROW_SHEET_W, SkinSprite.DOWN_ARROW_SHEET_H);
+        drawBadgeFrame(g, x, y, w, h, state);
+        boolean disabled = (state == 3 || state == 2);
+        boolean hovered = (state == 1);
+        int color = disabled ? 0xFF545C6C : (hovered ? 0xFFFFDF7A : 0xFFC8A040);
+        if (w % 2 == 0 && h % 2 == 0) {
+            int midX1 = x + w / 2 - 1;
+            int midX2 = x + w / 2;
+            int midY1 = y + h / 2 - 1;
+            int midY2 = y + h / 2;
+            g.fill(midX1 - 2, midY1 - 1, midX1, midY1, color);
+            g.fill(midX2 + 1, midY1 - 1, midX2 + 3, midY1, color);
+            g.fill(midX1 - 2, midY1, midX2 + 3, midY1 + 1, color);
+            g.fill(midX1 - 1, midY2, midX2 + 2, midY2 + 1, color);
+            g.fill(midX1, midY2 + 1, midX2 + 1, midY2 + 2, color);
+        } else {
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            g.fill(cx - 3, cy - 2, cx - 1, cy - 1, color);
+            g.fill(cx + 2, cy - 2, cx + 4, cy - 1, color);
+            g.fill(cx - 2, cy - 1, cx + 3, cy, color);
+            g.fill(cx - 1, cy, cx + 2, cy + 1, color);
+            g.fill(cx, cy + 1, cx + 1, cy + 2, color);
+        }
+    }
+
+    public static void drawDownArrow(GuiGraphicsExtractor g, int x, int y, int state) {
+        drawDownArrow(g, x, y, 14, 14, state);
     }
 
     // ── Internal blit helpers ──
@@ -273,6 +663,7 @@ public final class SkinRender {
                              int u, int v, int srcW, int srcH,
                              int sheetW, int sheetH,
                              int targetW, int targetH) {
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x, y, (float) u, (float) v, targetW, targetH, srcW, srcH, sheetW, sheetH);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x, y,
+               (float) u, (float) v, targetW, targetH, srcW, srcH, sheetW, sheetH);
     }
 }

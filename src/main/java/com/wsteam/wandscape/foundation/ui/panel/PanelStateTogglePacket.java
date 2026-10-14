@@ -4,16 +4,16 @@ import com.wsteam.wandscape.content.road.network.RoadAreaSyncPacket;
 import com.wsteam.wandscape.content.building.network.BuildingAreaSyncPacket;
 import com.wsteam.wandscape.content.colony.network.ColonyStatsSyncPacket;
 
-import com.wsteam.wandscape.api.ColonyApi;
+import com.wsteam.wandscape.content.colony.ownership.ColonyOwnership;
 import com.wsteam.wandscape.api.ColonyStatusApi;
 import com.wsteam.wandscape.content.colony.data.ColonyStatusSnapshot;
 import com.wsteam.wandscape.api.WandscapeApis;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.UUID;
 
@@ -23,10 +23,13 @@ import static com.wsteam.wandscape.Wandscape.MODID;
  * Client→Server: Notifies server that the player opened or closed the Wandscape panel.
  * Server stores this state to gate building right-click interactions.
  *
- * <p>On open, if no colony exists near the player, the server auto-creates one at the
- * player's position (moved earlier from the "first town hall placement with no colony"
- * flow), so the colony exists before the first building is placed — which the per-colony
- * first-free ({@code first_free}) claim requires.
+ * <p>On open, the server resolves the player's **current** colony
+ * ({@code ColonyOwnership.activeColony}) and pushes that colony's stats snapshot; the
+ * building-area packet is sent either way (empty when there is no current colony, so a
+ * previous world's cached boundaries cannot leak into the new save).
+ *
+ * <p>无当前镇 = 建镇引导态：**绝不回退到空间最近小镇**（否则无镇玩家会观察到别人的小镇数据），
+ * 也**不会**自动为玩家创建殖民地——建镇只能由「右键无主市政厅 → 命名」触发。
  */
 public record PanelStateTogglePacket(boolean open) implements CustomPacketPayload {
 
@@ -43,24 +46,19 @@ public record PanelStateTogglePacket(boolean open) implements CustomPacketPayloa
         UUID playerId = player.getUUID();
         if (packet.open) {
             PanelStateTracker.open(playerId);
-            UUID colonyId = null;
-            ColonyApi colonyApi = WandscapeApis.getColonyApiSilently();
-            if (colonyApi != null) {
-                // 完全平行隔离：面板永远只绑定玩家自己的小镇；没有小镇 = 建镇引导态，
-                // 绝不回退到空间「最近小镇」（否则无镇玩家会观察到别人的小镇数据）。
-                colonyId = colonyApi.getColonyByFounder(playerId);
-                // Always sync building areas（无小镇时发空包清空客户端缓存）——否则缓存会带着
-                // 上一世界（存档）的建筑边界框进入新存档，首次建建筑时误报重叠。
-                BuildingAreaSyncPacket.sendToPlayer(player, colonyId);
-                if (colonyId != null) {
-                    ColonyStatusApi metricsApi = WandscapeApis.getColonyStatusApiSilently();
-                    if (metricsApi != null) {
-                        ColonyStatusSnapshot snap = metricsApi.getSnapshotSafe(colonyId);
-                        if (snap.colonyId() != null) {
-                            PacketDistributor.sendToPlayer(player, ColonyStatsSyncPacket.fromSnapshot(snap));
-                        }
-                    }
-                }
+            // 完全平行隔离：面板永远只绑定玩家**当前操作的小镇**（可由玩家切换，不再等于
+            // 「我创始的那座」）；没有当前镇 = 建镇引导态，
+            // 绝不回退到空间「最近小镇」（否则无镇玩家会观察到别人的小镇数据）。
+            UUID colonyId = ColonyOwnership.activeColony(player);
+            // Always sync building areas（无当前镇时发空包清空客户端缓存）——否则缓存会带着
+            // 上一世界（存档）的建筑边界框进入新存档，首次建建筑时误报重叠。
+            BuildingAreaSyncPacket.sendToPlayer(player, colonyId);
+            // 顶栏统计：无当前镇时 getSnapshotSafe(null) 给 EMPTY（colonyId = null），
+            // 照发不误正好把客户端上一座镇的顶栏清空——这就是引导态要的「发空包清缓存」。
+            ColonyStatusApi metricsApi = WandscapeApis.getColonyStatusApiSilently();
+            if (metricsApi != null) {
+                ColonyStatusSnapshot snap = metricsApi.getSnapshotSafe(colonyId);
+                Net.toPlayer(player, ColonyStatsSyncPacket.fromSnapshot(snap));
             }
 
             // Roads are level-global — sync under-construction roads for the construction ghost.

@@ -19,14 +19,19 @@ public final class ClientConfig {
                     + "已移除游戏内滚轮/Ctrl 调速，改此值即可整体调整。")
             .comment("V-panel camera flight speed (blocks/second), shared by bird's-eye / road (both spline 3D and top-down) / build sub-modes. "
                     + "In-game scroll/Ctrl speed adjustment has been removed; change this value to adjust globally.")
-            .defineInRange("panel.flySpeed", 15.0, 1.0, 200.0);
+            .defineInRange("panel.flySpeed", 30.0, 1.0, 200.0);
 
     public static final ModConfigSpec.IntValue PREVIEW_RESOLUTION = BUILDER
-            .comment("建筑预览 GIF 烘焙分辨率（像素/边，清晰度）：越高越清晰但每帧占的内存/显存越多。"
-                    + "改后需重启游戏重新烘焙。")
-            .comment("Building-preview GIF bake resolution (pixels per side): higher is sharper but each frame uses more memory/VRAM. "
-                    + "Restart the game after changing to re-bake.")
-            .defineInRange("preview.resolution", 128, 48, 256);
+            .comment("建筑预览图烘焙分辨率（像素/边，清晰度），设置中心里是 128/256/512/1024 四档：越高越清晰，"
+                    + "但显存按边长²涨——每栋 256 档 256 KB、512 档 1 MB、1024 档 4 MB，全部建筑常驻时分别约 14 / 56 / 224 MB。"
+                    + "每栋只有一张固定 3/4 视角的静图；施工屏那格按 108 GUI 像素显示（GUI 缩放 3 时约 324 设备像素），"
+                    + "256 已基本贴合，512/1024 只有把图放大看时才有意义。改后需重启游戏重新烘焙。")
+            .comment("Building-preview bake resolution (pixels per side), offered as four tiers (128/256/512/1024): higher is sharper, "
+                    + "but VRAM grows with the square of the edge — 256 KB / 1 MB / 4 MB per building at 256 / 512 / 1024, "
+                    + "i.e. about 14 / 56 / 224 MB with the whole catalog resident. One static 3/4-view image per building; "
+                    + "the construction screen shows it in a 108-GUI-pixel square (~324 device pixels at GUI scale 3), so 256 already "
+                    + "matches it and 512/1024 only pay off when the image is viewed enlarged. Restart the game after changing to re-bake.")
+            .defineInRange("preview.resolution", 256, 128, 1024);
 
     public static final ModConfigSpec.IntValue PREVIEW_FPS = BUILDER
             .comment("建筑预览 GIF 播放帧率（每秒帧数）：越高旋转越顺滑，但帧数越多、烘焙时间与内存越大"
@@ -48,6 +53,16 @@ public final class ClientConfig {
             .comment("Show the random ambient chatter bubbles above mages and tourists. Turning this off does not affect "
                     + "transient event bubbles (purchase / service feedback: item icon × count), nor the nameplate and status text.")
             .define("ui.speechBubbles", true);
+
+    public static final ModConfigSpec.BooleanValue BUILDING_GHOST = BUILDER
+            .comment("是否渲染建筑虚影（放置预览与工地未完工建筑的半透明整栋预览）。关闭后不再画整栋虚影，"
+                    + "只保留建筑包围盒的线框——落点照样对得准。百万级方块的大建筑在弱显卡上可能卡顿甚至爆显存，"
+                    + "那种情况把它关掉即可；同时也不会再做虚影的烘焙与缓存。")
+            .comment("Whether to render the translucent building ghost (placement preview and the footprint of unfinished "
+                    + "construction sites). When off, no per-block ghost is drawn at all and only the bounding-box wireframe "
+                    + "remains, which is still enough to aim with. A million-block building can stutter or exhaust VRAM on weak "
+                    + "GPUs — turn this off for those; the ghost is then neither baked nor cached.")
+            .define("render.buildingGhost", true);
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 }

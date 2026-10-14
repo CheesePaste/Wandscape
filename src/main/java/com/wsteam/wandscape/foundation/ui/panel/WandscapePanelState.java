@@ -1,8 +1,10 @@
 package com.wsteam.wandscape.foundation.ui.panel;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.content.task.component.Position;
+import com.wsteam.wandscape.content.task.ecs.World;
 import com.wsteam.wandscape.content.task.ui.TaskManagementClientState;
 import com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket;
 import com.wsteam.wandscape.content.colony.network.ColonyStatsSyncPacket;
+import com.wsteam.wandscape.content.colony.settings.ColonySettings;
 
 import com.wsteam.wandscape.content.colony.overview.client.OverviewClientState;
 import com.wsteam.wandscape.content.colony.overview.client.OverviewFlightController;
@@ -13,7 +15,9 @@ import com.wsteam.wandscape.content.building.projection.client.ProjectionClientS
 import com.wsteam.wandscape.content.building.projection.network.ProjectionEnterPacket;
 import com.wsteam.wandscape.content.building.projection.network.ProjectionExitPacket;
 import com.wsteam.wandscape.content.road.client.RoadPlacementState;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.panel.PanelStateTogglePacket;
+import com.wsteam.wandscape.foundation.ui.util.CursorGrab;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
@@ -24,7 +28,7 @@ import java.util.UUID;
  */
 public final class WandscapePanelState {
 
-    public enum SubMode { NONE, BUILD_PROJECTION, ROAD_PROJECTION, STATS, OVERVIEW, TASKS, SETTINGS }
+    public enum SubMode { NONE, BUILD_PROJECTION, ROAD_PROJECTION, STATS, OVERVIEW, COLONY, TASKS, SETTINGS }
 
     /** Build projection phase: BAR = selecting building (UI, no ghost), PLACING = in-world placement (ghost visible). */
     public enum BuildPhase { BAR, PLACING }
@@ -33,6 +37,15 @@ public final class WandscapePanelState {
     private static volatile boolean panelHidden = false;
     private static volatile boolean cursorLifted = false;
     private static volatile SubMode activeSubMode = SubMode.NONE;
+    /**
+     * 全客户端**唯一**的「当前镇」（服务端 ColonyStatsSyncPacket 推来，源头是 ActiveColonyTracker）。
+     *
+     * <p>顶栏 / 建筑边界 / 设置中心 / 建造解锁 / 侧边栏「小镇」面板共用这一份。[别顺手加回来]
+     * 侧边栏面板曾经另存一份 {@code selectedColony}，两份状态漂移的表现就是「面板切了但顶栏不变」；
+     * 现在面板只按本字段取花名册缓存（见 {@code ColonyPanelClientState} 类注释），没有第二份可漂移。
+     * 切换走的路径是：面板点行 → SELECT 包 → 服务端 ActiveColonyTracker.setActive →
+     * ColonyContextSync.push（第一个包就是 ColonyStatsSyncPacket）→ 本字段更新 → 各处一起变。
+     */
     private static volatile UUID colonyId = null;
     private static volatile int comfort = 0;
     private static volatile int magic = 0;
@@ -40,6 +53,9 @@ public final class WandscapePanelState {
     private static volatile String colonyName = "";
     private static volatile int colonyLevel = 1;
     private static volatile int colonyExperience = 0;
+    /** 本镇设置（设置中心「本镇」页读它显示，写改动时先乐观更新、再由服务端快照校正）。 */
+    private static volatile int namingStyle = ColonySettings.DEFAULT_NAMING_STYLE.ordinal();
+    private static volatile boolean touristSpawning = ColonySettings.DEFAULT_TOURIST_SPAWN;
 
     // ── HUD fields (synced from ColonyStatsSyncPacket) ──
     private static volatile int touristCount = 0;
@@ -117,7 +133,7 @@ public final class WandscapePanelState {
     /**
      * 是否处于建筑巡检上下文：仅俯瞰(OVERVIEW)模式显示建筑信息顶栏。
      * 建造/道路/任务是操作型子模式——准心对准建筑时不弹建筑信息
-     * （含修复/拆除两按钮），避免误触与界面混淆。
+     * （含复原/拆除两按钮），避免误触与界面混淆。
      */
     public static boolean isInspectContext() {
         return activeSubMode == SubMode.OVERVIEW;
@@ -129,6 +145,12 @@ public final class WandscapePanelState {
     public static String getColonyName() { return colonyName; }
     public static int getColonyLevel() { return colonyLevel; }
     public static int getColonyExperience() { return colonyExperience; }
+    /** 本镇起名风格（NameStyle ordinal）。 */
+    public static int getNamingStyle() { return namingStyle; }
+    public static void setNamingStyle(int style) { namingStyle = style; }
+    /** 本镇是否继续生成游客。 */
+    public static boolean isTouristSpawning() { return touristSpawning; }
+    public static void setTouristSpawning(boolean enabled) { touristSpawning = enabled; }
 
     // ── HUD field getters ──
     public static int getTouristCount() { return touristCount; }
@@ -153,6 +175,14 @@ public final class WandscapePanelState {
 
     public static void setColonyStats(UUID colonyId, int comfort, int magic, int wonder,
                                       String name, int level, int experience) {
+        setColonyStats(colonyId, comfort, magic, wonder, name, level, experience,
+                namingStyle, touristSpawning);
+    }
+
+    /** 不带本镇设置的重载：这两个值维持原样，等真正带它们的同步包（ColonyStatsSyncPacket）来更新。 */
+    public static void setColonyStats(UUID colonyId, int comfort, int magic, int wonder,
+                                      String name, int level, int experience,
+                                      int namingStyle, boolean touristSpawning) {
         WandscapePanelState.colonyId = colonyId;
         WandscapePanelState.comfort = comfort;
         WandscapePanelState.magic = magic;
@@ -160,10 +190,13 @@ public final class WandscapePanelState {
         WandscapePanelState.colonyName = name;
         WandscapePanelState.colonyLevel = level;
         WandscapePanelState.colonyExperience = experience;
+        WandscapePanelState.namingStyle = namingStyle;
+        WandscapePanelState.touristSpawning = touristSpawning;
     }
 
     public static void setColonyStats(UUID colonyId, int comfort, int magic, int wonder,
                                       String name, int level, int experience,
+                                      int namingStyle, boolean touristSpawning,
                                       int touristCount, int overnightStayerCount,
                                       int npcIdleCount, int npcTotalCount,
                                       int earth, int wood, int water, int fire, int wind,
@@ -172,7 +205,8 @@ public final class WandscapePanelState {
                                       List<UUID> underConstructionIds,
                                       List<String> underConstructionNames,
                                       List<Boolean> underConstructionStarted) {
-        setColonyStats(colonyId, comfort, magic, wonder, name, level, experience);
+        setColonyStats(colonyId, comfort, magic, wonder, name, level, experience,
+                namingStyle, touristSpawning);
         WandscapePanelState.touristCount = touristCount;
         WandscapePanelState.overnightStayerCount = overnightStayerCount;
         WandscapePanelState.npcIdleCount = npcIdleCount;
@@ -193,11 +227,6 @@ public final class WandscapePanelState {
                 underConstructionStarted != null ? underConstructionStarted : List.of();
     }
 
-    private static boolean panelEverOpened = false;
-
-    public static boolean isPanelEverOpened() {
-        return panelEverOpened;
-    }
 
     /** 管理面板仅支持主世界：非主世界（下界/末地/模组维度）打开会让俯瞰相机等客户端 UI
      *  状态在主世界假设下运行，造成面板/UI 异常。当前是否处于可打开面板的世界。 */
@@ -216,18 +245,13 @@ public final class WandscapePanelState {
         cursorLifted = false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.mouseHandler != null) {
-            mc.mouseHandler.grabMouse();
+            CursorGrab.grab(mc);
         }
         showBuildingAreas = false;
         BuildingDebugClientState.setActive(true);
-        ClientPacketDistributor.sendToServer(new PanelStateTogglePacket(true));
+        Net.toServer(new PanelStateTogglePacket(true));
         // Default to overview mode
         enterSubMode(SubMode.OVERVIEW);
-
-        if (!panelEverOpened) {
-            panelEverOpened = true;
-            WandscapePanelController.openPanelHelpDocument();
-        }
     }
 
     public static void closePanel() {
@@ -246,7 +270,7 @@ public final class WandscapePanelState {
         cursorLifted = false;
         activeSubMode = SubMode.NONE;
         buildPhase = BuildPhase.BAR;
-        ClientPacketDistributor.sendToServer(new PanelStateTogglePacket(false));
+        Net.toServer(new PanelStateTogglePacket(false));
         // Panel closed → the per-tick reconciler no longer runs, so return the
         // cursor to gameplay (grabbed) directly here.
         grabMouseForGame();
@@ -284,6 +308,8 @@ public final class WandscapePanelState {
         colonyName = "";
         colonyLevel = 1;
         colonyExperience = 0;
+        namingStyle = ColonySettings.DEFAULT_NAMING_STYLE.ordinal();
+        touristSpawning = ColonySettings.DEFAULT_TOURIST_SPAWN;
         touristCount = 0;
         overnightStayerCount = 0;
         npcIdleCount = 0;
@@ -312,6 +338,11 @@ public final class WandscapePanelState {
         buildPhase = BuildPhase.BAR;
         lastClickTime = 0;
         lastClickIndex = -1;
+        // 花名册 / 待处理邀请属于「上一个世界」的服务端同步数据，必须一起清，
+        // 否则断线重连或换存档后面板会先画出旧世界的成员表（服务端推新数据前的那几帧）。
+        com.wsteam.wandscape.content.colony.network.ColonyPanelClientState.reset();
+        // 同族的页内临时状态：小镇面板的「转让镇长」模式不许跟着进下一个世界。
+        com.wsteam.wandscape.content.colony.ui.ColonyManagementOverlay.exitTransferMode();
     }
 
     // ── Cursor helpers (shared by BUILD and ROAD modes) ──
@@ -340,7 +371,7 @@ public final class WandscapePanelState {
         }
         switch (activeSubMode) {
             case OVERVIEW, NONE, STATS -> cursorLifted = false;
-            case BUILD_PROJECTION, ROAD_PROJECTION, TASKS -> cursorLifted = true;
+            case BUILD_PROJECTION, ROAD_PROJECTION, TASKS, COLONY -> cursorLifted = true;
         }
     }
 
@@ -435,7 +466,7 @@ public final class WandscapePanelState {
     }
 
     private static void grabMouseForGame() {
-        Minecraft.getInstance().mouseHandler.grabMouse();
+        CursorGrab.grab();
     }
 
     // ── Sub-mode ──
@@ -447,15 +478,15 @@ public final class WandscapePanelState {
     public static void enterSubMode(SubMode mode) {
         SubMode prev = activeSubMode;
 
-        // OVERVIEW → BUILD_PROJECTION / ROAD_PROJECTION / STATS / TASKS / SETTINGS: keep overview camera active
-        // (STATS, TASKS, and SETTINGS are overlay tabs — closing them must return to the overview camera, not kill it)
+        // OVERVIEW → BUILD_PROJECTION / ROAD_PROJECTION / STATS / COLONY / TASKS / SETTINGS: keep overview camera active
+        // (STATS, COLONY, TASKS, and SETTINGS are overlay tabs — closing them must return to the overview camera, not kill it)
         if (prev == SubMode.OVERVIEW && (mode == SubMode.BUILD_PROJECTION || mode == SubMode.ROAD_PROJECTION
-                || mode == SubMode.STATS || mode == SubMode.TASKS || mode == SubMode.SETTINGS)) {
+                || mode == SubMode.STATS || mode == SubMode.COLONY || mode == SubMode.TASKS || mode == SubMode.SETTINGS)) {
             activeSubMode = mode;
             switch (mode) {
                 case BUILD_PROJECTION -> {
                     buildPhase = BuildPhase.BAR;
-                    ClientPacketDistributor.sendToServer(new ProjectionEnterPacket());
+                    Net.toServer(new ProjectionEnterPacket());
                     if (!buildingBarOpen) {
                         openBuildingBar();
                     }
@@ -467,10 +498,10 @@ public final class WandscapePanelState {
                     liftCursorForUI();
                 }
                 case TASKS -> {
-                    ClientPacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(true));
+                    Net.toServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(true));
                     liftCursorForUI();
                 }
-                case SETTINGS -> {
+                case SETTINGS, COLONY -> {
                     liftCursorForUI();
                 }
             }
@@ -484,7 +515,7 @@ public final class WandscapePanelState {
         switch (mode) {
             case BUILD_PROJECTION -> {
                 buildPhase = BuildPhase.BAR;
-                ClientPacketDistributor.sendToServer(new ProjectionEnterPacket());
+                Net.toServer(new ProjectionEnterPacket());
                 if (!buildingBarOpen) openBuildingBar();
             }
             case ROAD_PROJECTION -> {
@@ -494,10 +525,10 @@ public final class WandscapePanelState {
                 liftCursorForUI();
             }
             case TASKS -> {
-                ClientPacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(true));
+                Net.toServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(true));
                 liftCursorForUI();
             }
-            case SETTINGS -> {
+            case SETTINGS, COLONY -> {
                 liftCursorForUI();
             }
             case OVERVIEW -> OverviewFlightController.enter();
@@ -506,6 +537,10 @@ public final class WandscapePanelState {
     }
 
     public static void exitCurrentSubMode() {
+        // 离开小镇页 → 复位「转让镇长」模式：它只是页内的一次性选择，不该跨页存活
+        if (activeSubMode == SubMode.COLONY) {
+            com.wsteam.wandscape.content.colony.ui.ColonyManagementOverlay.exitTransferMode();
+        }
         switch (activeSubMode) {
             case BUILD_PROJECTION -> {
                 if (buildingBarOpen) {
@@ -513,7 +548,7 @@ public final class WandscapePanelState {
                 }
                 buildPhase = BuildPhase.BAR;
                 if (ProjectionClientState.isProjecting()) {
-                    ClientPacketDistributor.sendToServer(new ProjectionExitPacket());
+                    Net.toServer(new ProjectionExitPacket());
                     ProjectionClientState.suspendProjection();
                 }
                 // If entered from overview, go back to pure overview
@@ -550,7 +585,7 @@ public final class WandscapePanelState {
                 }
             }
             case TASKS -> {
-                ClientPacketDistributor.sendToServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(false));
+                Net.toServer(new com.wsteam.wandscape.content.task.network.TaskPanelSubscribePacket(false));
                 TaskManagementClientState.reset();
                 if (OverviewClientState.isActive()) {
                     activeSubMode = SubMode.OVERVIEW;
@@ -558,7 +593,7 @@ public final class WandscapePanelState {
                     return;
                 }
             }
-            case SETTINGS -> {
+            case SETTINGS, COLONY -> {
                 if (OverviewClientState.isActive()) {
                     activeSubMode = SubMode.OVERVIEW;
                     syncCursorToState();

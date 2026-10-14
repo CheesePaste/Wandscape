@@ -1,4 +1,7 @@
 package com.wsteam.wandscape.content.items.scepter.internal;
+
+import com.wsteam.wandscape.content.colony.ownership.ColonyOwnership;
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.api.NpcApi;
 import com.wsteam.wandscape.content.task.ecs.World;
 
@@ -9,11 +12,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
-import javax.annotation.Nullable;
 import java.util.UUID;
 
 /**
  * 玩家权杖服务端业务：应用右键命令 + 本殖民地校验 + 玩家上屏反馈。
+ *
+ * <p>权杖物品已从合成与创造栏隐藏，但庇护/敌对这两个模式的实现仍是唯一一份——法杖的
+ * 同名模式（{@code WandModeService}）直接复用 {@link #toggleShelter}/{@link #toggleHostile}，
+ * 不另写一套标记逻辑。和平/跟随是权杖专属，法杖不提供。
  *
  * <p>范围归属「本殖民地」（与盟誓戒指同语义）：和平/跟随要求目标法师属于玩家自己殖民地的法师；
  * 庇护/敌对要求玩家有殖民地（标记存该殖民地名下，只指挥该殖民地法师）。无殖民地/跨殖民地拒绝
@@ -69,11 +75,18 @@ public final class ScepterService {
     }
 
     // ── 庇护 / 敌对：切换殖民地标记（持久化到 ScepterMarksSavedData）──
+    // 公开给法杖的庇护/敌对模式复用（WandModeService）：同一份校验与写入口，不另起一套。
 
-    private static void toggleShelter(ServerPlayer player, LivingEntity target) {
-        UUID colonyId = ownColony(player);
+    /** 切换目标的庇护状态；要求玩家有自己的小镇，标记落该殖民地名下。 */
+    public static void toggleShelter(ServerPlayer player, LivingEntity target) {
+        UUID colonyId = ColonyOwnership.activeColony(player);
         if (colonyId == null) {
             fail(player, "message.wandscape.scepter.no_colony");
+            return;
+        }
+        // 档位：权杖指令 = MANAGER（映射「权杖指令（ScepterService）」），标记只指挥该镇法师。
+        if (!ColonyOwnership.hasRole(player, colonyId, ColonyRole.MANAGER)) {
+            ColonyOwnership.deny(player, "mage", "法师");
             return;
         }
         ScepterMarksSavedData data = ScepterMarksSavedData.get(player.level().getServer());
@@ -87,10 +100,16 @@ public final class ScepterService {
                 shortId(target.getUUID()), shortId(colonyId));
     }
 
-    private static void toggleHostile(ServerPlayer player, LivingEntity target) {
-        UUID colonyId = ownColony(player);
+    /** 切换目标的强制仇恨状态（单槽；转移即替换旧目标）；盟友不能标记，要求有自己的小镇。 */
+    public static void toggleHostile(ServerPlayer player, LivingEntity target) {
+        UUID colonyId = ColonyOwnership.activeColony(player);
         if (colonyId == null) {
             fail(player, "message.wandscape.scepter.no_colony");
+            return;
+        }
+        // 档位：权杖指令 = MANAGER（映射「权杖指令（ScepterService）」）。
+        if (!ColonyOwnership.hasRole(player, colonyId, ColonyRole.MANAGER)) {
+            ColonyOwnership.deny(player, "mage", "法师");
             return;
         }
         // 防误点：盟友（玩家/同殖民地法师/同殖民地游客/庇护名单等 isFriendlyForce）不能被标记为
@@ -121,39 +140,33 @@ public final class ScepterService {
 
     // ── 校验与辅助 ──
 
-    /** 目标法师必须属于玩家自己创建的殖民地；否则拒绝并反馈。 */
+    /**
+     * 目标法师必须属于玩家有权指挥的殖民地（该镇档位 ≥ MANAGER）；否则拒绝并反馈。
+     *
+     * <p>判据按**目标法师所属镇**，而不是玩家的当前镇：一人可同时在多座镇，若他在某镇是 MANAGER，
+     * 该镇的法师就归他指挥——这与「当前操作的小镇」是两个轴，不能混用 activeColony 代替。
+     */
     private static boolean requireOwnMage(ServerPlayer player, WandscapeNpc npc) {
-        UUID colonyId = ownColony(player);
-        if (colonyId == null) {
-            fail(player, "message.wandscape.scepter.no_colony");
+        NpcApi npcApi = com.wsteam.wandscape.api.WandscapeApis.getNpcApiSilently();
+        UUID npcColony = npcApi != null ? npcApi.getNpcColony(npc.getUUID()) : null;
+        if (!npc.isColonyNpc() || npcColony == null) {
+            fail(player, "message.wandscape.scepter.other_colony");
             return false;
         }
-        NpcApi npcApi = com.wsteam.wandscape.api.WandscapeApis.getNpcApiSilently();
-        if (!npc.isColonyNpc() || npcApi == null || !colonyId.equals(npcApi.getNpcColony(npc.getUUID()))) {
-            fail(player, "message.wandscape.scepter.other_colony");
+        // 档位：权杖指令 = MANAGER（映射「权杖指令（ScepterService）」）。
+        if (!ColonyOwnership.hasRole(player, npcColony, ColonyRole.MANAGER)) {
+            ColonyOwnership.deny(player, "mage", "法师");
             return false;
         }
         return true;
     }
 
-    /** 玩家创建殖民地的 UUID；无殖民地（含 API 未就绪）返回 null。 */
-    @Nullable
-    private static UUID ownColony(ServerPlayer player) {
-        try {
-            var api = com.wsteam.wandscape.api.WandscapeApis.getColonyApiSilently();
-            return api != null ? api.getColonyByFounder(player.getUUID()) : null;
-        } catch (RuntimeException e) {
-            Log.warn(TAG, "Failed to resolve own colony for {}: {}", shortId(player.getUUID()), e.toString());
-            return null;
-        }
-    }
-
     private static void ok(ServerPlayer player, String key, Object... args) {
-        player.sendSystemMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args));
     }
 
     private static void fail(ServerPlayer player, String key, Object... args) {
-        player.sendSystemMessage(Component.translatable(key, args), true);
+        player.sendSystemMessage(Component.translatable(key, args));
     }
 
     private static void log(ServerPlayer player, String action, boolean value, WandscapeNpc npc) {

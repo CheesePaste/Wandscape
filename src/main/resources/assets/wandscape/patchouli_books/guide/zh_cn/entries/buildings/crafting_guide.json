@@ -1,13 +1,20 @@
 {
-  "name": "合成台",
+  "name": "装备工坊",
   "category": "wandscape:buildings",
   "icon": "wandscape:wand",
-  "sortnum": 3,
+  "sortnum": 5,
   "read_by_default": true,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(italic)$(#6b5a45)本页还没写完。$()"
+      "text": "法杖、权杖、盟誓戒指这类要随身带的东西都在装备工坊做。发布任务后由法师动手，成品直接进小镇仓库，不会进你的背包；材料也一样从仓库里扣，你背包里的东西它不看。$(br2)面板右下角的【委派】能让一名法师专职这座工坊，规则与取舍见$(l:wandscape:buildings/delegation_guide)《委派》$(/l)。"
+    },
+    {
+      "type": "patchouli:image",
+      "images": [
+        "wandscape:textures/guidebook/crafting_panel.png"
+      ],
+      "text": "装备工坊发布任务，成品直接进小镇仓库"
     }
   ]
 }

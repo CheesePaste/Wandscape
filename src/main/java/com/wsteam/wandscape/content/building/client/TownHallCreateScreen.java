@@ -1,6 +1,7 @@
 package com.wsteam.wandscape.content.building.client;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState;
+import com.wsteam.wandscape.foundation.ui.util.CursorGrab;
 
 import com.wsteam.wandscape.content.colony.network.ColonyCreateRequestPacket;
 import com.wsteam.wandscape.foundation.ui.I18n;
@@ -66,7 +67,7 @@ public class TownHallCreateScreen extends MedievalScreen {
             name = I18n.name("gui.wandscape.townhall_create.default_name", "魔法小镇").getString();
         }
         confirmed = true;
-        ClientPacketDistributor.sendToServer(new ColonyCreateRequestPacket(townHallAnchor, name));
+        Net.toServer(new ColonyCreateRequestPacket(townHallAnchor, name));
         this.onClose();
     }
 
@@ -78,7 +79,7 @@ public class TownHallCreateScreen extends MedievalScreen {
                 name = I18n.name("gui.wandscape.townhall_create.default_name", "魔法小镇").getString();
             }
             confirmed = true;
-            ClientPacketDistributor.sendToServer(new ColonyCreateRequestPacket(townHallAnchor, name));
+            Net.toServer(new ColonyCreateRequestPacket(townHallAnchor, name));
         }
         super.onClose();
         // 确保清理建造栏和子模式，防止关闭弹窗后因光标抬起与建造栏开启导致 WASD / 视角冻结
@@ -91,18 +92,15 @@ public class TownHallCreateScreen extends MedievalScreen {
         com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.syncCursorToState();
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.mouseHandler != null && !com.wsteam.wandscape.foundation.ui.panel.WandscapePanelState.isCursorLifted()) {
-            mc.mouseHandler.grabMouse();
+            CursorGrab.grab(mc);
         }
     }
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        int keyCode = event.key();
-        int scanCode = event.scancode();
-        int modifiers = event.modifiers();
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
-                || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER
-                || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
+                || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER
+                || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
             confirm();
             return true;
         }
@@ -111,10 +109,7 @@ public class TownHallCreateScreen extends MedievalScreen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
-        if (button == 0 && isConfirmHit(mouseX, mouseY)) {
+        if (event.button() == 0 && isConfirmHit(event.x(), event.y())) {
             confirm();
             return true;
         }
@@ -142,7 +137,15 @@ public class TownHallCreateScreen extends MedievalScreen {
         // Name input field (inset)
         int ebX = cx - 92;
         int ebY = topPos + headerHeight + 24;
-        drawInsetField(g, ebX, ebY, 184, font.lineHeight + 6);
+        int ebW = 184;
+        int ebH = font.lineHeight + 6;
+        drawInsetField(g, ebX, ebY, ebW, ebH);
+        if (nameBox != null && nameBox.isFocused()) {
+            g.fill(ebX, ebY, ebX + ebW, ebY + 1, MedievalColors.BORDER_GOLD_BRIGHT);
+            g.fill(ebX, ebY + ebH - 1, ebX + ebW, ebY + ebH, MedievalColors.BORDER_GOLD_BRIGHT);
+            g.fill(ebX, ebY, ebX + 1, ebY + ebH, MedievalColors.BORDER_GOLD_BRIGHT);
+            g.fill(ebX + ebW - 1, ebY, ebX + ebW, ebY + ebH, MedievalColors.BORDER_GOLD_BRIGHT);
+        }
 
         // Hint
         String hint = I18n.name("gui.wandscape.townhall_create.name_hint", "输入魔法小镇名称").getString();
@@ -157,7 +160,7 @@ public class TownHallCreateScreen extends MedievalScreen {
         drawMinimalBox(g, bx, by, bw, bh, !pendingName.trim().isEmpty() && hover, hover);
         String label = I18n.name("gui.wandscape.townhall_create.create", "创建").getString();
         g.text(font, label, cx - font.width(label) / 2,
-                by + (bh - font.lineHeight) / 2, MedievalColors.TEXT_WARM_WHITE);
+                by + (bh - font.lineHeight) / 2, hover ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE);
     }
 
     @Override

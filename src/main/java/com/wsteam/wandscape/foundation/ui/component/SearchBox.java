@@ -1,4 +1,5 @@
 package com.wsteam.wandscape.foundation.ui.component;
+import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.gui.Font;
@@ -17,7 +18,7 @@ import java.util.function.Function;
 /**
  * Medieval-styled search box shared by all Wandscape screens.
  * Draws its own inset field; matching uses the localized name + raw id so
- * both Chinese and English queries work (the Workstation approach).
+ * both Chinese and English queries work (the Item Workshop approach).
  */
 public class SearchBox extends EditBox {
 
@@ -32,7 +33,17 @@ public class SearchBox extends EditBox {
 
     @Override
     public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        MedievalScreen.drawInsetField(g, getX() - 1, getY() - 2, getWidth() + 2, getHeight() + 4);
+        int bx = getX() - 1;
+        int by = getY() - 2;
+        int bw = getWidth() + 2;
+        int bh = getHeight() + 4;
+        MedievalScreen.drawInsetField(g, bx, by, bw, bh);
+        if (isFocused()) {
+            g.fill(bx, by, bx + bw, by + 1, MedievalColors.BORDER_GOLD_BRIGHT);
+            g.fill(bx, by + bh - 1, bx + bw, by + bh, MedievalColors.BORDER_GOLD_BRIGHT);
+            g.fill(bx, by, bx + 1, by + bh, MedievalColors.BORDER_GOLD_BRIGHT);
+            g.fill(bx + bw - 1, by, bx + bw, by + bh, MedievalColors.BORDER_GOLD_BRIGHT);
+        }
         super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
     }
 

@@ -1,0 +1,14 @@
+{
+  "type": "misc",
+  "craft_station": "crafting_station",
+  "id": "soulward_charm",
+  "display_name": "守魂护符",
+  "output": { "item": "wandscape:soulward_charm" },
+  "cost": {
+    "dark": 4000,
+    "metal": 5000
+  },
+  "unlock_requirement": {
+    "min_colony_level": 5
+  }
+}

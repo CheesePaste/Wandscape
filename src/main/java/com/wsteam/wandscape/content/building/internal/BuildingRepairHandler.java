@@ -9,6 +9,7 @@ import com.wsteam.wandscape.content.building.data.BuildingConfig;
 import com.wsteam.wandscape.content.building.projection.BuildingRotation;
 import com.wsteam.wandscape.content.building.data.WorkItem;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.util.BlockIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
@@ -20,8 +21,8 @@ import java.util.UUID;
 /**
  * Manual repair entry point: {@link #triggerRepair} scans a building for missing
  * pattern blocks and enqueues a {@code build:place_structure} repair task.
- * 建筑被破坏不再导致停摆（已移除 1/3 阈值与自动修复），缺失方块仅在玩家主动点「修复」时补齐；
- * 受损建筑照常运转、照常贡献。
+ * 建筑被破坏不再导致停摆（已移除 1/3 阈值与自动复原），缺失方块仅在玩家主动点「复原」时补齐；
+ * 缺方块的建筑照常运转、照常贡献。
  */
 public final class BuildingRepairHandler {
     private static final String TAG = "BuildingRepairHandler";
@@ -88,7 +89,9 @@ public final class BuildingRepairHandler {
         params.put("building_id", new JsonPrimitive(state.getBuildingId().toString()));
         params.put("offsets", offsets);
         params.put("blocks", blocks);
-        params.put("blocks_nbt", blocksNbt);
+        // 键名必须是 "block_nbt"：蓝图（BlueprintDefaults.placeStructure）读的是它。
+        // 这里曾写成 "blocks_nbt"，与建造路径那个死参数同名 → 修复后的箱子/告示牌同样丢 NBT。
+        params.put("block_nbt", blocksNbt);
         params.put("name", new JsonPrimitive(config.displayName()));
 
         // Restore decorative entities too — replay the full list (idempotent:
@@ -120,7 +123,7 @@ public final class BuildingRepairHandler {
             String blockId = entry.getValue().getAsString();
             if (blockId == null || "minecraft:air".equals(blockId)) continue;
             // Strip blockstate properties; element mappings use bare IDs only.
-            String pureId = blockId.replaceAll("\\[.*?\\]", "").trim();
+            String pureId = BlockIds.stripBlockState(blockId);
             if (!elementApi.hasElementMapping(pureId)) continue;
             counts.merge(pureId, 1, Integer::sum);
         }
@@ -156,15 +159,11 @@ public final class BuildingRepairHandler {
 
         List<BlockOffset> damaged = BuildCompleteListener.findDamagedBlocks(level, state.getAnchor(), config, state.getRotationSteps());
         if (damaged.isEmpty()) {
-            Log.info(TAG, "[Building] Repair triggered but no damage found for {} at {}",
-                    state.getBuildingTypeId(), state.getAnchor());
             return false;
         }
 
         enqueueRepairForOffsets(state, config, damaged);
         data.setDirty();
-        Log.info(TAG, "[Building] Repair triggered manually for {} at {} — {} blocks damaged, repair enqueued",
-                state.getBuildingTypeId(), state.getAnchor(), damaged.size());
         return true;
     }
 

@@ -1,13 +1,28 @@
 {
-  "name": "Crafting Station",
+  "name": "Equipment Workshop",
   "category": "wandscape:buildings",
   "icon": "wandscape:wand",
-  "sortnum": 3,
+  "sortnum": 5,
   "read_by_default": true,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(italic)$(#6b5a45)This page has not been written yet.$()"
+      "text": "Wands, scepters, oath rings and other gear you carry around are made in the Equipment Workshop. Post the job and a mage does the work$(br);"
+    },
+    {
+      "type": "patchouli:image",
+      "images": [
+        "wandscape:textures/guidebook/crafting_panel.png"
+      ],
+      "text": "An Equipment Workshop task sends the product straight to the warehouse"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "the finished item goes into the town warehouse rather than your inventory, and the materials come out of the warehouse too — nothing"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "in your own backpack is touched. Delegate one mage to this workshop from the panel's lower right;$(br) see $(l:wandscape:buildings/delegation_guide)《Delegation》$(/l)."
     }
   ]
 }

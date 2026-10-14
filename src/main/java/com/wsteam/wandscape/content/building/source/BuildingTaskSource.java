@@ -17,6 +17,7 @@ import com.wsteam.wandscape.content.task.engine.pool.BuildingTaskPool;
 import com.wsteam.wandscape.content.task.engine.pool.GlobalTask;
 import com.wsteam.wandscape.content.task.engine.pool.GlobalTaskPool;
 import com.wsteam.wandscape.content.task.engine.pool.TaskRequest;
+import com.wsteam.wandscape.content.task.event.TaskCompleted;
 import com.wsteam.wandscape.content.task.runtime.TaskState;
 import com.wsteam.wandscape.content.task.source.TaskSource;
 import com.wsteam.wandscape.content.warehouse.ColonyItemBank;
@@ -26,6 +27,7 @@ import com.wsteam.wandscape.Wandscape;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -47,10 +49,6 @@ public class BuildingTaskSource implements TaskSource {
     // Poll every 1 second (20 ticks)
     private static final int POLL_INTERVAL_TICKS = 20;
 
-    // Log heartbeat every N polls to avoid spam
-    private int pollCount = 0;
-    private static final int HEARTBEAT_INTERVAL = 10; // every ~10 seconds
-
     @Override
     public int pollIntervalTicks() {
         return POLL_INTERVAL_TICKS;
@@ -61,7 +59,7 @@ public class BuildingTaskSource implements TaskSource {
         var api = com.wsteam.wandscape.content.building.internal.BuildingApiImpl.get();
         if (api == null) return;
 
-        pollCount++;
+        ensureSubscribed(world);
 
         BuildingTaskPool btp = world.buildingTaskPool;
 
@@ -69,36 +67,55 @@ public class BuildingTaskSource implements TaskSource {
         if (btp != null) {
             for (var entry : btp.getAll().entrySet()) {
                 UUID buildingId = entry.getKey();
-                btp.pruneParked(buildingId, pool);
+                var queue = entry.getValue();
 
-                Long headId = entry.getValue().getHeadTaskId();
-                if (headId != null) {
-                    GlobalTask head = pool.get(headId);
-                    if (head == null || head.state == TaskState.COMPLETED) {
-                        btp.onHeadCompleted(buildingId, resolveColony(api, buildingId), pool);
+                if (queue.hasActiveBatches() || queue.hasPendingBatches() || queue.hasCompletionData()
+                        || queue.hasBatchJob()
+                        || (queue.hasParked() && queue.hasCompletionData())) {
+                    for (long batchId : new ArrayList<>(queue.getActiveBatchIds())) {
+                        GlobalTask task = pool.get(batchId);
+                        if (task != null && task.state == TaskState.AWAITING_RESOURCES) {
+                            btp.parkHead(buildingId, batchId);
+                            api.clearCurrentTask(buildingId);
+                            Log.debug(LogCategory.BUILDING, "source", "building {} batch #{} parked on resource shortage",
+                                    buildingId.toString().substring(0, 8), batchId);
+                        }
+                    }
+                    boolean finished = btp.checkBatchesProgress(buildingId, pool, world.eventBus);
+                    if (finished) {
                         api.clearCurrentTask(buildingId);
-                        Log.debug(LogCategory.BUILDING, "source", "cleanup building {} head #{} completed",
-                                buildingId.toString().substring(0, 8), headId);
-                    } else if (head.state == TaskState.AWAITING_RESOURCES) {
-                        if (head.buildingId != null && isProductionTask(head)
-                                && (isElementShortage(head) || isCapacityShortage(head))) {
-                            // 生产任务中途缺元素/仓库满仓（发布后资源或容量被并发任务抢走）→ 回收回队列，
-                            // 不 park 进不可见的 AWAITING_RESOURCES：任务留在面板可见，
-                            // 下方发布区按「元素不足/仓库容量不足」跳过它，直到补齐/空出容量。
-                            WorkItem recycled = new WorkItem(head.blueprintId, head.taskParams, head.priority);
-                            api.enqueueWork(buildingId, recycled);
-                            pool.cancelTask(headId, world);
+                    }
+                } else {
+                    btp.pruneParked(buildingId, pool);
+                    Long headId = queue.getHeadTaskId();
+                    if (headId != null) {
+                        GlobalTask head = pool.get(headId);
+                        if (head == null || head.state == TaskState.COMPLETED) {
                             btp.onHeadCompleted(buildingId, resolveColony(api, buildingId), pool);
                             api.clearCurrentTask(buildingId);
-                            Log.debug(LogCategory.BUILDING, "source", "building {} head #{} recycled to queue on element/capacity shortage",
+                            Log.debug(LogCategory.BUILDING, "source", "cleanup building {} head #{} completed",
                                     buildingId.toString().substring(0, 8), headId);
-                        } else {
-                            // 非生产任务（建材运输等）或缺的是物品原料（如药水玻璃瓶）→ 维持 park，
-                            // 等资源到账由唤醒路径继续。
-                            btp.parkHead(buildingId, headId);
-                            api.clearCurrentTask(buildingId);
-                            Log.debug(LogCategory.BUILDING, "source", "building {} head #{} parked on resource shortage",
-                                    buildingId.toString().substring(0, 8), headId);
+                        } else if (head.state == TaskState.AWAITING_RESOURCES) {
+                            if (head.buildingId != null && isProductionTask(head)
+                                    && (isElementShortage(head) || isCapacityShortage(head))) {
+                                // 生产任务中途缺元素/仓库满仓（发布后资源或容量被并发任务抢走）→ 回收回队列，
+                                // 不 park 进不可见的 AWAITING_RESOURCES：任务留在面板可见，
+                                // 下方发布区按「元素不足/仓库容量不足」跳过它，直到补齐/空出容量。
+                                WorkItem recycled = new WorkItem(head.blueprintId, head.taskParams, head.priority);
+                                api.enqueueWork(buildingId, recycled);
+                                pool.cancelTask(headId, world);
+                                btp.onHeadCompleted(buildingId, resolveColony(api, buildingId), pool);
+                                api.clearCurrentTask(buildingId);
+                                Log.debug(LogCategory.BUILDING, "source", "building {} head #{} recycled to queue on element/capacity shortage",
+                                        buildingId.toString().substring(0, 8), headId);
+                            } else {
+                                // 非生产任务（建材运输等）或缺的是物品原料（如药水玻璃瓶）→ 维持 park，
+                                // 等资源到账由唤醒路径继续。
+                                btp.parkHead(buildingId, headId);
+                                api.clearCurrentTask(buildingId);
+                                Log.debug(LogCategory.BUILDING, "source", "building {} head #{} parked on resource shortage",
+                                        buildingId.toString().substring(0, 8), headId);
+                            }
                         }
                     }
                 }
@@ -115,9 +132,6 @@ public class BuildingTaskSource implements TaskSource {
         List<UUID> buildingIds = api.getBuildingsWithPendingWork(null);
         // Deterministic order so no building is starved by map order (id sort for fairness).
         buildingIds.sort(Comparator.comparing(UUID::toString));
-
-        if (pollCount % HEARTBEAT_INTERVAL == 0) {
-        }
 
         ChunkLoadManager chunkLoad = ChunkLoadManager.get();
 
@@ -181,9 +195,6 @@ public class BuildingTaskSource implements TaskSource {
 
                 if (taskId >= 0) {
                     api.setCurrentTask(buildingId, toTaskUuid(taskId));
-                    Log.info(TAG, "[BuildingTaskSource] >>> TASK PUBLISHED: id=#{} blueprint={} building={} pool_size={}",
-                            taskId, item.blueprintId(),
-                            buildingId.toString().substring(0, 8), pool.size());
                 }
             } catch (Exception e) {
                 chunkLoad.releaseBuilding(buildingId);
@@ -274,13 +285,19 @@ public class BuildingTaskSource implements TaskSource {
         return true;
     }
 
-    /** 队列里是否存在现在能发布的条目（读队列，不弹）。 */
+    /**
+     * 队列里是否存在现在能发布的条目（读队列，不弹）。
+     *
+     * <p>读的是 {@code getClaimableWork}（共享组队列 ∪ 自有队列）而非 {@code getQueue}：后者
+     * 「共享队列优先」，会把拆除/复原这类进自有队列的任务整体遮蔽，导致共享队列类别的建筑
+     * 永远判为无活可发布。
+     */
     private static boolean hasEligibleWork(com.wsteam.wandscape.content.building.internal.BuildingApiImpl api, UUID buildingId,
                                            @Nullable Map<ElementType, Long> elementSnapshot,
                                            @Nullable Long capacityRemaining,
                                            @Nullable ColonyItemBank bank,
                                            @Nullable UUID colonyId) {
-        for (WorkItem item : api.getQueue(buildingId)) {
+        for (WorkItem item : api.getClaimableWork(buildingId)) {
             if (isEligible(item, elementSnapshot, capacityRemaining, bank, colonyId)) return true;
         }
         return false;
@@ -340,10 +357,13 @@ public class BuildingTaskSource implements TaskSource {
      * blocks. Stops the NPC mid-task, releases the footprint chunk lease, and
      * clears the {@link BuildingApi} current-task marker.
      *
-     * <p>The material flow is intentionally left untouched: an in-flight
-     * {@code request_resource} transport finishes and commits on its own, which
-     * matches {@code cancelBuilding}'s existing "materials are charged in one
-     * bulk commit at construction start" refund assumption.
+     * <p>The material flow is stopped together with the task: an in-flight
+     * {@code request_resource} transport is cancelled and its warehouse reservation released,
+     * so a cancelled building is never charged for materials it will never use. Without that,
+     * cancelling mid-flight refunds nothing (the charge ledger is still empty) and then the
+     * transport lands and deducts anyway — the player silently loses a whole material set.
+     * Whatever does get charged lands in the building's ledger, which is
+     * {@code cancelBuilding}'s refund ceiling.
      *
      * <p>Idempotent: a building whose queue was already removed returns no task
      * ids and is a no-op (safe to call from both undo and demolish paths).
@@ -353,13 +373,13 @@ public class BuildingTaskSource implements TaskSource {
         if (world == null || world.taskPool == null || world.buildingTaskPool == null) return;
 
         for (long taskId : world.buildingTaskPool.removeBuilding(buildingId)) {
-            world.taskPool.cancelTask(taskId, world);
+            cancelInFlightResourceRequest(world.taskPool.cancelTask(taskId, world));
         }
 
         // Sweep any active tasks in the global pool explicitly tagged with this buildingId
         for (GlobalTask task : world.taskPool.all()) {
             if (buildingId.equals(task.buildingId) && task.state != TaskState.COMPLETED) {
-                world.taskPool.cancelTask(task.id, world);
+                cancelInFlightResourceRequest(world.taskPool.cancelTask(task.id, world));
             }
         }
 
@@ -373,5 +393,47 @@ public class BuildingTaskSource implements TaskSource {
     /** Convert engine long task id to a UUID for BuildingApi tracking. */
     private static UUID toTaskUuid(long taskId) {
         return new UUID(taskId, 0);
+    }
+
+    /**
+     * 撤销建筑任务时，把它那笔还在飞的建材请求一并撤掉：运输是纯视觉的，撤销只释放仓库预占，
+     * 一分钱都不会扣。{@code npcId < 0}（任务还没派给谁）时无事可做。
+     */
+    private static void cancelInFlightResourceRequest(long npcId) {
+        if (npcId < 0) return;
+        var runtime = com.wsteam.wandscape.content.task.runtime.TaskRuntime.getActive();
+        if (runtime == null) return;
+        var exec = runtime.getResourceReqExec();
+        if (exec != null) exec.cancelForNpc(npcId);
+    }
+
+    private boolean eventSubscribed = false;
+
+    private void ensureSubscribed(World world) {
+        if (eventSubscribed || world.eventBus == null) return;
+        eventSubscribed = true;
+        world.eventBus.subscribe(TaskCompleted.class, this::onTaskCompleted);
+    }
+
+    private void onTaskCompleted(TaskCompleted e) {
+        World world = World.getActive();
+        if (world == null || world.buildingTaskPool == null || world.taskPool == null) return;
+        GlobalTask task = world.taskPool.get(e.taskId());
+        if (task == null || task.buildingId == null) return;
+
+        BuildingTaskPool btp = world.buildingTaskPool;
+        UUID buildingId = task.buildingId;
+        if (btp.isBatchBuilding(buildingId)) {
+            boolean finished = btp.checkBatchesProgress(buildingId, world.taskPool, world.eventBus);
+            if (finished) {
+                var api = com.wsteam.wandscape.content.building.internal.BuildingApiImpl.get();
+                if (api != null) {
+                    api.clearCurrentTask(buildingId);
+                }
+                if (!btp.hasHead(buildingId) && !btp.hasParked(buildingId)) {
+                    ChunkLoadManager.get().releaseBuilding(buildingId);
+                }
+            }
+        }
     }
 }

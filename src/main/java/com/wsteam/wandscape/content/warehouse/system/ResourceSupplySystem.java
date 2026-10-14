@@ -1,6 +1,4 @@
 package com.wsteam.wandscape.content.warehouse.system;
-
-import com.wsteam.wandscape.content.production.ProductionRules;
 import com.wsteam.wandscape.content.building.source.BuildingTaskSource;
 
 import com.google.gson.JsonArray;
@@ -102,6 +100,14 @@ public class ResourceSupplySystem implements EcsSystem {
                 continue;
             }
 
+            // 工地建材：自动补料只在放下建筑/道路时发一次（补不上才在这里顺延补一次），
+            // 之后一律等玩家在工地面板点「一键制作」——否则玩家删掉自动补的合成任务后，
+            // 这里每 40 tick 又补一条，删了又回来。
+            if (com.wsteam.wandscape.content.building.internal.ConstructionSupply
+                    .handleAwaitingConstructionTask(task)) {
+                continue;
+            }
+
             for (ResourceStack need : task.awaitingResource) {
                 int available = world.colonyResources.available(colonyId, need.resource());
                 if (available >= need.amount()) continue;
@@ -111,9 +117,13 @@ public class ResourceSupplySystem implements EcsSystem {
     }
 
     /**
-     * 扫描工作站/合成站/魔法工坊队列里元素不足的生产配方：按殖民地聚合每种元素的缺口，
+     * 扫描物品工坊/装备工坊/魔法工坊队列里元素不足的生产配方：按殖民地聚合每种元素的缺口，
      * 走 {@link #trySupplyResource}（先合成、回退节点采集）自动补齐。这些条目留在队列
      * 原位（面板可见「缺元素」），补齐后由 BuildingTaskSource 的发布扫描自然挑中。
+     *
+     * <p>先把队列里所有条目的元素需求按殖民地求和、再与库存比一次，不能逐条减库存后相加：
+     * 拆批后同一配方在队列里就有多条（圆石 x1000 × 30），逐条各减一次库存会严重低估缺口
+     * （同一份库存被减 N 次），补料给少了队列就长时间卡在「缺元素」。
      */
     private void scanProductionQueues(World world) {
         if (!isAutoGatherEnabled()) return;
@@ -123,7 +133,7 @@ public class ResourceSupplySystem implements EcsSystem {
         ColonyItemBank bank = ColonyItemBank.get(server.overworld());
         if (bank == null) return;
 
-        Map<UUID, Map<ElementType, Long>> deficitsByColony = new LinkedHashMap<>();
+        Map<UUID, Map<ElementType, Long>> requiredByColony = new LinkedHashMap<>();
         Set<String> seenGroups = new HashSet<>();
         for (String category : List.of("workstation", "crafting_station", "magic_station")) {
             for (UUID buildingId : api.getBuildingsByCategory(null, category)) {
@@ -135,30 +145,27 @@ public class ResourceSupplySystem implements EcsSystem {
                 String groupKey = colonyId + "|" + bd.getBuildingTypeId();
                 if (!seenGroups.add(groupKey)) continue;
 
-                Map<ElementType, Long> available = bank.getElementSnapshot(colonyId);
                 for (WorkItem item : api.getQueue(buildingId)) {
                     String bid = item.blueprintId();
                     if (!ProductionEligibility.isElementCosting(bid)) continue;
-                    Map<ElementType, Long> required;
-                    try {
-                        required = ProductionEligibility.requiredElements(bid, item.params());
-                    } catch (ProductionRules.InvalidAmountException e) {
-                        Log.warn(TAG, "Invalid production amount cannot request supply: {}", e.getMessage());
-                        continue;
-                    }
-                    for (ElementType el : ProductionEligibility.missingElements(required, available)) {
-                        long deficit = required.get(el) - available.getOrDefault(el, 0L);
-                        deficitsByColony.computeIfAbsent(colonyId, k -> new LinkedHashMap<>())
-                                .merge(el, Math.max(1, deficit), Long::sum);
+                    Map<ElementType, Long> required = ProductionEligibility.requiredElements(bid, item.params());
+                    Map<ElementType, Long> colonyRequired =
+                            requiredByColony.computeIfAbsent(colonyId, k -> new LinkedHashMap<>());
+                    for (var e : required.entrySet()) {
+                        colonyRequired.merge(e.getKey(), e.getValue(), Long::sum);
                     }
                 }
             }
         }
 
-        for (var colonyEntry : deficitsByColony.entrySet()) {
+        for (var colonyEntry : requiredByColony.entrySet()) {
             UUID colonyId = colonyEntry.getKey();
+            Map<ElementType, Long> available = bank.getElementSnapshot(colonyId);
             for (var e : colonyEntry.getValue().entrySet()) {
-                trySupplyResource(new ResourceId(e.getKey().getId()), e.getValue().intValue(), colonyId, world);
+                long deficit = e.getValue() - available.getOrDefault(e.getKey(), 0L);
+                if (deficit <= 0) continue;
+                trySupplyResource(new ResourceId(e.getKey().getId()),
+                        (int) Math.min(deficit, Integer.MAX_VALUE), colonyId, world);
             }
         }
     }
@@ -200,11 +207,42 @@ public class ResourceSupplySystem implements EcsSystem {
      */
     public static boolean enqueueSynthesize(String itemId, int amount, @Nullable UUID colonyId,
                                             @Nullable World world, boolean atFront) {
+        return enqueueSynthesize(itemId, amount, colonyId, world,
+                atFront ? WandscapeConstants.TASK_PRIORITY_RESTOCK : WandscapeConstants.TASK_PRIORITY_AUTO,
+                atFront);
+    }
+
+    /**
+     * Explicit-priority variant: the caller picks the queue band itself (工地「一键制作」走
+     * 玩家档 80，放下时的自动补一次仍走自动档 40). {@code restock} adds the {@code supply=restock}
+     * marker, which exempts the task from the warehouse-capacity block.
+     */
+    public static boolean enqueueSynthesize(String itemId, int amount, @Nullable UUID colonyId,
+                                            @Nullable World world, int priority, boolean restock) {
+        return enqueueSynthesize(itemId, amount, colonyId, world, priority, restock,
+                restock ? "restock" : "auto", "", restock ? "商店补货" : "");
+    }
+
+    /**
+     * Explicit-source variant: records what originated this synthesize request (building construction,
+     * road construction, shop restock, or auto supply).
+     */
+    public static boolean enqueueSynthesize(String itemId, int amount, @Nullable UUID colonyId,
+                                            @Nullable World world, int priority, boolean restock,
+                                            @Nullable String sourceType, @Nullable String sourceId,
+                                            @Nullable String sourceName) {
         var recipes = Wandscape.PRODUCTION_RECIPE_LOADER;
         if (recipes == null) return false;
-        if (recipes.getSynthesizeRecipe(itemId) == null) return false;
+        var synthRecipe = recipes.getSynthesizeRecipe(itemId);
+        if (synthRecipe == null) return false;
 
-        int inFlight = countSynthesizeInFlight(itemId, colonyId, world);
+        // 配方门控：未解锁的配方不可被自动合成
+        if (colonyId != null && !com.wsteam.wandscape.content.production.ProductionRecipeManager
+                .isSynthesizeUnlocked(colonyId, synthRecipe.id())) {
+            return false;
+        }
+
+        int inFlight = countSynthesizeInFlight(itemId, colonyId, world, sourceType, sourceId);
         int toAdd = amount - inFlight;
         if (toAdd <= 0) return true; // already covered by queued/running production
 
@@ -232,30 +270,24 @@ public class ResourceSupplySystem implements EcsSystem {
         params.put("recipe_id", new JsonPrimitive(itemId));
         params.put("count", new JsonPrimitive(count));
         // 补货驱动的合成标记 supply=restock：仓库满仓时该任务豁免（防殖民地瘫痪）。
-        if (atFront) {
+        if (restock) {
             params.put("supply", new JsonPrimitive("restock"));
         }
-        int channelTicks;
-        try {
-            channelTicks = com.wsteam.wandscape.Wandscape.PRODUCTION_RECIPE_LOADER != null
-                    ? com.wsteam.wandscape.Wandscape.PRODUCTION_RECIPE_LOADER.computeSynthesizeChannelTicks(itemId, count)
-                    : ProductionRules.channelTicks(count,
-                            com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
-            ProductionEligibility.requiredElements("production:synthesize", params);
-        } catch (ProductionRules.InvalidAmountException e) {
-            Log.warn(TAG, "Automatic synthesis rejected: {}", e.getMessage());
-            return false;
+        if (sourceType != null && !sourceType.isBlank()) {
+            params.put("source_type", new JsonPrimitive(sourceType));
         }
+        if (sourceId != null && !sourceId.isBlank()) {
+            params.put("source_id", new JsonPrimitive(sourceId));
+        }
+        if (sourceName != null && !sourceName.isBlank()) {
+            params.put("source_name", new JsonPrimitive(sourceName));
+        }
+        int channelTicks = com.wsteam.wandscape.Wandscape.PRODUCTION_RECIPE_LOADER != null
+                ? com.wsteam.wandscape.Wandscape.PRODUCTION_RECIPE_LOADER.computeSynthesizeChannelTicks(itemId, count)
+                : com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit() * count;
         params.put("channel_ticks", new JsonPrimitive(channelTicks));
 
-        // 商店补货（atFront）比自动补产（卡资源缺口的短供）更优先：前者进补货段，
-        // 后者进自动段，队列按优先级分段排序。
-        int priority = atFront
-                ? WandscapeConstants.TASK_PRIORITY_RESTOCK
-                : WandscapeConstants.TASK_PRIORITY_AUTO;
         api.enqueueWork(stationId, new WorkItem("production:synthesize", params, priority));
-        Log.info(TAG, "shortfall {} x{} → synthesize:{} at workstation {} ({} already in flight, priority={})",
-                itemId, amount, itemId, stationId.toString().substring(0, 8), inFlight, priority);
         return true;
     }
 
@@ -267,6 +299,15 @@ public class ResourceSupplySystem implements EcsSystem {
      * the queued portion.
      */
     public static int countSynthesizeInFlight(String itemId, @Nullable UUID colonyId, @Nullable World world) {
+        return countSynthesizeInFlight(itemId, colonyId, world, null, null);
+    }
+
+    /**
+     * Source-scoped variant: sums synthesize work for {@code itemId} filtered by {@code sourceType}
+     * and {@code sourceId} (e.g. only tasks originating from a specific building or road edge).
+     */
+    public static int countSynthesizeInFlight(String itemId, @Nullable UUID colonyId, @Nullable World world,
+                                             @Nullable String sourceType, @Nullable String sourceId) {
         String key = stripMcPrefix(itemId);
         int total = 0;
 
@@ -276,6 +317,8 @@ public class ResourceSupplySystem implements EcsSystem {
                 if (!"production:synthesize".equals(t.blueprintId)) continue;
                 if (colonyId != null && !colonyId.equals(resolveColonyId(t))) continue;
                 if (!sameRecipe(key, t.taskParams.get("recipe_id"))) continue;
+                if ((sourceType != null || sourceId != null)
+                        && !matchesSource(t.taskParams, t.priority, sourceType, sourceId)) continue;
                 total += intParam(t.taskParams.get("count"));
             }
         }
@@ -294,6 +337,8 @@ public class ResourceSupplySystem implements EcsSystem {
                 for (WorkItem item : api.getQueue(stationId)) {
                     if (!"production:synthesize".equals(item.blueprintId())) continue;
                     if (!sameRecipe(key, item.params().get("recipe_id"))) continue;
+                    if ((sourceType != null || sourceId != null)
+                            && !matchesSource(item.params(), item.priority(), sourceType, sourceId)) continue;
                     total += intParam(item.params().get("count"));
                 }
             }
@@ -304,7 +349,7 @@ public class ResourceSupplySystem implements EcsSystem {
     /**
      * Number of workstation buildings (optionally colony-scoped) currently working on a
      * {@code production:synthesize} task — either a running pool task anchored to them or
-     * a synthesize item still sitting in their queue. This is the "工作中工作站数量"
+     * a synthesize item still sitting in their queue. This is the "工作中物品工坊数量"
      * divisor for the construction-site panel's start-time estimate.
      */
     public static int countSynthesizingWorkstations(@Nullable UUID colonyId, @Nullable World world) {
@@ -350,98 +395,98 @@ public class ResourceSupplySystem implements EcsSystem {
     }
 
     /**
-     * Cancel auto-generated synthesize tasks (priority <= TASK_PRIORITY_AUTO) in the
-     * colony's workstations that were spawned for the given material quantities.
-     * Called when a building construction is cancelled or undone.
+     * Cancel all synthesize tasks (both queued in workstations and running in the pool)
+     * belonging to a specific source (e.g. an under-construction building or road).
+     *
+     * @param colonyId   colony scope
+     * @param sourceType source type, e.g. "building" or "road" or "player"
+     * @param sourceId   source UUID string (e.g. buildingId or edgeId); if empty, matches all of that sourceType
+     * @param world      ECS world
+     * @return number of tasks cancelled (queued + running)
      */
-    public static void cancelAutoSynthesize(@Nullable UUID colonyId,
-                                            Map<String, Integer> materialCounts,
-                                            @Nullable World world) {
-        if (materialCounts == null || materialCounts.isEmpty()) return;
+    public static int cancelTasksForSource(@Nullable UUID colonyId,
+                                           @Nullable String sourceType,
+                                           @Nullable String sourceId,
+                                           @Nullable World world) {
         var api = getBuildingApi();
-        if (api == null) return;
+        if (api == null) return 0;
 
+        int cancelled = 0;
+        int removedQueued = 0;
+        int cancelledRunning = 0;
         List<UUID> stations = api.getBuildingsByCategory(colonyId, "workstation");
         Set<String> processedGroups = new HashSet<>();
 
-        for (var entry : materialCounts.entrySet()) {
-            String itemId = entry.getKey();
-            String strippedKey = stripMcPrefix(itemId);
-            int remainingToCancel = entry.getValue();
-            if (remainingToCancel <= 0) continue;
+        // 1. Process queued WorkItems in workstation queues
+        for (UUID stationId : stations) {
+            BuildingData bd = api.getBuilding(stationId);
+            if (bd == null) continue;
+            String groupKey = bd.getColonyId() + "|" + bd.getBuildingTypeId();
+            if (!processedGroups.add(groupKey)) continue;
 
-            // 1. Process queued WorkItems in workstation queues
-            for (UUID stationId : stations) {
-                if (remainingToCancel <= 0) break;
-                BuildingData bd = api.getBuilding(stationId);
-                if (bd == null) continue;
-                String groupKey = bd.getColonyId() + "|" + bd.getBuildingTypeId();
-                if (!processedGroups.add(groupKey + "|" + strippedKey)) continue;
-
-                List<WorkItem> queue = api.getQueue(stationId);
-                for (int i = queue.size() - 1; i >= 0; i--) {
-                    if (remainingToCancel <= 0) break;
-                    WorkItem item = queue.get(i);
-                    if (!"production:synthesize".equals(item.blueprintId())) continue;
-                    if (item.priority() > WandscapeConstants.TASK_PRIORITY_AUTO) continue;
-                    if (!sameRecipe(strippedKey, item.params().get("recipe_id"))) continue;
-
-                    int count = intParam(item.params().get("count"));
-                    if (count <= remainingToCancel) {
-                        api.removeFromQueue(stationId, i);
-                        remainingToCancel -= count;
-                        Log.info(TAG, "[CancelAutoSupply] Removed auto-synthesize WorkItem for {} x{} from station {}",
-                                strippedKey, count, stationId.toString().substring(0, 8));
-                    } else {
-                        // Partially reduce count
-                        int newCount = count - remainingToCancel;
-                        // Re-enqueue with reduced count
-                        Map<String, JsonElement> params = new LinkedHashMap<>(item.params());
-                        params.put("count", new JsonPrimitive(newCount));
-                        int oldTicks = intParam(item.params().get("channel_ticks"));
-                        int channelTicks;
-                        try {
-                            channelTicks = oldTicks > 0
-                                    ? (int) Math.max(1, (long) oldTicks * newCount / count)
-                                    : ProductionRules.channelTicks(newCount,
-                                            com.wsteam.wandscape.foundation.util.BalanceValues.workstationCraftTicksPerUnit());
-                            ProductionEligibility.requiredElements(item.blueprintId(), params);
-                        } catch (ProductionRules.InvalidAmountException e) {
-                            Log.warn(TAG, "Auto-synthesis reduction rejected before queue mutation: {}", e.getMessage());
-                            continue;
-                        }
-                        params.put("channel_ticks", new JsonPrimitive(channelTicks));
-                        api.removeFromQueue(stationId, i);
-                        api.enqueueWork(stationId, new WorkItem(item.blueprintId(), params, item.priority()));
-                        Log.info(TAG, "[CancelAutoSupply] Reduced auto-synthesize WorkItem for {} from x{} to x{} at station {}",
-                                strippedKey, count, newCount, stationId.toString().substring(0, 8));
-                        remainingToCancel = 0;
-                    }
+            List<WorkItem> queue = api.getQueue(stationId);
+            for (int i = queue.size() - 1; i >= 0; i--) {
+                WorkItem item = queue.get(i);
+                if (matchesSource(item.params(), item.priority(), sourceType, sourceId)) {
+                    api.removeFromQueue(stationId, i);
+                    cancelled++;
+                    removedQueued++;
                 }
             }
+        }
 
-            // 2. If still remaining, check running GlobalTasks in world.taskPool
-            if (remainingToCancel > 0 && world != null && world.taskPool != null) {
-                for (GlobalTask t : world.taskPool.all()) {
-                    if (remainingToCancel <= 0) break;
-                    if (t.state == TaskState.COMPLETED) continue;
-                    if (!"production:synthesize".equals(t.blueprintId)) continue;
-                    if (t.priority > WandscapeConstants.TASK_PRIORITY_AUTO) continue;
-                    if (!sameRecipe(strippedKey, t.taskParams.get("recipe_id"))) continue;
+        // 2. Check running GlobalTasks in world.taskPool
+        if (world != null && world.taskPool != null) {
+            for (GlobalTask t : world.taskPool.all()) {
+                if (t.state == TaskState.COMPLETED) continue;
+                if (!"production:synthesize".equals(t.blueprintId)) continue;
+                if (colonyId != null && !colonyId.equals(resolveColonyId(t))) continue;
 
-                    int count = intParam(t.taskParams.get("count"));
+                if (matchesSource(t.taskParams, t.priority, sourceType, sourceId)) {
                     world.taskPool.cancelTask(t.id, world);
                     if (t.buildingId != null && world.buildingTaskPool != null) {
                         world.buildingTaskPool.onHeadCompleted(t.buildingId, colonyId, world.taskPool);
                         api.clearCurrentTask(t.buildingId);
                     }
-                    remainingToCancel -= count;
-                    Log.info(TAG, "[CancelAutoSupply] Cancelled running auto-synthesize task #{} for {} x{}",
-                            t.id, strippedKey, count);
+                    cancelled++;
+                    cancelledRunning++;
                 }
             }
         }
+
+        // 逐条打会随队列深度爆量（实测一次取消在 1.1 秒内打了 156 行），只留一条汇总。
+        if (cancelled > 0) {
+            Log.info(TAG, "[CancelSource] {}:{} — removed {} queued item(s), cancelled {} running task(s)",
+                    sourceType, sourceId, removedQueued, cancelledRunning);
+        }
+        return cancelled;
     }
+
+    private static boolean matchesSource(Map<String, JsonElement> params, int priority,
+                                         @Nullable String sourceType, @Nullable String sourceId) {
+        String itemSourceType = paramStr(params, "source_type");
+        String itemSourceId = paramStr(params, "source_id");
+
+        // If explicitly tagged with source_type
+        if (itemSourceType != null && !itemSourceType.isEmpty()) {
+            if (sourceType != null && !sourceType.isEmpty() && !sourceType.equalsIgnoreCase(itemSourceType)) return false;
+            if (sourceId != null && !sourceId.isEmpty()) {
+                return sourceId.equalsIgnoreCase(itemSourceId);
+            }
+            return true;
+        }
+
+        // Untagged fallback:
+        if ("player".equalsIgnoreCase(sourceType)) {
+            return priority == WandscapeConstants.TASK_PRIORITY_PLAYER;
+        }
+        if ("restock".equalsIgnoreCase(sourceType)) {
+            return "restock".equals(paramStr(params, "supply"));
+        }
+        return false;
+    }
+
+
 
     private static boolean sameRecipe(String strippedKey, JsonElement recipeParam) {
         return recipeParam != null && recipeParam.isJsonPrimitive()
@@ -462,6 +507,16 @@ public class ResourceSupplySystem implements EcsSystem {
             return el.getAsInt();
         }
         return 0;
+    }
+
+    @Nullable
+    private static String paramStr(@Nullable Map<String, JsonElement> params, String key) {
+        if (params == null) return null;
+        JsonElement el = params.get(key);
+        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
+            return el.getAsString();
+        }
+        return null;
     }
 
     private static String stripMcPrefix(String id) {
@@ -535,8 +590,6 @@ public class ResourceSupplySystem implements EcsSystem {
             api.enqueueWork(representativeId, new WorkItem(blueprint, params,
                     WandscapeConstants.TASK_PRIORITY_AUTO));
         }
-        Log.info(TAG, "shortfall {} x{} → gather on node {} ({} harvests, {} already in flight)",
-                element, deficit, representativeId.toString().substring(0, 8), harvests, inFlight);
     }
 
     /**

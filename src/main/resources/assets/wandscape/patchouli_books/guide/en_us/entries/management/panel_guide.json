@@ -7,15 +7,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The management panel is the interaction core of the mod.$(br2)Open the panel: By default, press V to open. The state is shown below."
+      "text": "$(italic)$(#6b5a45)Press V to open it, and press V again to close it.$()$(br2)$(bold)Opening it$()$(br2)The management panel is the core of the mod's interaction."
     },
     {
       "type": "patchouli:text",
-      "text": "Basic Operations:$(br2)Interaction: Aim at a mage or building to see a white bounding box. Right-click to open its details page.$(br2)Switch Modes: Press 1, 2, 3, 4 to switch sub-modes on the left:$(br2)1→《Building Sub-Mode》: Construct buildings"
+      "text": "The left column holds the five sub-modes: press 1 to 5 with the panel open to enter one, and press the same number again or ESC to leave."
     },
     {
       "type": "patchouli:text",
-      "text": "2→《Road Sub-Mode》: Pave roads and shape terrain$(br2)3→《Quest Hall》: Manage tasks and mage status$(br2)4→《Settings》: Modify mod settings"
+      "text": "Aim at a mage or a building and the target gets a white bounding box; right-click then opens its details page.$(br2)$(bold)The five sub-modes$()$(li)1→$(l:wandscape:management/panel_build_guide)《Build Mode》$(/l): Construct buildings"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)2→$(l:wandscape:management/panel_road_guide)《Road Mode》$(/l): Pave roads and shape terrain$(li)3→$(l:wandscape:management/panel_colony_guide)《Town Panel》$(/l): Switch towns and manage members$(li)4→$(l:wandscape:management/panel_tasks_guide)《Task Hall》$(/l): Manage tasks and mage status$(li)5→$(l:wandscape:management/panel_settings_guide)《Settings》$(/l): Modify mod settings"
     }
   ]
 }

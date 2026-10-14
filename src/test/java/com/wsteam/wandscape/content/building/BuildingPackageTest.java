@@ -4,7 +4,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.wsteam.wandscape.Config;
 import com.wsteam.wandscape.content.building.data.BuildingConfig;
+import com.wsteam.wandscape.content.building.data.BlockOffset;
 import com.wsteam.wandscape.content.building.data.BuildingPackage;
+import com.wsteam.wandscape.content.building.data.PatternCodec;
 import com.wsteam.wandscape.content.building.internal.BuildingConfigLoader;
 import com.wsteam.wandscape.foundation.ui.settings.SettingItem;
 import com.wsteam.wandscape.foundation.ui.settings.SettingTab;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -63,14 +66,14 @@ class BuildingPackageTest {
                 {
                     "id": "cottage",
                     "display_name": "Cozy Cottage",
-                    "category": "basic",
-                    "palette": ["minecraft:oak_planks"],
-                    "block_indices": [0],
-                    "pattern": [[0, 0, 0]]
+                    "category": "basic"
                 }
                 """;
+        JsonObject cottageObj = JsonParser.parseString(buildingJson).getAsJsonObject();
+        cottageObj.add(PatternCodec.KEY, PatternCodec.encode(
+                List.of("minecraft:oak_planks"), List.of(new BlockOffset(0, 0, 0)), List.of(0)));
         BuildingConfigLoader loader = BuildingConfigLoader.getInstance();
-        loader.registerFromJsonString("default", buildingJson);
+        loader.registerFromJson("default", cottageObj);
 
         // Canonical full ID lookup
         BuildingConfig byFullId = loader.get("default:cottage");
@@ -94,14 +97,14 @@ class BuildingPackageTest {
                 {
                     "id": "tea_house",
                     "display_name": "Tea House",
-                    "category": "service",
-                    "palette": ["minecraft:bamboo_planks"],
-                    "block_indices": [0],
-                    "pattern": [[0, 0, 0]]
+                    "category": "service"
                 }
                 """;
+        JsonObject teaHouseObj = JsonParser.parseString(customJson).getAsJsonObject();
+        teaHouseObj.add(PatternCodec.KEY, PatternCodec.encode(
+                List.of("minecraft:bamboo_planks"), List.of(new BlockOffset(0, 0, 0)), List.of(0)));
         BuildingConfigLoader loader = BuildingConfigLoader.getInstance();
-        loader.registerFromJsonString("oriental", customJson);
+        loader.registerFromJson("oriental", teaHouseObj);
 
         BuildingConfig byFull = loader.get("oriental:tea_house");
         assertNotNull(byFull);
@@ -121,8 +124,8 @@ class BuildingPackageTest {
     @Test
     void testMultiplePackagesSortingByPriority() {
         BuildingConfigLoader loader = BuildingConfigLoader.getInstance();
-        loader.registerPackage(new BuildingPackage("pack_c", "Pack C", "", "", "1.0", "", 200, List.of()));
-        loader.registerPackage(new BuildingPackage("pack_a", "Pack A", "", "", "1.0", "", 10, List.of()));
+        loader.registerPackage(new BuildingPackage("pack_c", "Pack C", Map.<String, String>of(), "", Map.<String, String>of(), "", "1.0", "", 200, List.of()));
+        loader.registerPackage(new BuildingPackage("pack_a", "Pack A", Map.<String, String>of(), "", Map.<String, String>of(), "", "1.0", "", 10, List.of()));
 
         List<BuildingPackage> all = loader.getAllPackages();
         assertTrue(all.size() >= 3);
@@ -149,11 +152,8 @@ class BuildingPackageTest {
         buildingJson.addProperty("package_id", "steampunk");
         buildingJson.addProperty("display_name", "Clock Tower");
         buildingJson.addProperty("category", "wonder");
-        com.google.gson.JsonArray palette = new com.google.gson.JsonArray();
-        palette.add("minecraft:copper_block");
-        buildingJson.add("palette", palette);
-        buildingJson.add("block_indices", new com.google.gson.JsonArray());
-        buildingJson.add("pattern", new com.google.gson.JsonArray());
+        buildingJson.add(PatternCodec.KEY, PatternCodec.encode(
+                List.of("minecraft:copper_block"), List.of(new BlockOffset(0, 0, 0)), List.of(0)));
 
         loader.registerFromJson("steampunk", buildingJson);
 
@@ -218,7 +218,7 @@ class BuildingPackageTest {
     void testSettingsRegistryPackagesTab() {
         Config.setDisabledPackages(List.of());
         BuildingConfigLoader loader = BuildingConfigLoader.getInstance();
-        loader.registerPackage(new BuildingPackage("oriental", "东风竹韵包", "东方风格建筑", "Wandscape", "1.0.0", "minecraft:bamboo", 50, List.of()));
+        loader.registerPackage(new BuildingPackage("oriental", "东风竹韵包", Map.of(), "东方风格建筑", Map.of(), "Wandscape", "1.0.0", "minecraft:bamboo", 50, List.of()));
 
         List<SettingItem> items = SettingsRegistry.getItems(SettingTab.PACKAGES);
         assertNotNull(items);
@@ -258,7 +258,7 @@ class BuildingPackageTest {
         pkgMetaJson.addProperty("author", "Wandscape");
         pkgMetaJson.addProperty("icon", "minecraft:bamboo");
         pkgMetaJson.addProperty("priority", 50);
-        loader.loadFromDataPath("oriental/package", pkgMetaJson);
+        loader.loadFromDataPath("oriental/" + BuildingPackage.FILE_NAME, pkgMetaJson);
 
         BuildingPackage orientalPkg = loader.getPackage("oriental");
         assertNotNull(orientalPkg);
@@ -271,11 +271,8 @@ class BuildingPackageTest {
         buildingJson.addProperty("id", "bamboo_hall");
         buildingJson.addProperty("display_name", "Bamboo Hall");
         buildingJson.addProperty("category", "basic");
-        com.google.gson.JsonArray palette = new com.google.gson.JsonArray();
-        palette.add("minecraft:bamboo_planks");
-        buildingJson.add("palette", palette);
-        buildingJson.add("block_indices", new com.google.gson.JsonArray());
-        buildingJson.add("pattern", new com.google.gson.JsonArray());
+        buildingJson.add(PatternCodec.KEY, PatternCodec.encode(
+                List.of("minecraft:bamboo_planks"), List.of(new BlockOffset(0, 0, 0)), List.of(0)));
 
         loader.loadFromDataPath("oriental/bamboo_hall", buildingJson);
 
@@ -334,7 +331,7 @@ class BuildingPackageTest {
             assertTrue(SettingsOverlay.canModifySettings());
 
             BuildingConfigLoader loader = BuildingConfigLoader.getInstance();
-            loader.registerPackage(new BuildingPackage("oriental", "东风竹韵包", "", "", "1.0", "", 50, List.of()));
+            loader.registerPackage(new BuildingPackage("oriental", "东风竹韵包", Map.<String, String>of(), "", Map.<String, String>of(), "", "1.0", "", 50, List.of()));
             Config.setPackageEnabled("oriental", true);
 
             List<SettingItem> items = SettingsRegistry.getItems(SettingTab.PACKAGES);

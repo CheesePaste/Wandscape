@@ -238,4 +238,50 @@ public final class CuriosCompatImpl {
             }
         });
     }
+    /** 保存实体全部 Curios 槽位的饰品数据（死亡封存/复活恢复用）。 */
+    public static net.minecraft.nbt.CompoundTag saveCurios(LivingEntity entity, net.minecraft.core.HolderLookup.Provider registries) {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        CuriosApi.getCuriosInventory(entity).ifPresent(handler -> {
+            net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+            for (ICurioStacksHandler stacksHandler : handler.getCurios().values()) {
+                String identifier = stacksHandler.getIdentifier();
+                IDynamicStackHandler stacks = stacksHandler.getStacks();
+                for (int i = 0; i < stacks.getSlots(); i++) {
+                    ItemStack stack = stacks.getStackInSlot(i);
+                    if (!stack.isEmpty()) {
+                        net.minecraft.nbt.CompoundTag itemTag = new net.minecraft.nbt.CompoundTag();
+                        itemTag.putString("slot", identifier);
+                        itemTag.putInt("index", i);
+                        itemTag.put("item", ItemStack.CODEC.encodeStart(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack).getOrThrow());
+                        list.add(itemTag);
+                    }
+                }
+            }
+            tag.put("curios", list);
+        });
+        return tag;
+    }
+
+    /** 恢复实体全部 Curios 槽位的饰品数据。 */
+    public static void restoreCurios(LivingEntity entity, net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        if (!tag.contains("curios")) return;
+        net.minecraft.nbt.ListTag list = tag.getListOrEmpty("curios");
+        CuriosApi.getCuriosInventory(entity).ifPresent(handler -> {
+            for (int i = 0; i < list.size(); i++) {
+                net.minecraft.nbt.CompoundTag itemTag = list.getCompoundOrEmpty(i);
+                String identifier = itemTag.getStringOr("slot", "");
+                int index = itemTag.getIntOr("index", 0);
+                if (itemTag.contains("item")) {
+                    ItemStack stack = ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), itemTag.getCompoundOrEmpty("item")).getOrThrow();
+                    if (!stack.isEmpty()) {
+                        handler.getStacksHandler(identifier).ifPresent(sh -> {
+                            if (index >= 0 && index < sh.getSlots()) {
+                                sh.getStacks().setStackInSlot(index, stack);
+                            }
+                        });
+                    }
+                }
+            }
+        });
+    }
 }

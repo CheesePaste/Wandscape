@@ -1,4 +1,6 @@
 package com.wsteam.wandscape.content.building.network;
+
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.component.Position;
 import com.wsteam.wandscape.content.npc.data.MageResume;
 
@@ -13,6 +15,7 @@ import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
 import com.wsteam.wandscape.content.npc.internal.EntityComponentBridge;
 import com.wsteam.wandscape.content.npc.attributes.NpcAttributes;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.networking.Net;
 import com.wsteam.wandscape.foundation.networking.ScreenFeedbackPacket;
 import com.wsteam.wandscape.foundation.registry.WandscapeConstants;
 import com.wsteam.wandscape.foundation.ui.I18n;
@@ -25,8 +28,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.Random;
 import java.util.UUID;
@@ -55,8 +56,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
         return TYPE;
     }
 
-    public static void handleServer(TavernRecruitPacket pkt, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer sp)) return;
+    public static void handleServer(TavernRecruitPacket pkt, ServerPlayer sp) {
 
         sp.level().getServer().execute(() -> {
             ServerLevel level = sp.level();
@@ -79,9 +79,10 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
                         "[Wandscape] This tavern is not assigned to any colony."), true);
                 return;
             }
-            // 完全平行隔离：只能在自己小镇的酒馆招募/拒绝。
-            if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(colonyId, sp)) {
-                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "酒馆");
+            // 档位：招募/拒绝法师 = MANAGER，非成员与档位不足一律拒止。
+            if (!com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                    .hasRole(sp, colonyId, ColonyRole.MANAGER)) {
+                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "tavern", "酒馆");
                 return;
             }
 
@@ -97,7 +98,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
                 return;
             }
 
-            // 2.5 付费招募（「招募 NPC」）：走 TavernApi.recruitForColony —— 首次免费，之后每种元素
+            // 2.5 付费招募（「招募法师」）：走 TavernApi.recruitForColony —— 生成 1 级法师，每种元素
             //     Config 价；整合包可经 recruitForColony(colonyId, pos, spec, cost) 覆盖花费与自定义 NPC。
             com.wsteam.wandscape.api.TavernApi tavernApi = null;
             try {
@@ -113,8 +114,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
             UUID npcId = tavernApi.recruitForColony(colonyId, spawnPos);
             if (npcId == null) {
                 ScreenFeedbackPacket.send(sp, I18n.name("message.wandscape.tavern.insufficient_elements",
-                        "[Wandscape] Insufficient elements: recruiting costs %d of every element "
-                                + "(first recruit free).",
+                        "[Wandscape] Insufficient elements: recruiting costs %d of every element.",
                         com.wsteam.wandscape.Config.TAVERN_RECRUIT_COST_PER_ELEMENT.get()), true);
                 return;
             }
@@ -137,7 +137,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
                             lvl, spPow, ws, cs, ar, spawnPos.toShortString()),
                     false);
 
-            PacketDistributor.sendToPlayer(sp,
+            Net.toPlayer(sp,
                     new TavernOpenPacket(pkt.buildingPos, colonyId,
                             tavernApi.getRecruitCount(colonyId),
                             tavernApi.getMageResumes(colonyId),
@@ -186,7 +186,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
         try {
             var tavernApi = com.wsteam.wandscape.api.WandscapeApis.getTavernApi();
             if (tavernApi != null) {
-                PacketDistributor.sendToPlayer(sp,
+                Net.toPlayer(sp,
                         new TavernOpenPacket(pkt.buildingPos, colonyId,
                                 tavernApi.getRecruitCount(colonyId),
                                 tavernApi.getMageResumes(colonyId),
@@ -222,7 +222,7 @@ public record TavernRecruitPacket(BlockPos buildingPos, String action)
             }
 
             // Refresh the tavern screen with the updated resume list
-            PacketDistributor.sendToPlayer(sp,
+            Net.toPlayer(sp,
                     new TavernOpenPacket(pkt.buildingPos, colonyId,
                             tavernApi.getRecruitCount(colonyId),
                             tavernApi.getMageResumes(colonyId),

@@ -6,6 +6,7 @@ import com.wsteam.wandscape.content.building.data.WonderConfig;
 import com.wsteam.wandscape.content.building.data.ShopConfig;
 import com.wsteam.wandscape.content.building.data.RelaxConfig;
 import com.wsteam.wandscape.content.tourist.data.Activity;
+import com.wsteam.wandscape.foundation.util.LocalizedText;
 
 import com.google.gson.*;
 import com.google.gson.annotations.SerializedName;
@@ -23,11 +24,20 @@ public record BuildingConfig(
         String id,
         @SerializedName("package_id") String packageId,
         @SerializedName("display_name") String displayName,
+        /**
+         * 来自同一个 {@code display_name} 键的对象形态，按语言给出名字；字符串形态时为空。
+         * {@link #displayName} 则是"无语言兜底值"，服务端自己用。见 {@link LocalizedText}。
+         */
+        Map<String, String> displayNames,
         @SerializedName("creator") String creator,
         String category,
+        /**
+         * 方块网格。三条列表平行：{@code pattern[i]} 的方块状态是 {@code palette[blockIndices[i]]}。
+         * 三者都由 {@link PatternCodec} 从 JSON 的打包对象 {@code pattern} 里解出，磁盘上不再是数组。
+         */
         List<BlockOffset> pattern,
         List<String> palette,
-        @SerializedName("block_indices") List<Integer> blockIndices,
+        List<Integer> blockIndices,
         @SerializedName("block_nbt") Map<String, String> blockNbt,
         int comfort,
         int magic,
@@ -48,6 +58,30 @@ public record BuildingConfig(
         @SerializedName("deprecated") boolean deprecated,
         @SerializedName("entities") List<DecorationEntity> entities
 ) {
+    /**
+     * 便宜且与 {@link #equals} 一致的哈希。
+     *
+     * <p>record 自动生成的 {@code hashCode()} 会把**每个组件**都哈希一遍，其中包括整条
+     * {@code pattern} 列表。而配置在本项目里被当成一大批缓存的键（预览图、LOD、包围盒、
+     * 缩放、缩略图 meta、动画格子、虚影 VBO），其中 {@code BuildingPreviewCache.pumpQueue}
+     * 是**每帧**查的 —— 于是每帧都要把整条 pattern 走一遍（那栋超大建筑 58 万条），
+     * 实测占掉渲染线程 68% 的时间。
+     *
+     * <p>这里只哈希识别字段。{@code id} 在目录里唯一（加载时已归一为
+     * {@code <package>:<id>}，见 {@code BuildingConfigLoader}），所以：
+     * <ul>
+     *   <li>仍满足 {@code a.equals(b) => a.hashCode()==b.hashCode()} —— {@link #equals}
+     *       未改，所有组件照样比较，哈希只是取了它的一个子集；</li>
+     *   <li>同实例查找走 {@code HashMap} 的 identity 短路，正常命中路径是 O(1)。</li>
+     * </ul>
+     * 用 {@code String#hashCode} 而不是 {@code Objects.hash}，是为了免掉每帧的临时数组分配。
+     */
+    @Override
+    public int hashCode() {
+        int h = id == null ? 0 : id.hashCode();
+        return 31 * h + (packageId == null ? 0 : packageId.hashCode());
+    }
+
     /** 26-argument compatibility constructor defaulting packageId to default. */
     public BuildingConfig(
             String id,
@@ -77,7 +111,7 @@ public record BuildingConfig(
             boolean deprecated,
             List<DecorationEntity> entities
     ) {
-        this(id, BuildingPackage.DEFAULT_ID, displayName, creator, category,
+        this(id, BuildingPackage.DEFAULT_ID, displayName, Map.of(), creator, category,
                 pattern, palette, blockIndices, blockNbt, comfort, magic, wonder,
                 unlockRequirement, boundary, blueprint, nodeConfig, decoration,
                 wonderConfig, shop, service, relax, atm, doorOffsets, interactSpots,
@@ -85,7 +119,7 @@ public record BuildingConfig(
     }
 
     public BuildingConfig withPackageId(String newPackageId) {
-        return new BuildingConfig(id, newPackageId, displayName, creator, category,
+        return new BuildingConfig(id, newPackageId, displayName, displayNames, creator, category,
                 pattern, palette, blockIndices, blockNbt, comfort, magic, wonder,
                 unlockRequirement, boundary, blueprint, nodeConfig, decoration,
                 wonderConfig, shop, service, relax, atm, doorOffsets, interactSpots,
@@ -93,7 +127,7 @@ public record BuildingConfig(
     }
 
     public BuildingConfig withIdAndPackageId(String newId, String newPackageId) {
-        return new BuildingConfig(newId, newPackageId, displayName, creator, category,
+        return new BuildingConfig(newId, newPackageId, displayName, displayNames, creator, category,
                 pattern, palette, blockIndices, blockNbt, comfort, magic, wonder,
                 unlockRequirement, boundary, blueprint, nodeConfig, decoration,
                 wonderConfig, shop, service, relax, atm, doorOffsets, interactSpots,
@@ -215,6 +249,17 @@ public record BuildingConfig(
     }
 
     /**
+     * 按语言取建筑名，回落链见 {@link LocalizedText}。
+     *
+     * <p>客户端渲染走 {@code I18n#buildingName}（它会先看本建筑有没有多语言声明）；
+     * 这里给服务端自己用——服务端拿不到可靠 locale，只在能拿到
+     * {@code ServerPlayer#getLanguage()} 的上屏路径上传，其余传 null 即得 {@link #displayName()}。
+     */
+    public String displayNameFor(@Nullable String locale) {
+        return LocalizedText.resolve(locale, displayNames, displayName, id);
+    }
+
+    /**
      * Custom Gson deserializer that applies defaults for missing optional sections.
      */
     public static class Deserializer implements JsonDeserializer<BuildingConfig> {
@@ -225,56 +270,29 @@ public record BuildingConfig(
 
             String id = getString(obj, "id", "");
             String packageId = getString(obj, "package_id", BuildingPackage.DEFAULT_ID);
-            String displayName = getString(obj, "display_name", "");
+            // display_name 两态：字符串 = 不分语言；对象 = 按语言。对象形态在名字解析里压过模组 lang 键。
+            JsonElement displayNameEl = obj.get("display_name");
+            String displayName = LocalizedText.literal(displayNameEl, "");
+            Map<String, String> displayNames = LocalizedText.parseLocaleMap(displayNameEl, id);
             String creator = getString(obj, "creator", "");
             String category = getString(obj, "category", "basic");
 
             if (obj.has("block_mapping")) {
                 throw new JsonParseException("Building '" + id
-                        + "' uses legacy block_mapping format — migrate to palette + block_indices");
+                        + "' uses legacy block_mapping format — re-export it with the scanner");
             }
 
-            // Pattern
-            List<BlockOffset> pattern = List.of();
-            if (obj.has("pattern")) {
-                List<BlockOffset> list = new ArrayList<>();
-                JsonArray arr = obj.getAsJsonArray("pattern");
-                BlockOffset.Deserializer offsetDs = new BlockOffset.Deserializer();
-                for (JsonElement el : arr) {
-                    list.add(offsetDs.deserialize(el, BlockOffset.class, context));
-                }
-                pattern = List.copyOf(list);
+            // Pattern：打包对象（PatternCodec），palette 与 block_indices 都在它里面。
+            // 旧的「pattern 数组 + block_indices 数组」形态已断档，PatternCodec.decode 会直接抛错。
+            PatternCodec.Decoded decoded;
+            try {
+                decoded = PatternCodec.decode(obj.get(PatternCodec.KEY));
+            } catch (JsonParseException e) {
+                throw new JsonParseException("Building '" + id + "': " + e.getMessage(), e);
             }
-
-            // Palette + block_indices (parallel to pattern)
-            List<String> palette = List.of();
-            if (obj.has("palette")) {
-                JsonArray pal = obj.getAsJsonArray("palette");
-                List<String> p = new ArrayList<>(pal.size());
-                for (JsonElement el : pal) {
-                    p.add(el.getAsString());
-                }
-                palette = List.copyOf(p);
-            }
-            List<Integer> blockIndices = List.of();
-            if (obj.has("block_indices")) {
-                JsonArray idx = obj.getAsJsonArray("block_indices");
-                List<Integer> li = new ArrayList<>(idx.size());
-                for (JsonElement el : idx) {
-                    li.add(el.getAsInt());
-                }
-                blockIndices = List.copyOf(li);
-            }
-            if (blockIndices.size() != pattern.size()) {
-                throw new JsonParseException("Building '" + id + "': block_indices.size()="
-                        + blockIndices.size() + " != pattern.size()=" + pattern.size());
-            }
-            for (int i : blockIndices) {
-                if (i < 0 || i >= palette.size()) {
-                    throw new JsonParseException("Building '" + id + "': block_indices value " + i
-                            + " out of palette range [0," + palette.size() + ")");
-                }
-            }
+            List<BlockOffset> pattern = decoded.pattern();
+            List<String> palette = decoded.palette();
+            List<Integer> blockIndices = decoded.blockIndices();
 
             // Block NBT (base64-encoded BlockEntity data)
             Map<String, String> blockNbt = Map.of();
@@ -426,7 +444,7 @@ public record BuildingConfig(
                 entities = List.copyOf(ents);
             }
 
-            return new BuildingConfig(id, packageId, displayName, creator, category,
+            return new BuildingConfig(id, packageId, displayName, displayNames, creator, category,
                     pattern, palette, blockIndices, blockNbt,
                     comfort, magic, wonder,
                     unlockRequirement, boundary, blueprint, nodeConfig,

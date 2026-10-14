@@ -1,6 +1,7 @@
 package com.wsteam.wandscape.foundation.ui.component;
 
 import com.wsteam.wandscape.foundation.ui.I18n;
+import com.wsteam.wandscape.foundation.ui.skin.SkinRender;
 import com.wsteam.wandscape.foundation.ui.theme.MedievalColors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -35,14 +36,14 @@ public final class MedievalConfirmDialog {
     private static final int BTN_GAP = 14;
     /** 遮罩 75% 黑：压暗背景保留环境感；框体不透明，不会透出下层文字。 */
     private static final int DIM_COLOR = 0xC0000000;
-    // 标题栏：与各面板 header 同款紫色渐变
-    private static final int HEADER_TOP = 0xFF502870;
-    private static final int HEADER_BOTTOM = 0xFF1A0830;
-    private static final int HEADER_ACCENT_TOP = 0xFFD4A840;
-    private static final int HEADER_ACCENT_BOTTOM = 0xFF6A4020;
-    // 框体：全不透明深棕渐变（alpha 必须为 FF，杜绝下层文字透出叠字）
-    private static final int BOX_TOP = 0xFF2A1C12;
-    private static final int BOX_BOTTOM = 0xFF140A06;
+    // 标题栏：与各面板 header 同款星宵暮石渐变
+    private static final int HEADER_TOP = 0xFF1F2436;
+    private static final int HEADER_BOTTOM = 0xFF121520;
+    private static final int HEADER_ACCENT_TOP = MedievalColors.BORDER_GOLD_BRIGHT;
+    private static final int HEADER_ACCENT_BOTTOM = MedievalColors.BORDER_GOLD_DARK;
+    // 框体：全不透明深邃曜石渐变（alpha 必须为 FF，杜绝下层文字透出叠字）
+    private static final int BOX_TOP = 0xFF181B26;
+    private static final int BOX_BOTTOM = 0xFF10121A;
 
     private Component title;
     private Component message;
@@ -86,15 +87,12 @@ public final class MedievalConfirmDialog {
 
     /** 点击处理：返回 true 表示消费（确认框打开时所有点击都吞掉，阻止下层交互）。 */
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        int button = event.button();
         if (!open) return false;
-        if (button == 0) {
-            if (isInRect(mouseX, mouseY, confirmX, confirmY, BTN_W, BTN_H)) {
+        if (event.button() == 0) {
+            if (isInRect(event.x(), event.y(), confirmX, confirmY, BTN_W, BTN_H)) {
                 return confirm();
             }
-            if (isInRect(mouseX, mouseY, cancelX, cancelY, BTN_W, BTN_H)) {
+            if (isInRect(event.x(), event.y(), cancelX, cancelY, BTN_W, BTN_H)) {
                 close();
                 return true;
             }
@@ -104,15 +102,12 @@ public final class MedievalConfirmDialog {
 
     /** 键盘处理：Esc 取消、Enter 确认，其余按键吞掉（避免透传到下层输入框）。 */
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        int keyCode = event.key();
-        int scanCode = event.scancode();
-        int modifiers = event.modifiers();
         if (!open) return false;
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
             close();
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
             confirm();
             return true;
         }
@@ -126,7 +121,7 @@ public final class MedievalConfirmDialog {
 
         // 置于最高渲染层（Z=500），压过 3D 实体（Z=50）、浮动物品（Z=232）及下层所有 UI 控件与文本
         g.pose().pushMatrix();
-        g.nextStratum();
+        g.pose().translate(0.0F, 0.0F);
 
         // 遮罩：走 fillGradient（与原版 renderTransparentBackground 同路径）全屏压暗
         g.fillGradient(0, 0, screenW, screenH, DIM_COLOR, DIM_COLOR);
@@ -169,29 +164,15 @@ public final class MedievalConfirmDialog {
         drawButton(g, font, confirmX, btnY, I18n.name("gui.wandscape.confirm.ok", "确认"), confHov, true);
 
         // 立即收批并恢复 Pose 栈
-        g.nextStratum();
         g.pose().popMatrix();
     }
 
     private static void drawButton(GuiGraphicsExtractor g, Font font, int x, int y,
                                    Component label, boolean hovered, boolean confirm) {
-        int bgTop = confirm
-                ? (hovered ? MedievalColors.BUTTON_BG_HOVER : 0xFF3A2818)
-                : (hovered ? MedievalColors.BUTTON_BG_HOVER : 0xFF2A1E18);
-        int bgBottom = confirm
-                ? (hovered ? MedievalColors.PANEL_TITLE_BG : 0xFF1E100A)
-                : (hovered ? MedievalColors.PANEL_TITLE_BG : 0xFF140C08);
-        int borderColor = confirm
-                ? (MedievalColors.BORDER_GOLD)
-                : (hovered ? MedievalColors.BORDER_GOLD : MedievalColors.BORDER_GOLD_DARK);
-
-        g.fillGradient(x, y, x + BTN_W, y + BTN_H, bgTop, bgBottom);
-        MedievalScreen.drawGlowBorder(g, x, y, BTN_W, BTN_H, borderColor);
-
-        int color = confirm
-                ? (hovered ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE)
-                : (hovered ? MedievalColors.TEXT_WARM_WHITE : MedievalColors.TEXT_MUTED);
-        g.centeredText(font, label, x + BTN_W / 2, y + (BTN_H - font.lineHeight) / 2, color);
+        int state = hovered ? 1 : 0;
+        SkinRender.drawButton(g, x, y, BTN_W, BTN_H, state);
+        int color = hovered ? MedievalColors.ACCENT_GOLD : MedievalColors.TEXT_WARM_WHITE;
+        g.centeredText(font, label, x + BTN_W / 2, y + (BTN_H - font.lineHeight) / 2 + 1, color);
     }
 
     private static boolean isInRect(double mx, double my, int x, int y, int w, int h) {

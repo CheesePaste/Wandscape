@@ -3,6 +3,10 @@
     "zh_cn": "预计完工",
     "en_us": "Est. complete"
   },
+  "gui.wandscape.constructionsite.craft_all": {
+    "zh_cn": "一键制作",
+    "en_us": "Craft all"
+  },
   "gui.wandscape.constructionsite.completed": {
     "zh_cn": "已完工",
     "en_us": "Completed"
@@ -19,6 +23,10 @@
     "zh_cn": "制作中",
     "en_us": "Crafting"
   },
+  "gui.wandscape.constructionsite.status.locked": {
+    "zh_cn": "未解锁",
+    "en_us": "Locked"
+  },
   "gui.wandscape.constructionsite.status.pending": {
     "zh_cn": "待制作",
     "en_us": "Pending"
@@ -28,7 +36,15 @@
     "en_us": "Ready"
   },
   "gui.wandscape.constructionsite.waiting_workstation": {
-    "zh_cn": "等待工作站",
-    "en_us": "Waiting for workstation"
+    "zh_cn": "等待物品工坊",
+    "en_us": "Waiting for item workshop"
+  },
+  "gui.wandscape.constructionsite.withdraw": {
+    "zh_cn": "撤回",
+    "en_us": "Withdraw"
+  },
+  "gui.wandscape.constructionsite.craft_hint": {
+    "zh_cn": "建材可以在物品工坊制作",
+    "en_us": "Materials can be crafted at the item workshop"
   }
 }

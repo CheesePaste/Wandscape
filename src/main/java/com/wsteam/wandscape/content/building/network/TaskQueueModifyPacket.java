@@ -1,6 +1,6 @@
 package com.wsteam.wandscape.content.building.network;
 
-import com.wsteam.wandscape.content.production.ProductionRules;
+import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -18,6 +18,8 @@ import com.wsteam.wandscape.api.WandscapeApis;
 import com.wsteam.wandscape.content.task.engine.pool.GlobalTask;
 import com.wsteam.wandscape.content.warehouse.ColonyItemBank;
 import com.wsteam.wandscape.content.production.data.CraftRecipeView;
+import com.wsteam.wandscape.foundation.networking.Net;
+import com.wsteam.wandscape.foundation.registry.WandscapeConstants;
 import com.wsteam.wandscape.foundation.util.ItemKey;
 import com.wsteam.wandscape.Wandscape;
 import net.minecraft.core.BlockPos;
@@ -26,8 +28,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -44,8 +44,13 @@ import static com.wsteam.wandscape.Wandscape.MODID;
 public record TaskQueueModifyPacket(
     BlockPos stationPos,
     String action,
-    int index
+    int index,
+    String targetGroup
 ) implements CustomPacketPayload {
+
+    public TaskQueueModifyPacket(BlockPos stationPos, String action, int index) {
+        this(stationPos, action, index, "");
+    }
 
     private static final String TAG = "TaskQueueModifyPacket";
 
@@ -61,13 +66,9 @@ public record TaskQueueModifyPacket(
     }
 
     /** Server-side handler. */
-    public static void handleServer(TaskQueueModifyPacket pkt, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer sp)) return;
+    public static void handleServer(TaskQueueModifyPacket pkt, ServerPlayer sp) {
 
         sp.level().getServer().execute(() -> {
-            Log.info(TAG, "TaskQueueModify: received {} action index={} pos={} from player {}",
-                    pkt.action, pkt.index, pkt.stationPos, sp.getName().getString());
-
             BuildingSavedData data = BuildingSavedData.get(sp.level());
             if (data == null) {
                 Log.warn(TAG, "TaskQueueModify: no BuildingSavedData — action={} index={} pos={}",
@@ -81,35 +82,48 @@ public record TaskQueueModifyPacket(
                         pkt.stationPos, pkt.action, pkt.index);
                 return;
             }
-            // 完全平行隔离：只能修改自己小镇建筑的生产队列。
+            // 档位：队列重排/取消 = 任务调度（MANAGER），非成员与档位不足一律拒止。
             BuildingState qState = data.getBuilding(buildingId);
             if (qState != null && qState.getColonyId() != null
-                    && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.isOwn(qState.getColonyId(), sp)) {
-                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "队列");
+                    && !com.wsteam.wandscape.content.colony.ownership.ColonyOwnership
+                            .hasRole(sp, qState.getColonyId(), ColonyRole.MANAGER)) {
+                com.wsteam.wandscape.content.colony.ownership.ColonyOwnership.deny(sp, "task_queue", "队列");
                 return;
             }
-            Log.info(TAG, "TaskQueueModify: buildingId={} action={} index={}",
-                    buildingId.toString().substring(0, 8), pkt.action, pkt.index);
 
             var api = com.wsteam.wandscape.content.building.internal.BuildingApiImpl.get();
             boolean changed = false;
 
             switch (pkt.action) {
                 case "refresh" -> {
-                    Log.info(TAG, "TaskQueueModify: refresh requested for building {}", buildingId.toString().substring(0, 8));
                     changed = true;
                 }
                 case "delete" -> {
                     boolean ok = api.removeFromQueue(buildingId, pkt.index);
                     changed = ok;
                 }
-                case "move_up" -> {
-                    boolean ok = api.moveUp(buildingId, pkt.index);
+                case "move_to_top", "move_up" -> {
+                    boolean ok = api.moveToTop(buildingId, pkt.index);
                     changed = ok;
                 }
-                case "move_down" -> {
-                    boolean ok = api.moveDown(buildingId, pkt.index);
+                case "move_to_bottom", "move_down" -> {
+                    boolean ok = api.moveToBottom(buildingId, pkt.index);
                     changed = ok;
+                }
+                case "cancel_group" -> {
+                    String tg = pkt.targetGroup();
+                    String sType = tg != null ? tg : "";
+                    String sId = "";
+                    int colon = sType.indexOf(':');
+                    if (colon >= 0) {
+                        sId = sType.substring(colon + 1);
+                        sType = sType.substring(0, colon);
+                    }
+                    UUID cid = qState != null ? qState.getColonyId() : null;
+                    var world = com.wsteam.wandscape.content.task.ecs.World.getActive();
+                    com.wsteam.wandscape.content.warehouse.system.ResourceSupplySystem
+                            .cancelTasksForSource(cid, sType, sId, world);
+                    changed = true;
                 }
                 default -> Log.warn(TAG, "TaskQueueModify: unknown action '{}' index={} pos={}",
                         pkt.action, pkt.index, pkt.stationPos);
@@ -131,11 +145,17 @@ public record TaskQueueModifyPacket(
                 String category = categorize(bid);
                 String itemOrRecipeId = extractItemId(bid, params);
                 int quantity = paramInt(params, "count", 0);
+                String sourceType = resolveSourceType(item);
+                String sourceId = paramStr(params, "source_id");
+                String sourceName = resolveSourceName(item, data);
                 entries.add(new TaskQueueDataPacket.QueueEntry(
                         i, category, itemOrRecipeId, quantity, bid, summarizeWorkItem(bid, params),
                         isInsufficient(bid, params, elementSnapshot, bank, colonyId),
                         missingElements(bid, params, elementSnapshot),
-                        isCapacityBlocked(bid, params, bank, colonyId)
+                        isCapacityBlocked(bid, params, bank, colonyId),
+                        sourceType,
+                        sourceId != null ? sourceId : "",
+                        sourceName != null ? sourceName : ""
                 ));
             }
 
@@ -143,7 +163,7 @@ public record TaskQueueModifyPacket(
             List<TaskQueueDataPacket.CurrentTask> currents = buildCurrentTasks(data, buildingId);
 
             TaskQueueDataPacket response = new TaskQueueDataPacket(pkt.stationPos, entries, currents);
-            PacketDistributor.sendToPlayer(sp, response);
+            Net.toPlayer(sp, response);
         });
     }
 
@@ -248,7 +268,7 @@ public record TaskQueueModifyPacket(
 
         List<TaskQueueDataPacket.CurrentTask> result = new ArrayList<>();
         for (BuildingState target : targets) {
-            TaskQueueDataPacket.CurrentTask ct = buildCurrentTask(target);
+            TaskQueueDataPacket.CurrentTask ct = buildCurrentTask(target, data);
             if (ct != null) result.add(ct);
         }
         return result;
@@ -259,7 +279,7 @@ public record TaskQueueModifyPacket(
      * Returns null when no head task is active or it can't be resolved.
      */
     @Nullable
-    private static TaskQueueDataPacket.CurrentTask buildCurrentTask(@Nullable BuildingState state) {
+    private static TaskQueueDataPacket.CurrentTask buildCurrentTask(@Nullable BuildingState state, @Nullable BuildingSavedData data) {
         if (state == null) return null;
         UUID currentTaskUuid = state.getCurrentTaskId();
         if (currentTaskUuid == null) return null;
@@ -292,9 +312,16 @@ public record TaskQueueModifyPacket(
         // Channel task accepted but not started (NPC en route): show "waiting" instead of a fake countdown.
         boolean pending = channelTotal > 0 && !channelActive;
 
+        String sourceType = resolveSourceType(gt);
+        String sourceId = paramStr(params, "source_id");
+        String sourceName = resolveSourceName(gt, data);
         TaskQueueDataPacket.QueueEntry entry = new TaskQueueDataPacket.QueueEntry(
                 0, categorize(bid), extractItemId(bid, params),
-                paramInt(params, "count", 0), bid, summarizeWorkItem(bid, params));
+                paramInt(params, "count", 0), bid, summarizeWorkItem(bid, params),
+                false, List.of(), false,
+                sourceType,
+                sourceId != null ? sourceId : "",
+                sourceName != null ? sourceName : "");
         return new TaskQueueDataPacket.CurrentTask(
                 entry, stepIndex, totalSteps, channelRemaining, channelTotal, pending);
     }
@@ -336,11 +363,8 @@ public record TaskQueueModifyPacket(
                                           @Nullable ColonyItemBank bank,
                                           @Nullable UUID colonyId) {
         if (!ProductionEligibility.isElementCosting(bid)) return false;
-        try {
-            if (!ProductionEligibility.isAffordable(
-                    ProductionEligibility.requiredElements(bid, params), elementSnapshot)) return true;
-        } catch (ProductionRules.InvalidAmountException e) {
-            Log.warn(TAG, "Production queue entry blocked: {}", e.getMessage());
+        if (!ProductionEligibility.isAffordable(
+                ProductionEligibility.requiredElements(bid, params), elementSnapshot)) {
             return true;
         }
         if (bank != null && colonyId != null && "production:craft".equals(bid)) {
@@ -366,14 +390,9 @@ public record TaskQueueModifyPacket(
     private static List<String> missingElements(String bid, Map<String, JsonElement> params,
                                                 Map<ElementType, Long> elementSnapshot) {
         if (!ProductionEligibility.isElementCosting(bid)) return List.of();
-        try {
-            return ProductionEligibility.missingElements(
-                            ProductionEligibility.requiredElements(bid, params), elementSnapshot)
-                    .stream().map(ElementType::getId).toList();
-        } catch (ProductionRules.InvalidAmountException e) {
-            Log.warn(TAG, "Invalid production amount has no gatherable deficit: {}", e.getMessage());
-            return List.of();
-        }
+        return ProductionEligibility.missingElements(
+                        ProductionEligibility.requiredElements(bid, params), elementSnapshot)
+                .stream().map(ElementType::getId).toList();
     }
 
     /**
@@ -391,17 +410,73 @@ public record TaskQueueModifyPacket(
         return !bank.hasCapacity(colonyId, count);
     }
 
+    static String resolveSourceType(WorkItem item) {
+        String st = paramStr(item.params(), "source_type");
+        if (st != null && !st.isEmpty()) return st;
+        if ("restock".equals(paramStr(item.params(), "supply"))) return "restock";
+        if (item.priority() >= WandscapeConstants.TASK_PRIORITY_PLAYER) return "player";
+        return "auto";
+    }
+
+    static String resolveSourceType(GlobalTask task) {
+        String st = paramStr(task.taskParams, "source_type");
+        if (st != null && !st.isEmpty()) return st;
+        if ("restock".equals(paramStr(task.taskParams, "supply"))) return "restock";
+        if (task.priority >= WandscapeConstants.TASK_PRIORITY_PLAYER) return "player";
+        return "auto";
+    }
+
+    static String resolveSourceName(WorkItem item, BuildingSavedData data) {
+        String sn = paramStr(item.params(), "source_name");
+        if (sn != null && !sn.isEmpty()) return sn;
+        String st = resolveSourceType(item);
+        if ("building".equals(st)) {
+            String sid = paramStr(item.params(), "source_id");
+            if (sid != null && !sid.isEmpty()) {
+                try {
+                    UUID bid = UUID.fromString(sid);
+                    BuildingState bs = data.getBuilding(bid);
+                    if (bs != null) {
+                        return bs.getDisplayName();
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+        }
+        return "";
+    }
+
+    static String resolveSourceName(GlobalTask task, BuildingSavedData data) {
+        String sn = paramStr(task.taskParams, "source_name");
+        if (sn != null && !sn.isEmpty()) return sn;
+        String st = resolveSourceType(task);
+        if ("building".equals(st)) {
+            String sid = paramStr(task.taskParams, "source_id");
+            if (sid != null && !sid.isEmpty()) {
+                try {
+                    UUID bid = UUID.fromString(sid);
+                    BuildingState bs = data.getBuilding(bid);
+                    if (bs != null) {
+                        return bs.getDisplayName();
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+        }
+        return "";
+    }
+
     static void write(RegistryFriendlyByteBuf buf, TaskQueueModifyPacket pkt) {
         buf.writeBlockPos(pkt.stationPos);
         buf.writeUtf(pkt.action);
         buf.writeVarInt(pkt.index);
+        buf.writeUtf(pkt.targetGroup != null ? pkt.targetGroup : "");
     }
 
     static TaskQueueModifyPacket read(RegistryFriendlyByteBuf buf) {
         return new TaskQueueModifyPacket(
                 buf.readBlockPos(),
                 buf.readUtf(),
-                buf.readVarInt()
+                buf.readVarInt(),
+                buf.readUtf()
         );
     }
 }

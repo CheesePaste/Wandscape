@@ -11,6 +11,7 @@ import com.wsteam.wandscape.content.npc.guard.executor.SelfDefenseExecutor;
 import com.wsteam.wandscape.content.npc.system.NavigationSystem;
 import com.wsteam.wandscape.content.task.boundary.AsyncTransformExecutor;
 import com.wsteam.wandscape.content.task.boundary.BlockOps;
+import com.wsteam.wandscape.content.task.boundary.ClearBoxExecutor;
 import com.wsteam.wandscape.content.task.boundary.ColonyResourceAccess;
 import com.wsteam.wandscape.content.task.boundary.EntityOps;
 import com.wsteam.wandscape.content.task.boundary.MovementOps;
@@ -168,14 +169,20 @@ public final class EngineBootstrap {
         ItemTransportManager transporter = new ItemTransportManager();
         ItemTransportManager.setActive(transporter);
 
-        // 9b. Override TransformOp executor with async version (V2.5 gating demo)
-        int asyncDelay = 1;
-        AsyncTransformExecutor asyncExec = null;
-        if (asyncDelay > 0) {
-            asyncExec = new AsyncTransformExecutor(asyncDelay);
-            world.opExecutors.register(asyncExec); // overwrites default TransformExecutor
-            Log.info(TAG, "  AsyncTransformExecutor active: {} tick delay per block", asyncDelay);
-        }
+        // 9b. TransformOp 执行器（放置/拆除/铺地的唯一实现）。
+        //     delay = 0 → 拍内完成：「一拍放几格」由 TaskExecutionSystem 按工作速度额度决定
+        //     （instantOpBudget：floor(工作速度)，至少 1）；把这里改成 >0 会退回「每格等 N tick」的
+        //     老节奏，那条路上工作速度额度用不上，两者别同时开。
+        int asyncDelay = 0;
+        AsyncTransformExecutor asyncExec = new AsyncTransformExecutor(asyncDelay);
+        world.opExecutors.register(asyncExec); // overwrites default TransformExecutor
+        Log.info(TAG, "  TransformOp executor: {} (delay={} tick/block)",
+                asyncDelay <= 0 ? "instant, work-speed budgeted" : "delayed", asyncDelay);
+
+        // 9b2. 整箱清空执行器：盒内格子在执行期按每 tick 预算枚举（见 ClearBoxExecutor）。
+        ClearBoxExecutor clearBoxExec = new ClearBoxExecutor();
+        world.opExecutors.register(clearBoxExec);
+        Log.info(TAG, "  ClearBoxExecutor registered");
 
         // 9c. Override BlockInteractOp executor with async version.
         WandscapeBlockInteractExecutor blockInteractExec = new WandscapeBlockInteractExecutor(transporter);
@@ -188,11 +195,11 @@ public final class EngineBootstrap {
         Log.info(TAG, "  ResourceRequestExecutor registered (visual transport, staggered)");
 
         // 10. Construct TaskRuntime
-        TaskRuntime runtime = new TaskRuntime(world, asyncExec, blockInteractExec, ritualOps,
+        TaskRuntime runtime = new TaskRuntime(world, asyncExec, clearBoxExec, blockInteractExec, ritualOps,
                 transporter, resourceReqExec, guardExec, selfDefenseExec, altarCastExec, movementOps);
         TaskRuntime.setActive(runtime);
 
-        // 11. Register narrative event subscribers (achievements)
+        // 11. Register achievement subscribers
         AchievementService.register();
         Log.info(TAG, "  AchievementService registered");
 
@@ -206,9 +213,18 @@ public final class EngineBootstrap {
      * {@link ResourceSupplySystem#enqueueSynthesize} — enqueues a synthesize
      * work item at a workstation when a recipe exists, else falls through to
      * the default gather behavior (driven by {@link ResourceSupplySystem}).
+     *
+     * <p>工地（未建成建筑 / 在建道路）的建材请求是例外：它不走通用自动补产，由建筑域自己
+     * 按「放下时补一次 + 面板一键制作」管（见 {@code ConstructionSupply}）。这里的等料
+     * 重试路径在 {@link ResourceSupplySystem} 里另有一道同样的拦截。
      */
     private static ResourceShortageHandler createShortageHandler(World world) {
-        return (resource, amount, location) ->
-                ResourceSupplySystem.enqueueSynthesize(resource.id(), amount, world);
+        return (context, resource, amount, location) -> {
+            if (com.wsteam.wandscape.content.building.internal.ConstructionSupply
+                    .isConstructionSiteTask(context.blueprintId(), context.buildingId())) {
+                return true;
+            }
+            return ResourceSupplySystem.enqueueSynthesize(resource.id(), amount, world);
+        };
     }
 }

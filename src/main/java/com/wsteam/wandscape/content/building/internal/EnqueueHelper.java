@@ -14,6 +14,7 @@ import com.wsteam.wandscape.api.BuildingApi;
 import com.wsteam.wandscape.content.element.data.ElementType;
 import com.wsteam.wandscape.content.building.data.WorkItem;
 import com.wsteam.wandscape.foundation.log.Log;
+import com.wsteam.wandscape.foundation.util.BlockIds;
 import com.wsteam.wandscape.api.WandscapeApis;
 import com.wsteam.wandscape.content.warehouse.ColonyItemBank;
 import net.minecraft.core.BlockPos;
@@ -78,13 +79,7 @@ public final class EnqueueHelper {
             BuildingApiImpl api = BuildingApiImpl.get();
 
             UUID buildingId = UUID.randomUUID();
-            BoundingBox bounds;
-            if (config.boundary() != null) {
-                BuildingConfig.BoundaryBox rotatedBoundary = BuildingRotation.rotateBoundary(config.boundary(), rotationSteps);
-                bounds = BuildingSavedData.computeWorldBox(pos, rotatedBoundary);
-            } else {
-                bounds = new BoundingBox(pos);
-            }
+            BoundingBox bounds = worldBoundary(pos, config, rotationSteps);
 
             BuildingState state = new BuildingState(
                     buildingId,
@@ -174,10 +169,11 @@ public final class EnqueueHelper {
 
     /**
      * Build a WorkItem with rotation support, optional material skip, and optional
-     * boundary clearing. When {@code clearBox} is true the build enqueue expands the
-     * placed voxel set to the whole rotated boundary box — every non-pattern voxel
-     * becomes an air mapping — so {@code build:clear_and_build} single-passes the box
-     * exactly like the pre-overlap build used to (whole box cleared, then walls placed).
+     * boundary clearing. When {@code clearBox} is true the params carry the rotated
+     * boundary box ({@code boundary_min} / {@code boundary_max}) and
+     * {@code build:clear_and_build} turns it into a single
+     * {@link com.wsteam.wandscape.content.task.op.api.AtomicOp.ClearBoxOp} — the box is
+     * enumerated at execution time, so a whole-box clear no longer costs 710 万个 op。
      * When false the params stay pattern-only (pure placement, overlapping interiors
      * untouched). Repair/demolish assemble their own WorkItems and never pass this.
      */
@@ -208,22 +204,29 @@ public final class EnqueueHelper {
                 JsonElement value = resolveField(config, fieldName);
                 if (value != null) {
                     params.put(blueprintParamName, value);
+                } else {
+                    // bind 指向了不存在的 config 字段（或是拼错的字段名）时，蓝图拿不到这个参数。
+                    // 静默跳过会让「方块 NBT 没了」「建材不扣」这类故障变成哑弹，必须留痕。
+                    Log.warn(TAG, "bind '{}' -> '{}' resolved to no config field (building {});"
+                            + " the blueprint will run without this param",
+                            blueprintParamName, fieldRef, config.id());
                 }
             }
-            // Auto-add blocks_nbt if not provided by bind (backward compat with older building JSONs)
-            if (!params.containsKey("blocks_nbt")) {
-                params.put("blocks_nbt", blockNbtToJson(config));
-            }
+            // 这里曾自动补一个 "blocks_nbt"（内容等于整栋 block_nbt 的副本）。它**零消费者**：
+            // 蓝图读的是 bind 里的 "block_nbt"（见 BlueprintDefaults.placeStructure），
+            // 而同名的 "blocks_nbt" 从来没被读过。多法师拆批时 `new LinkedHashMap<>(work.params())`
+            // 会把整份副本复制进**每一条**批次，magic_academy 一栋就是 13854 × 143 KB ≈ 546 MB
+            // 落进 wandscape_tasks.dat。删掉，别再加回来。
             // Auto-add entities if not provided by bind (older building JSONs) so the
             // blueprint's for_each $entities always has a value — empty means no decorations.
             if (!params.containsKey("entities")) {
                 params.put("entities", entitiesToJson(config));
             }
             // Box clearing: when the BUILD panel toggle is on (clearBox, default),
-            // the non-pattern voxels inside the boundary are expanded into the placed
-            // set as air mappings — clear_and_build then single-passes the whole box,
-            // reproducing the pre-overlap "clear the box, then build" outcome.
-            // When off, offsets/blocks stay pattern-only (pure placement).
+            // the params carry the rotated boundary box and clear_and_build emits one
+            // ClearBoxOp that wipes the box at execution time — same outcome as the
+            // pre-overlap "clear the box, then build", without expanding 6.6M air
+            // voxels into offsets/blocks. When off, only pattern params are emitted.
             // material_list + material_counts: auto-computed from pattern → block_mapping
             // When skipMaterials is true, emit empty arrays so the blueprint
             // always has the param; the NPC simply requests nothing.
@@ -261,10 +264,13 @@ public final class EnqueueHelper {
                     params.put("blocks", blocksFromPalette(
                             config.pattern(), rotatedPalette, config.blockIndices(), rotationSteps));
                 }
-                // Rotate block_nbt (keys only — values are opaque base64 strings)
-                if (params.containsKey("blocks_nbt")) {
-                    params.put("blocks_nbt", rotateBlockNbtJson(
-                            params.get("blocks_nbt").getAsJsonObject(), rotationSteps));
+                // Rotate block_nbt: 键是局部偏移串，旋转后必须跟着转 —— 否则执行期
+                // `blockNbt.get(key)` 拿的是**旋转后**的键，非 0 旋转下必然落空，箱子/告示牌/
+                // 花盆的 NBT 会被静默丢掉。与修复路径（BuildingRepairHandler）同一口径：
+                // 那边一直用的就是 BuildingRotation.rotateBlockNbt，只有建造路径漏了。
+                if (params.containsKey("block_nbt")) {
+                    params.put("block_nbt", rotateBlockNbtJson(
+                            params.get("block_nbt").getAsJsonObject(), rotationSteps));
                 }
                 // Rotate decoration entities (offsets + facing strings, NBT opaque)
                 if (params.containsKey("entities")) {
@@ -294,54 +300,74 @@ public final class EnqueueHelper {
         }
 
         if (clearBox) {
-            fillBoundaryAsAir(params, config, rotationSteps);
+            fillBoundaryParams(params, pos, config, rotationSteps);
         }
 
-        return new WorkItem(blueprintId, params, priority);
+        // batchBuild=true：这条任务由建筑模板展开，样式可从建筑 JSON 复原，所以能拆成多法师批次、
+        // 也能在读档时用 JSON 重建（修复/生产/采集任务没这个标记，它们拆了就丢参数）。
+        return new WorkItem(blueprintId, params, priority, true);
     }
 
     /**
-     * Expand the build params' placed set to the whole rotated boundary box when box
-     * clearing is enabled: every boundary voxel that has no pattern mapping gets an
-     * {@code "minecraft:air"} mapping (free, no material) appended to {@code offsets}
-     * ahead of the pattern voxels, so {@code clear_and_build} single-passes the box the
-     * way the pre-overlap "clear then build" used to. Voxels belonging to the pattern
-     * (already present in {@code offsets}) are left untouched. Air coords are rotated
-     * with the same {@link BuildingRotation#rotateOffset} used for pattern offsets.
-     * No-op when the building has no boundary or its blueprint has no offsets/blocks.
+     * 读档重建：用**建筑 JSON**（样式的唯一真源）+ 存档里的锚点/朝向，重建当初入队的那条建造
+     * WorkItem，供 {@code ConstructionBatches.split} 重新分批。
+     *
+     * <p>两个刻意的选择：
+     * <ul>
+     *   <li>{@code skipMaterials=true} —— 读档只重建**剩余 placement 批次**（它们的建材参数本来就被
+     *       split 清空）；准备批次绝不由这里重建：{@code skipMaterials}(首建免费) 在
+     *       {@code claimFirstFree} 之后无法重算，重发准备批次会再扣一次建材、或让免费建筑凭空要料。</li>
+     *   <li>{@code sd} 传 null —— 该方法只用于拼参数，不读存档对象。</li>
+     * </ul>
+     *
+     * @param priority 存档里记下的分批优先级
+     * @param clearBox 存档里记下的清盒标志（决定 task_bbox，读档重分要一致）
+     * @return 重建的 WorkItem；建筑类型已从 JSON 里删掉时返回 null（调用方必须留痕并作废该建筑）
      */
-    private static void fillBoundaryAsAir(Map<String, JsonElement> params, BuildingConfig config, int rotationSteps) {
-        BuildingConfig.BoundaryBox boundary = config.boundary();
-        if (boundary == null) return;
-        JsonElement offsetsEl = params.get("offsets");
-        JsonElement blocksEl = params.get("blocks");
-        if (!(offsetsEl instanceof JsonArray) || !(blocksEl instanceof JsonObject)) return;
-        JsonArray offsets = offsetsEl.getAsJsonArray();
-        JsonObject blocks = blocksEl.getAsJsonObject();
-
-        int steps = rotationSteps & 3;
-        Set<String> existing = new HashSet<>(offsets.size() * 2);
-        for (JsonElement el : offsets) {
-            JsonArray arr = el.getAsJsonArray();
-            existing.add(arr.get(0).getAsInt() + "," + arr.get(1).getAsInt() + "," + arr.get(2).getAsInt());
+    @Nullable
+    public static WorkItem rebuildWorkItem(BuildingState state, int priority, boolean clearBox) {
+        BuildingConfig config = BuildingConfigLoader.getInstance().get(state.getBuildingTypeId());
+        if (config == null) {
+            Log.warn(TAG, "cannot rebuild build work for building {}: unknown building type '{}'",
+                    state.getBuildingId(), state.getBuildingTypeId());
+            return null;
         }
+        return buildWorkItem(config, state.getAnchor(), state.getBuildingTypeId(), priority, null,
+                state.getBuildingId(), state.getRotationSteps(), true, clearBox);
+    }
 
-        JsonArray airs = new JsonArray();
-        for (BlockOffset off : boundary.allPositions()) {
-            BlockOffset r = BuildingRotation.rotateOffset(off, steps);
-            String key = r.x() + "," + r.y() + "," + r.z();
-            if (existing.contains(key)) continue;
-            existing.add(key);
-            blocks.addProperty(key, "minecraft:air");
-            airs.add(offsetToJson(r));
-        }
+    /**
+     * 旋转后的 boundary 在世界坐标下的包围盒；没有 boundary 时退回 anchor 单格。
+     *
+     * <p>「注册的占地 / 强制加载的区块租约 / 整箱清空的范围」三者必须同源，所以
+     * {@link #registerIfAbsent} 与 {@link #buildWorkItem} 共用这一个口径 —— 一旦分家，
+     * 清场会跑到建筑地盘之外去动方块。
+     */
+    static BoundingBox worldBoundary(BlockPos pos, BuildingConfig config, int rotationSteps) {
+        if (config.boundary() == null) return new BoundingBox(pos);
+        BuildingConfig.BoundaryBox rotated = BuildingRotation.rotateBoundary(config.boundary(), rotationSteps);
+        return BuildingSavedData.computeWorldBox(pos, rotated);
+    }
 
-        if (!airs.isEmpty()) {
-            JsonArray merged = new JsonArray();
-            for (JsonElement el : airs) merged.add(el);
-            for (JsonElement el : offsets) merged.add(el);
-            params.put("offsets", merged);
-        }
+    /**
+     * 整箱清空的**范围**：只写 {@code boundary_min} / {@code boundary_max} 两个参数，
+     * 由 {@code build:clear_and_build} 编出一个 {@code ClearBoxOp}，盒内格子在执行期枚举。
+     *
+     * <p>原先这里是把 boundary 里每一个非 pattern 格展开成 {@code "minecraft:air"} 条目塞进
+     * {@code blocks} 与 {@code offsets}（magic_academy 一栋就是 666 万条）。那条路实测贵在三处：
+     * 提交时造 JSON（6.0 s）、提交后 1 秒的蓝图编译（2.5 s）、第一次动工时在单帧里跳过 666 万个
+     * 空气 op（每次跳过都要查方块注册表造 {@code BlockType}）。范围参数化之后三笔一起消失。
+     *
+     * <p>无 boundary、或蓝图没有 offsets/blocks 参数时不写：前者本就不需要清场，后者是
+     * 老式 {@code build:place_structure} 参数形态，压根没有盒内格可清。
+     */
+    private static void fillBoundaryParams(Map<String, JsonElement> params, BlockPos pos,
+                                           BuildingConfig config, int rotationSteps) {
+        if (config.boundary() == null) return;
+        if (!(params.get("offsets") instanceof JsonArray) || !(params.get("blocks") instanceof JsonObject)) return;
+        BoundingBox box = worldBoundary(pos, config, rotationSteps);
+        params.put("boundary_min", offsetToJson(new BlockOffset(box.minX(), box.minY(), box.minZ())));
+        params.put("boundary_max", offsetToJson(new BlockOffset(box.maxX(), box.maxY(), box.maxZ())));
     }
 
     private static JsonElement resolveField(BuildingConfig config, String fieldName) {
@@ -372,24 +398,21 @@ public final class EnqueueHelper {
 
     /**
      * Compute deduped material counts (pure block id → total) from pattern → block_mapping.
-     * Skips air blocks. Blocks without an element mapping are "free" materials and are
-     * skipped (not requested from the warehouse); blockstate properties are stripped
-     * before counting so mappings registered for bare block IDs match.
+     * Blocks without an element mapping are "free" materials and are skipped (not requested
+     * from the warehouse); blockstate properties are stripped before counting so mappings
+     * registered for bare block IDs match.
      *
      * <p>Public for the construction-site panel, which reuses the same demand口径.
      * Returns an empty map when the building needs no warehouse-supplied materials.
      */
     public static Map<String, Integer> computeMaterialCounts(BuildingConfig config) {
         var counts = new java.util.LinkedHashMap<String, Integer>();
-        var elementApi = WandscapeApis.getElementApi();
-        for (int i = 0; i < config.pattern().size(); i++) {
-            String blockId = config.blockIdAt(i);
-            if ("minecraft:air".equals(blockId)) continue;
-            // Strip blockstate properties (e.g. "[facing=south]") before checking
-            // element mappings — mappings are registered for bare block IDs only.
-            String pureId = blockId.replaceAll("\\[.*?\\]", "").trim();
-            if (!elementApi.hasElementMapping(pureId)) continue;
-            counts.merge(pureId, 1, Integer::sum);
+        PaletteScan palette = paletteScan(config);
+        List<Integer> indices = config.blockIndices();
+        for (int i = 0; i < indices.size(); i++) {
+            int p = indices.get(i);
+            if (!palette.mapped[p]) continue;
+            counts.merge(palette.pure[p], 1, Integer::sum);
         }
         return counts;
     }
@@ -402,14 +425,42 @@ public final class EnqueueHelper {
      */
     @Nullable
     public static String findDisabledBlock(BuildingConfig config) {
-        var elementApi = WandscapeApis.getElementApi();
-        for (int i = 0; i < config.pattern().size(); i++) {
-            String blockId = config.blockIdAt(i);
-            if ("minecraft:air".equals(blockId)) continue;
-            String pureId = blockId.replaceAll("\\[.*?\\]", "").trim();
-            if (elementApi.isDisabled(pureId)) return pureId;
+        PaletteScan palette = paletteScan(config);
+        List<Integer> indices = config.blockIndices();
+        for (int i = 0; i < indices.size(); i++) {
+            int p = indices.get(i);
+            if (palette.disabled[p]) return palette.pure[p];
         }
         return null;
+    }
+
+    /**
+     * 按 **palette**（几百项）预解析元素映射，而不是按 pattern（几十万条）逐块现查。
+     *
+     * <p>上面两个统计循环都只需要「这个方块 id 有没有映射 / 是不是 disabled」，而方块 id 只由
+     * {@code palette[blockIndices[i]]} 取到 —— 先把每个 palette 项解析一遍，逐块循环就退化成
+     * 三次数组下标。palette 与 pattern 的规模差三个数量级：magic_academy 是 460 项 vs 580,814 条。
+     *
+     * <p>这层是 2026-10 spark 定案后的第二刀：第一刀把查表本身做成 O(1)（那才是 41.5 秒的大头），
+     * 这一刀把「查表次数」从 58 万次降到几百次，剩下的逐块成本是纯数组访问。
+     */
+    private record PaletteScan(String[] pure, boolean[] mapped, boolean[] disabled) {}
+
+    private static PaletteScan paletteScan(BuildingConfig config) {
+        var elementApi = WandscapeApis.getElementApi();
+        List<String> palette = config.palette();
+        int size = palette.size();
+        String[] pure = new String[size];
+        boolean[] mapped = new boolean[size];
+        boolean[] disabled = new boolean[size];
+        for (int p = 0; p < size; p++) {
+            // 元素映射按裸方块 id 登记，先剥掉方块状态属性（"[facing=south]"）。
+            String pureId = BlockIds.stripBlockState(palette.get(p));
+            pure[p] = pureId;
+            mapped[p] = elementApi.hasElementMapping(pureId);
+            disabled[p] = elementApi.isDisabled(pureId);
+        }
+        return new PaletteScan(pure, mapped, disabled);
     }
 
     /**
@@ -523,10 +574,6 @@ public final class EnqueueHelper {
             bank.addElement(colonyId, element, initialCount);
         }
         bank.markSeeded(colonyId);
-
-        Log.info(TAG, "[Enqueue] seeded warehouse: {} elements x{} (colony={})",
-                ElementType.values().length, initialCount,
-                colonyId.toString().substring(0, 8));
     }
 
     private static Level getServerLevel() {
@@ -564,8 +611,9 @@ public final class EnqueueHelper {
                                         int steps) {
         JsonObject result = new JsonObject();
         for (int i = 0; i < pattern.size(); i++) {
+            String blockId = rotatedPalette.get(blockIndices.get(i));
             BlockOffset rotated = BuildingRotation.rotateOffset(pattern.get(i), steps);
-            result.addProperty(rotated.toKey(), rotatedPalette.get(blockIndices.get(i)));
+            result.addProperty(rotated.toKey(), blockId);
         }
         return result;
     }
@@ -575,7 +623,12 @@ public final class EnqueueHelper {
         JsonObject result = new JsonObject();
         for (var entry : nbt.entrySet()) {
             BlockOffset off = parseKey(entry.getKey());
-            if (off == null) continue;
+            if (off == null) {
+                // 坏键不能静默丢：那条方块的 NBT 会跟着消失，而玩家只会看到「箱子里的东西没了」。
+                Log.warn(TAG, "block_nbt key '{}' is not an offset triple — dropping its NBT on rotation",
+                        entry.getKey());
+                continue;
+            }
             BlockOffset rotatedOff = BuildingRotation.rotateOffset(off, steps);
             result.addProperty(rotatedOff.toKey(), entry.getValue().getAsString());
         }

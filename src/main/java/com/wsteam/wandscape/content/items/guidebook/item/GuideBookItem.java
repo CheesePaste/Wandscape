@@ -2,6 +2,7 @@ package com.wsteam.wandscape.content.items.guidebook.item;
 import com.wsteam.wandscape.content.task.ecs.World;
 
 import com.wsteam.wandscape.content.items.guidebook.network.GuideBookOpenPacket;
+import com.wsteam.wandscape.foundation.networking.Net;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -11,20 +12,19 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
 /**
- * 指南书：右键直接打开模组教程首页（index_guide）。
+ * 指南书：右键打开手册首页（着陆页）。
  *
- * <p>服务端发 {@link GuideBookOpenPacket}，客户端用 {@code DocumentLoader}
- * 按语言加载文档并打开阅读器。合成：泥土 + 原木 + 圆石 + 小麦种子（无序）。
+ * <p>服务端发 {@link GuideBookOpenPacket}，客户端由 {@code GuideFacade} 路由：
+ * 装了 Patchouli 开帕秋莉手册，没装走兜底阅读器。合成：泥土 + 原木 + 圆石 + 小麦种子（无序）。
  */
 public class GuideBookItem extends Item {
 
-    /** 默认打开的教程首页文档。 */
-    public static final String INDEX_DOC = "index_guide";
+    /** 首页：空串＝着陆页，由结构清单解析成手册首页。 */
+    public static final String INDEX_DOC = "";
 
     public GuideBookItem(Properties properties) {
         super(properties);
@@ -34,7 +34,7 @@ public class GuideBookItem extends Item {
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
-            PacketDistributor.sendToPlayer(serverPlayer, new GuideBookOpenPacket(INDEX_DOC));
+            Net.toPlayer(serverPlayer, new GuideBookOpenPacket(INDEX_DOC));
         }
         return InteractionResult.SUCCESS;
     }
