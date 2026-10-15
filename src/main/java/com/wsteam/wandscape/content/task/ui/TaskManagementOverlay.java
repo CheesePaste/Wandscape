@@ -159,6 +159,12 @@ public final class TaskManagementOverlay {
                         "工坊建筑: %s  |  制作中: %s  |  排队: %s  |  缺元素: %s",
                         String.valueOf(TaskManagementClientState.getAllProductionGroups().size()),
                         String.valueOf(running), String.valueOf(queued), String.valueOf(missing));
+            } else if (tab == TaskManagementClientState.SubTab.MAGES) {
+                metrics = I18n.string("gui.wandscape.task.metrics.mages",
+                        "在世: %s  |  空闲: %s  |  阵亡待复活: %s",
+                        String.valueOf(TaskManagementClientState.getAliveMageCount()),
+                        String.valueOf(TaskManagementClientState.getIdleMageCount()),
+                        String.valueOf(TaskManagementClientState.getDeadMageCount()));
             } else {
                 int inProgress = 0, awaiting = 0, pending = 0;
                 for (TaskSummaryDto t : TaskManagementClientState.getAllTasks()) {
@@ -287,8 +293,19 @@ public final class TaskManagementOverlay {
                 g.text(font, label, curX + 7, btnY + 5, txtColor, false);
                 curX += btnW + 6;
             }
-        } else {
-            // Mages 页：无工具栏筛选/提示（[聚焦]/[跟踪] 入口已移除）。
+        } else if (tab == TaskManagementClientState.SubTab.MAGES) {
+            TaskManagementClientState.MageFilter currentFilter = TaskManagementClientState.getActiveMageFilter();
+            for (TaskManagementClientState.MageFilter f : TaskManagementClientState.MageFilter.values()) {
+                String label = mageFilterLabel(f);
+                int btnW = font.width(label) + 14;
+                boolean active = f == currentFilter;
+                boolean hover = mx >= curX && mx <= curX + btnW && my >= btnY && my <= btnY + btnH;
+                int bg = active ? 0xFFC8A040 : (hover ? 0x883E4A5E : 0x44262E3B);
+                g.fill(curX, btnY, curX + btnW, btnY + btnH, bg);
+                int txtColor = active ? 0xFF111214 : WandscapeTheme.COLOR_TEXT_NORMAL;
+                g.text(font, label, curX + 7, btnY + 5, txtColor, false);
+                curX += btnW + 6;
+            }
         }
     }
 
@@ -718,7 +735,11 @@ public final class TaskManagementOverlay {
         List<MageSummaryDto> mages = TaskManagementClientState.getFilteredMages();
 
         if (mages.isEmpty()) {
-            String empty = I18n.string("gui.wandscape.task.empty.mages", "当前小镇暂无法师");
+            String empty = switch (TaskManagementClientState.getActiveMageFilter()) {
+                case DEAD -> I18n.string("gui.wandscape.task.empty.dead_mages", "当前小镇暂无阵亡法师");
+                case ALIVE -> I18n.string("gui.wandscape.task.empty.alive_mages", "当前小镇暂无在世法师");
+                default -> I18n.string("gui.wandscape.task.empty.mages", "当前小镇暂无法师");
+            };
             g.text(font, empty, x + (w - font.width(empty)) / 2, y + 50, WandscapeTheme.COLOR_TEXT_DIM, false);
             return;
         }
@@ -758,7 +779,10 @@ public final class TaskManagementOverlay {
 
     private static void renderMageCard(GuiGraphicsExtractor g, Font font, int x, int y, int w, MageSummaryDto mage, double mx, double my) {
         boolean hover = mx >= x && mx <= x + w && my >= y && my <= y + MAGE_CARD_H;
-        g.fill(x, y, x + w, y + MAGE_CARD_H, hover ? CARD_BG_HOVER : CARD_BG);
+        int bg = mage.isDead()
+                ? (hover ? 0xEE332024 : 0xCC24181B)
+                : (hover ? CARD_BG_HOVER : CARD_BG);
+        g.fill(x, y, x + w, y + MAGE_CARD_H, bg);
         g.fill(x, y, x + 3, y + MAGE_CARD_H, getMageStateAccentColor(mage.state()));
 
         // Line 1: Name + State Tag
@@ -768,10 +792,15 @@ public final class TaskManagementOverlay {
         if (!"npc".equals(mage.kind())) {
             name = Component.translatable("gui.wandscape.task.worker_tag").getString() + " " + name;
         }
-        g.text(font, name, x + 8, y + 6, WandscapeTheme.COLOR_TEXT_ACTIVE, false);
+        g.text(font, name, x + 8, y + 6, mage.isDead() ? 0xFFEF9A9A : WandscapeTheme.COLOR_TEXT_ACTIVE, false);
 
         String stateTag = formatMageState(mage);
         g.text(font, stateTag, x + w - font.width(stateTag) - 8, y + 6, getMageStateTextColor(mage.state()), false);
+
+        if (mage.isDead()) {
+            renderDeadMageDetails(g, font, x, y, w, mage, mx, my);
+            return;
+        }
 
         // Line 2: HP & MP Gauges
         int barW = 64;
@@ -933,6 +962,17 @@ public final class TaskManagementOverlay {
                     }
                     fx += btnW + 6;
                 }
+            } else if (tab == TaskManagementClientState.SubTab.MAGES) {
+                for (TaskManagementClientState.MageFilter f : TaskManagementClientState.MageFilter.values()) {
+                    String label = mageFilterLabel(f);
+                    int btnW = font.width(label) + 14;
+                    if (mx >= fx && mx <= fx + btnW && my >= fBtnY && my <= fBtnY + fBtnH) {
+                        TaskManagementClientState.setActiveMageFilter(f);
+                        playClickSound();
+                        return true;
+                    }
+                    fx += btnW + 6;
+                }
             }
             return true;
         }
@@ -1040,6 +1080,21 @@ public final class TaskManagementOverlay {
 
                 if (my >= cy && my <= cy + MAGE_CARD_H) {
                     MageSummaryDto m = mages.get(i);
+                    if (m.isDead()) {
+                        // 阵亡卡片只吃[定位]（同维度才可点，与渲染置灰同判据）
+                        int deadBtnW = 44;
+                        int deadBtnX = cx + cardW - deadBtnW - 8;
+                        int deadBtnY = cy + 52;
+                        int deadBtnH = 20;
+                        if (isSameDimension(m.deathDimension()) && mx >= deadBtnX && mx <= deadBtnX + deadBtnW
+                                && my >= deadBtnY && my <= deadBtnY + deadBtnH) {
+                            flyToTarget(m.posX(), m.posY(), m.posZ());
+                            collapseDrawerToOverview();
+                            playClickSound();
+                            return true;
+                        }
+                        continue;
+                    }
                     // 跟随/和平按钮只画给法师（见 renderMageCard）；这里同步挡掉命中判定，
                     // 否则非法师卡片上会出现一块"看不见但能点、点了没反应"的死区。
                     if (!"npc".equals(m.kind())) continue;
@@ -1131,6 +1186,67 @@ public final class TaskManagementOverlay {
             case RUNNING -> I18n.string("gui.wandscape.task.filter.running", "正在制作");
             case QUEUED -> I18n.string("gui.wandscape.task.filter.queued", "排队等待");
             case MISSING_ELEMENTS -> I18n.string("gui.wandscape.task.filter.missing", "缺元素/受阻");
+        };
+    }
+
+    /** 阵亡法师卡片：死因 + 死亡地点（维度+坐标）+ 属性行 + 右侧[定位]（跨维度置灰）。 */
+    private static void renderDeadMageDetails(GuiGraphicsExtractor g, Font font, int x, int y, int w, MageSummaryDto mage, double mx, double my) {
+        int maxTextW = w - 16;
+
+        // Line 2: 死因（JSON Component 优先，兜底字面量）
+        Component causeComp = TaskText.deathCause(mage.deathCause());
+        String causeStr = I18n.string("gui.wandscape.task.mage.death_cause", "死因: %s", causeComp.getString());
+        if (font.width(causeStr) > maxTextW) {
+            causeStr = font.plainSubstrByWidth(causeStr, maxTextW);
+        }
+        g.text(font, causeStr, x + 8, y + 22, 0xFFFF8A80, false);
+
+        // Line 3: 死亡地点（维度 + 坐标）
+        String dimName = TaskText.dimensionName(mage.deathDimension());
+        String posStr = I18n.string("gui.wandscape.task.mage.death_pos", "地点: %s (%s, %s, %s)",
+                dimName,
+                String.valueOf((int) Math.floor(mage.posX())),
+                String.valueOf((int) Math.floor(mage.posY())),
+                String.valueOf((int) Math.floor(mage.posZ())));
+        if (font.width(posStr) > maxTextW) {
+            posStr = font.plainSubstrByWidth(posStr, maxTextW);
+        }
+        g.text(font, posStr, x + 8, y + 38, 0xFFB0BEC5, false);
+
+        // Line 4: 属性在左，[定位]按钮在右（跨维度不可点、置灰）
+        String attrStr = I18n.string("gui.wandscape.task.mage.attrs", "法强:%s  工速:%s  护甲:%s",
+                String.format("%.1f", mage.spellPower()),
+                String.format("%.1f", mage.workSpeed()),
+                String.format("%.0f", mage.armorValue()));
+        int btnW = 44;
+        int btnH = 20;
+        int btnX = x + w - btnW - 8;
+        int btnY = y + 52;
+        int attrMaxW = btnX - (x + 8) - 6;
+        if (font.width(attrStr) > attrMaxW) {
+            attrStr = font.plainSubstrByWidth(attrStr, attrMaxW);
+        }
+        g.text(font, attrStr, x + 8, y + 57, 0xFF78909C, false);
+
+        boolean sameDim = isSameDimension(mage.deathDimension());
+        boolean hover = sameDim && mx >= btnX && mx <= btnX + btnW && my >= btnY && my <= btnY + btnH;
+        int btnBg = !sameDim ? 0x44262E3B : (hover ? 0xEE4E342E : 0x883E2723);
+        int btnTxtColor = sameDim ? 0xFFFFFFFF : 0xFF757575;
+        g.fill(btnX, btnY, btnX + btnW, btnY + btnH, btnBg);
+        g.text(font, locateLabel(), btnX + 6, btnY + 6, btnTxtColor, false);
+    }
+
+    private static boolean isSameDimension(String dimensionId) {
+        if (dimensionId == null || dimensionId.isEmpty()) return true;
+        var level = Minecraft.getInstance().level;
+        return level != null && dimensionId.equals(level.dimension().identifier().toString());
+    }
+
+    private static String mageFilterLabel(TaskManagementClientState.MageFilter f) {
+        return switch (f) {
+            case ALL -> I18n.string("gui.wandscape.task.filter.all", "全部");
+            case ALIVE -> I18n.string("gui.wandscape.task.mage.filter.alive", "在世");
+            case DEAD -> I18n.string("gui.wandscape.task.mage.filter.dead", "已阵亡");
         };
     }
 

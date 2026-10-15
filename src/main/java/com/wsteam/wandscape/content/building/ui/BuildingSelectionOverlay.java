@@ -74,16 +74,13 @@ public final class BuildingSelectionOverlay {
     }
 
     public static boolean isActive() {
-        Minecraft mc = Minecraft.getInstance();
-        long window = (mc != null && mc.getWindow() != null) ? mc.getWindow().handle() : 0L;
-        boolean rightDown = (window != 0L && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS)
-                || (mc != null && mc.mouseHandler != null && mc.mouseHandler.isRightPressed());
+        // f8c11512 语义：不再用 !isPinned() / !rightDown 关门——确认位置后按 1 回建造页换建筑
+        // 只换配置、锚点不动，pinned 状态下栏子必须照常渲染并吃点击；右键在放置流程里已是
+        // 「点一下开施工屏」的一次点击，不是长按定位。
         return WandscapePanelState.isPanelOpen()
                 && ProjectionClientState.isProjecting()
                 && WandscapePanelState.getActiveSubMode() == WandscapePanelState.SubMode.BUILD_PROJECTION
-                && WandscapePanelState.isBuildingBarOpen()
-                && !rightDown
-                && !ProjectionClientState.isPinned();
+                && WandscapePanelState.isBuildingBarOpen();
     }
 
     static int getSlotsSize() {
