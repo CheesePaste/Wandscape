@@ -235,6 +235,42 @@
     "en_us": "  Tasks %s (assignable %s · running %s · awaiting %s · done %s) · buildings %s · queues %s",
     "zh_cn": "  任务 %s（可派发 %s · 进行中 %s · 待料 %s · 已完成 %s）· 建筑 %s 座 · 队列 %s 个"
   },
+  "message.wandscape.command.response_list": {
+    "zh_cn": "[魔法小镇] 移山填海不会动这 %s 种方块：%s",
+    "en_us": "[Wandscape] Terraform will not touch these %s block(s): %s"
+  },
+  "message.wandscape.command.response_list_empty": {
+    "zh_cn": "[魔法小镇] 名单是空的 —— 用 /wandscape response protect <方块> 往里加",
+    "en_us": "[Wandscape] The list is empty — add blocks with /wandscape response protect <block>"
+  },
+  "message.wandscape.command.response_no_block": {
+    "zh_cn": "[魔法小镇] 准星没对着方块 —— 补一个方块 id，或者对着方块/水面再来一次",
+    "en_us": "[Wandscape] You are not looking at a block — pass a block id, or aim at the block (or the water surface) and try again"
+  },
+  "message.wandscape.command.response_players_only": {
+    "zh_cn": "[魔法小镇] 这份名单是每个玩家自己的，请在游戏里执行",
+    "en_us": "[Wandscape] This list belongs to each player — run the command in game"
+  },
+  "message.wandscape.command.response_protect_already": {
+    "zh_cn": "[魔法小镇] %s 本来就在名单里",
+    "en_us": "[Wandscape] %s is already on the list"
+  },
+  "message.wandscape.command.response_protected": {
+    "zh_cn": "[魔法小镇] 移山填海不会再动 %s",
+    "en_us": "[Wandscape] Terraform will no longer touch %s"
+  },
+  "message.wandscape.command.response_unknown_block": {
+    "zh_cn": "[魔法小镇] 找不到这个方块：%s",
+    "en_us": "[Wandscape] Unknown block: %s"
+  },
+  "message.wandscape.command.response_unprotect_missing": {
+    "zh_cn": "[魔法小镇] %s 不在名单里",
+    "en_us": "[Wandscape] %s is not on the list"
+  },
+  "message.wandscape.command.response_unprotected": {
+    "zh_cn": "[魔法小镇] 移山填海可以动 %s 了",
+    "en_us": "[Wandscape] Terraform may touch %s again"
+  },
   "message.wandscape.command.tavern_list_failed": {
     "en_us": "[Wandscape] Failed to fetch tavern resumes: %1$s",
     "zh_cn": "[魔法小镇] 获取酒馆简历失败: %s"
@@ -822,6 +858,58 @@
   "message.wandscape.wonder.magic_academy_completed": {
     "zh_cn": "[奇观] 魔法学院落成！为小镇解锁了全部合成配方（共 %s 项）",
     "en_us": "[Wonder] The Magic Academy is complete! All synthesize recipes unlocked for the town (%s items)"
+  },
+  "message.wandscape.world_response.borrowed": {
+    "zh_cn": "§7这一处正被【世界应答】借用，暂时改不了（用【平息】可以收回）",
+    "en_us": "§7This spot is borrowed by the World's Response — you can't change it until it is recalled (use Calm)"
+  },
+  "message.wandscape.world_response.calm_done": {
+    "zh_cn": "世界恢复了原状（已收回 %s 处改动）",
+    "en_us": "The world has settled back (%s change(s) undone)"
+  },
+  "message.wandscape.world_response.calm_idle": {
+    "zh_cn": "世界本来就很安静",
+    "en_us": "The world was already quiet"
+  },
+  "message.wandscape.world_response.cooldown": {
+    "zh_cn": "世界仍在平静 —— %s 秒后才会再次回应",
+    "en_us": "The world is still calm — it will answer again in %s s"
+  },
+  "message.wandscape.world_response.expired": {
+    "zh_cn": "世界已经平静下来 —— 重新施放【世界应答】",
+    "en_us": "The world has gone quiet — cast World's Response again"
+  },
+  "message.wandscape.world_response.lift_active": {
+    "zh_cn": "世界已经在托着你上升 —— 用【平息】让它停下",
+    "en_us": "The world is already lifting you — use Calm to stop it"
+  },
+  "message.wandscape.world_response.lift_start": {
+    "zh_cn": "世界开始为你铺阶",
+    "en_us": "The world begins laying steps for you"
+  },
+  "message.wandscape.world_response.not_implemented": {
+    "zh_cn": "「%s」尚未实现",
+    "en_us": "\"%s\" is not implemented yet"
+  },
+  "message.wandscape.world_response.pending": {
+    "zh_cn": "世界正在聆听你的意志 —— 先选一个回应",
+    "en_us": "The world is already listening — choose a response first"
+  },
+  "message.wandscape.world_response.teleport_stop": {
+    "zh_cn": "传送打断了世界应答 —— 世界已恢复原状，需要时再施放一次",
+    "en_us": "The teleport broke the world's response — the world has settled back; cast it again if needed"
+  },
+  "message.wandscape.world_response.terraform_active": {
+    "zh_cn": "世界已经在为你让路 —— 用【平息】让它停下",
+    "en_us": "The world is already clearing your path — use Calm to stop it"
+  },
+  "message.wandscape.world_response.terraform_start": {
+    "zh_cn": "世界开始为你让路",
+    "en_us": "The world begins to clear your path"
+  },
+  "message.wandscape.world_response.unknown": {
+    "zh_cn": "世界听不懂这个意志：%s",
+    "en_us": "The world does not know that will: %s"
   }
 }
 

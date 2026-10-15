@@ -34,7 +34,12 @@ public final class BalanceValues {
             "workstationCraftTicksPerUnit", "craftingStationCraftTicksPerUnit",
             "constructionPlaceTicksPerUnit", "castSingleTargetMaxEnemies", "castAoeMinEnemies",
             "productionBatchMax",
-            "sustainedCastMaxTicks");
+            "sustainedCastMaxTicks",
+            "worldResponseTerraformRadius", "worldResponseTerraformScanInterval",
+            "worldResponseTerraformRestoreMargin", "worldResponseTeleportJumpDistance",
+            "worldResponseLiftScanInterval", "worldResponseLiftStairs", "worldResponseLiftStairWidth",
+            "worldResponseLiftPlatformRadius", "worldResponseLiftRestoreMargin", "worldResponseLiftHoldTicks",
+            "worldResponseLiftMaxDownPitch");
 
     // ============================================================
     // npc 回血回蓝
@@ -145,6 +150,60 @@ public final class BalanceValues {
     public static void setProductionBatchMax(int v) { OVERRIDES.put("productionBatchMax", (double) v); }
     public static int sustainedCastMaxTicks() { return (int)(double) OVERRIDES.getOrDefault("sustainedCastMaxTicks", (double) DEFAULT_SUSTAINED_CAST_MAX_TICKS); }
     public static void setSustainedCastMaxTicks(int v) { OVERRIDES.put("sustainedCastMaxTicks", (double) v); }
+
+    // ============================================================
+    // 《世界应答》移山填海（持续效果：临时移开阻挡、出圈回放）
+    // ============================================================
+
+    /** 清理半径（格，圆形）：玩家身体两层内该半径的阻挡会被临时移开。 */
+    private static final int DEFAULT_WORLD_RESPONSE_TERRAFORM_RADIUS = 3;
+    /** 扫描间隔（tick）：越小越跟手、越费性能；默认 10 = 每秒两次。 */
+    private static final int DEFAULT_WORLD_RESPONSE_TERRAFORM_SCAN_INTERVAL = 3;
+    /** 回放余量（格）：离开「半径 + 余量」的方块才放回，避免在脚边闪回。 */
+    private static final int DEFAULT_WORLD_RESPONSE_TERRAFORM_RESTORE_MARGIN = 2;
+    /** 单 tick 位移超过这个格数就按「被传送了」处理（正常跑跳/鞘翅/激流都到不了，见 domain-notes）。 */
+    private static final int DEFAULT_WORLD_RESPONSE_TELEPORT_JUMP_DISTANCE = 16;
+
+    /** 扶摇：铺台阶的扫描间隔（tick）。比移山填海密，因为要靠它跟住走路节奏。 */
+    private static final int DEFAULT_WORLD_RESPONSE_LIFT_SCAN_INTERVAL = 4;
+    /** 扶摇：一次往前铺几级楼梯（够走到下一轮扫描就行）。 */
+    private static final int DEFAULT_WORLD_RESPONSE_LIFT_STAIRS = 6;
+    /** 扶摇：楼梯几格宽（居中于玩家，转身/斜走时不至于一脚踩空）。 */
+    private static final int DEFAULT_WORLD_RESPONSE_LIFT_STAIR_WIDTH = 3;
+    /** 扶摇：脚下一层那片半砖平台的半径（格）——它就是"凭空托住"的那一大片下脚点。 */
+    private static final int DEFAULT_WORLD_RESPONSE_LIFT_PLATFORM_RADIUS = 4;
+    /** 扶摇：停下之后「人还在借用范围里就不收」的判定半径（格）——脚下不能突然空掉。 */
+    private static final int DEFAULT_WORLD_RESPONSE_LIFT_RESTORE_MARGIN = 2;
+    /** 扶摇：玩家停下来之后台阶还留多久（tick）；太短会"刚走两步就散"，默认 3 秒。 */
+    private static final int DEFAULT_WORLD_RESPONSE_LIFT_HOLD_TICKS = 60;
+    /**
+     * 扶摇：俯角超过这个度数就不再往前铺楼梯——人朝下看是在下落/找落脚点，不是要上升。
+     * 默认 30：低头看路、看脚下的坡就会停；早先试过 60，那等于"整个人低着头走路"才停（实测反馈太钝）。
+     */
+    private static final int DEFAULT_WORLD_RESPONSE_LIFT_MAX_DOWN_PITCH = 30;
+
+    public static int worldResponseTerraformRadius() { return (int)(double) OVERRIDES.getOrDefault("worldResponseTerraformRadius", (double) DEFAULT_WORLD_RESPONSE_TERRAFORM_RADIUS); }
+    public static void setWorldResponseTerraformRadius(int v) { OVERRIDES.put("worldResponseTerraformRadius", (double) v); }
+    public static int worldResponseTerraformScanInterval() { return (int)(double) OVERRIDES.getOrDefault("worldResponseTerraformScanInterval", (double) DEFAULT_WORLD_RESPONSE_TERRAFORM_SCAN_INTERVAL); }
+    public static void setWorldResponseTerraformScanInterval(int v) { OVERRIDES.put("worldResponseTerraformScanInterval", (double) v); }
+    public static int worldResponseTerraformRestoreMargin() { return (int)(double) OVERRIDES.getOrDefault("worldResponseTerraformRestoreMargin", (double) DEFAULT_WORLD_RESPONSE_TERRAFORM_RESTORE_MARGIN); }
+    public static void setWorldResponseTerraformRestoreMargin(int v) { OVERRIDES.put("worldResponseTerraformRestoreMargin", (double) v); }
+    public static int worldResponseTeleportJumpDistance() { return (int)(double) OVERRIDES.getOrDefault("worldResponseTeleportJumpDistance", (double) DEFAULT_WORLD_RESPONSE_TELEPORT_JUMP_DISTANCE); }
+    public static void setWorldResponseTeleportJumpDistance(int v) { OVERRIDES.put("worldResponseTeleportJumpDistance", (double) v); }
+    public static int worldResponseLiftScanInterval() { return (int)(double) OVERRIDES.getOrDefault("worldResponseLiftScanInterval", (double) DEFAULT_WORLD_RESPONSE_LIFT_SCAN_INTERVAL); }
+    public static void setWorldResponseLiftScanInterval(int v) { OVERRIDES.put("worldResponseLiftScanInterval", (double) v); }
+    public static int worldResponseLiftStairs() { return (int)(double) OVERRIDES.getOrDefault("worldResponseLiftStairs", (double) DEFAULT_WORLD_RESPONSE_LIFT_STAIRS); }
+    public static void setWorldResponseLiftStairs(int v) { OVERRIDES.put("worldResponseLiftStairs", (double) v); }
+    public static int worldResponseLiftStairWidth() { return (int)(double) OVERRIDES.getOrDefault("worldResponseLiftStairWidth", (double) DEFAULT_WORLD_RESPONSE_LIFT_STAIR_WIDTH); }
+    public static void setWorldResponseLiftStairWidth(int v) { OVERRIDES.put("worldResponseLiftStairWidth", (double) v); }
+    public static int worldResponseLiftPlatformRadius() { return (int)(double) OVERRIDES.getOrDefault("worldResponseLiftPlatformRadius", (double) DEFAULT_WORLD_RESPONSE_LIFT_PLATFORM_RADIUS); }
+    public static void setWorldResponseLiftPlatformRadius(int v) { OVERRIDES.put("worldResponseLiftPlatformRadius", (double) v); }
+    public static int worldResponseLiftRestoreMargin() { return (int)(double) OVERRIDES.getOrDefault("worldResponseLiftRestoreMargin", (double) DEFAULT_WORLD_RESPONSE_LIFT_RESTORE_MARGIN); }
+    public static void setWorldResponseLiftRestoreMargin(int v) { OVERRIDES.put("worldResponseLiftRestoreMargin", (double) v); }
+    public static int worldResponseLiftHoldTicks() { return (int)(double) OVERRIDES.getOrDefault("worldResponseLiftHoldTicks", (double) DEFAULT_WORLD_RESPONSE_LIFT_HOLD_TICKS); }
+    public static void setWorldResponseLiftHoldTicks(int v) { OVERRIDES.put("worldResponseLiftHoldTicks", (double) v); }
+    public static int worldResponseLiftMaxDownPitch() { return (int)(double) OVERRIDES.getOrDefault("worldResponseLiftMaxDownPitch", (double) DEFAULT_WORLD_RESPONSE_LIFT_MAX_DOWN_PITCH); }
+    public static void setWorldResponseLiftMaxDownPitch(int v) { OVERRIDES.put("worldResponseLiftMaxDownPitch", (double) v); }
 
     // ============================================================
     // 持久化 JSON 覆盖（data/wandscape/wandscape_balance.json）驱动

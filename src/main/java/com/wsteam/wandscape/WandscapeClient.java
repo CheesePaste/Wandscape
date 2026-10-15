@@ -28,6 +28,8 @@ import com.wsteam.wandscape.content.colony.sound.ColonyAmbientSystem;
 import com.wsteam.wandscape.content.magic.client.MagicBeamEntityRenderer;
 import com.wsteam.wandscape.content.magic.client.MagicCircleDotParticle;
 import com.wsteam.wandscape.content.magic.client.MagicCircleEmitter;
+import com.wsteam.wandscape.content.magic.client.WorldResponseScreen;
+import com.wsteam.wandscape.content.magic.network.WorldResponseOpenPacket;
 import com.wsteam.wandscape.content.npc.client.*;
 import com.wsteam.wandscape.content.npc.network.NpcDataPacket;
 import com.wsteam.wandscape.content.colony.overview.client.OverviewFlightController;
@@ -215,6 +217,9 @@ public class WandscapeClient {
         BuildingPreviewGifCache.configure(res, ClientConfig.SPEC.isLoaded() ? ClientConfig.PREVIEW_FPS.get() : 12);
         // Wire server→client packet handlers — open MedievalScreen directly.
         ClientPayloadDispatcher.bind(ExplorationRewardPacket.TYPE, ExplorationHudOverlay::showReward);
+        // 《世界应答》回应轮盘：服务端决定何时开、列出当下允许的回应；客户端只负责画与选
+        ClientPayloadDispatcher.bind(WorldResponseOpenPacket.TYPE, packet ->
+                Minecraft.getInstance().execute(() -> WorldResponseScreen.open(packet.responseIds())));
         ClientPayloadDispatcher.bind(WarehouseDataPacket.TYPE, packet -> {
             // The warehouse screen opens through the vanilla menu flow (openMenu +
             // RegisterMenuScreensEvent); the data packet only refreshes an open screen.
@@ -723,6 +728,28 @@ public class WandscapeClient {
 
         @Override
         public MapCodec<ColonyCompass> type() { return MAP_CODEC; }
+    }
+
+    @SubscribeEvent
+    static void onBlockColors(RegisterColorHandlersEvent.BlockTintSources event) {
+        // 移山填海的「水面替身」要跟真水一个颜色：水的颜色来自生物群系，而方块模型不吃液体渲染器
+        // 那套取色，所以这里接同一个解析器（BiomeColors.WATER_COLOR_RESOLVER 的公开入口）。
+        // 26.1 的方块染色从「回调注册」改成 BlockTintSource 值：colorInWorld 按生物群系取水色，
+        // 缺世界的兜底（粒子/预览路径）给原版默认水色。
+        // 岩浆替身不注册——原版岩浆贴图本身就是彩色的，染色反而错。
+        event.register(java.util.List.of(new net.minecraft.client.color.block.BlockTintSource() {
+            @Override
+            public int color(net.minecraft.world.level.block.state.BlockState state) {
+                return 0x3F76E4;
+            }
+
+            @Override
+            public int colorInWorld(net.minecraft.world.level.block.state.BlockState state,
+                                    net.minecraft.client.renderer.block.BlockAndTintGetter level,
+                                    net.minecraft.core.BlockPos pos) {
+                return net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(level, pos);
+            }
+        }), Wandscape.WORLD_RESPONSE_WATER.get());
     }
 
     @SubscribeEvent
