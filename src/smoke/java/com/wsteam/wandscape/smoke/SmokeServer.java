@@ -42,9 +42,11 @@ public final class SmokeServer {
     private boolean gatheringComplete;
     private SynthesizeScenario synthesize;
     private WorkControlScenario controls;
+    private RosterScenario roster;
+    private RecipeUnlockScenario recipes;
 
     public SmokeServer() {
-        if (runId == null || !List.of("negative", "create", "reload", "gather", "gather-synthesize", "gather-synthesize-shortage", "work-controls").contains(mode)) throw new IllegalArgumentException("Explicit smoke mode and run ID required");
+        if (runId == null || !List.of("negative", "create", "reload", "gather", "gather-synthesize", "gather-synthesize-shortage", "work-controls", "roster", "recipes").contains(mode)) throw new IllegalArgumentException("Explicit smoke mode and run ID required");
         NeoForge.EVENT_BUS.addListener(this::tick);
     }
 
@@ -63,6 +65,12 @@ public final class SmokeServer {
             if (mode.equals("work-controls")) {
                 if (controls == null) controls = new WorkControlScenario(evidence, this::check);
                 if (!controls.tick(server, ticks, observed)) return;
+            } else if (mode.equals("roster")) {
+                if (roster == null) roster = new RosterScenario(this::check);
+                if (!roster.tick(server, ticks, observed)) return;
+            } else if (mode.equals("recipes")) {
+                if (recipes == null) recipes = new RecipeUnlockScenario(this::check);
+                if (!recipes.tick(server, ticks, observed)) return;
             } else if (mode.equals("gather") || mode.startsWith("gather-synthesize")) {
                 if (gather == null) gather = new GatherScenario(evidence, this::check);
                 if (!gatheringComplete) gatheringComplete = gather.tick(server, ticks, observed);
@@ -87,11 +95,14 @@ public final class SmokeServer {
             report.put("sourceRevision", System.getProperty("wandscape.smoke.source"));
             report.put("completedAt", Instant.now().toString());
             report.put("status", failure == null ? "PASS" : "FAIL");
-            report.put("scope", (mode.startsWith("gather") || mode.equals("work-controls")) ? "dedicated-server-bound-worker-" + mode : "dedicated-server-bank-persistence-and-entity");
+            report.put("scope", mode.equals("roster") ? "dedicated-server-roster-roundtrip-and-permission"
+                    : mode.equals("recipes") ? "dedicated-server-recipe-unlock-gates"
+                    : (mode.startsWith("gather") || mode.equals("work-controls")) ? "dedicated-server-bound-worker-" + mode : "dedicated-server-bank-persistence-and-entity");
             report.put("ticks", ticks);
             report.put("observed", observed);
             report.put("assertions", assertions);
             report.put("failure", failure == null ? "" : failure.toString());
+            report.put("failureStack", failure == null ? List.of() : List.of(failure.getStackTrace()).stream().map(StackTraceElement::toString).toList());
             Files.createDirectories(evidence);
             Path temp = evidence.resolve("result.json.tmp");
             Files.writeString(temp, new GsonBuilder().setPrettyPrinting().create().toJson(report));
@@ -147,7 +158,12 @@ public final class SmokeServer {
     }
 
     private void check(String name, boolean passed, Object actual) {
-        assertions.add(Map.of("name", name, "passed", passed, "actual", actual));
+        // Map.of rejects null values; "off roster" and similar nulls are legitimate observables.
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("name", name);
+        entry.put("passed", passed);
+        entry.put("actual", actual == null ? "null" : actual);
+        assertions.add(entry);
         if (!passed) throw new AssertionError(name + ": actual=" + actual);
     }
 }

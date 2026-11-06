@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-/Library/Java/JavaVirtualMachines/zulu-25.jdk/Contents/Home}"
 exec "${WANDSCAPE_SMOKE_PYTHON:-/Users/flamingo/myvenv/bin/python}" - "$@" <<'PY'
-import datetime, fcntl, hashlib, json, os, pathlib, re, signal, subprocess, sys, time, uuid
+import datetime, fcntl, hashlib, json, os, pathlib, signal, subprocess, sys, time, uuid
 import psutil
 
 root = pathlib.Path.cwd()
@@ -15,9 +15,9 @@ fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
 arguments = sys.argv[1:]
 server = '--server' in arguments
 if server: arguments.remove('--server')
-eula_source = pathlib.Path(os.environ['WANDSCAPE_SMOKE_EULA']).resolve() if server and os.environ.get('WANDSCAPE_SMOKE_EULA') else None
-if server and (eula_source is None or not eula_source.is_file() or not re.search(r'^eula\s*=\s*true\s*$', eula_source.read_text(), re.M)):
-    raise SystemExit('Server mode requires WANDSCAPE_SMOKE_EULA pointing to an existing accepted eula.txt; this runner does not accept terms.')
+# No EULA gate: NeoForge dev-run servers auto-agree (net.minecraft.server.Eula sets
+# agreed = IS_RUNNING_IN_IDE || readFile, and IS_RUNNING_IN_IDE = !FMLEnvironment.isProduction()),
+# the same mechanism other mods' CI servers rely on.
 run_id = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
 base = root / 'build' / 'smoke-evidence' / run_id
 base.mkdir(parents=True)
@@ -25,8 +25,7 @@ revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).stri
 source_paths = [root / 'build.gradle', root / 'gradle.properties', root / 'scripts' / 'run-neoforge-26.1-smoke.sh', *sorted((root / 'src' / 'main').rglob('*')), *sorted((root / 'src' / 'smoke').rglob('*'))]
 source_hashes = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in source_paths if p.is_file()}
 (base / 'inputs.json').write_text(json.dumps({'runId': run_id, 'revision': revision, 'sources': source_hashes,
-    'runtime': 'dedicated-server' if server else 'client',
-    'existingEula': None if eula_source is None else {'path': str(eula_source), 'sha256': hashlib.sha256(eula_source.read_bytes()).hexdigest()}}, indent=2))
+    'runtime': 'dedicated-server' if server else 'client'}, indent=2))
 
 def terminate_fixture():
     # Gradle's reusable daemon may own the game process, outside the wrapper's process group.
@@ -46,11 +45,10 @@ def run(mode):
     game = base / ('negative-game' if mode == 'negative' else 'world-game')
     game.mkdir(exist_ok=True)
     if server:
-        (game / 'eula.txt').write_bytes(eula_source.read_bytes())
         flat = json.dumps({'layers': [{'height': 1, 'block': 'minecraft:bedrock'}, {'height': 2, 'block': 'minecraft:dirt'}, {'height': 1, 'block': 'minecraft:grass_block'}], 'biome': 'minecraft:plains'})
         (game / 'server.properties').write_text('server-ip=127.0.0.1\nserver-port=0\nonline-mode=true\nlevel-name=fixture\nlevel-seed=2612\nlevel-type=minecraft:flat\ngenerator-settings=' + flat + '\ngenerate-structures=false\nview-distance=3\nsimulation-distance=3\nmax-players=1\nenable-rcon=false\nenable-query=false\npause-when-empty-seconds=0\n')
     # Avoid the onboarding overlay; this setting is confined to the throwaway run directory.
-    (game / 'options.txt').write_text('onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:4\nsimulationDistance:4\nguiScale:2\nmaxFps:60\nmusic:0.0\n')
+    (game / 'options.txt').write_text('onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:4\nsimulationDistance:5\nguiScale:2\nmaxFps:60\nmusic:0.0\n')
     command = ['./gradlew', '--console=plain', '-PwandscapeSmoke',
                '-PsmokeRunId=' + run_id, '-PsmokeMode=' + mode,
                '-PsmokeGameDir=' + str(game), '-PsmokeEvidence=' + str(evidence),
@@ -116,7 +114,7 @@ def run(mode):
 
 modes = ['negative', 'create', 'reload']
 if arguments:
-    if arguments[0] not in ('negative', 'create', 'gather', 'gather-synthesize', 'gather-synthesize-shortage', 'work-controls') or ((arguments[0].startswith('gather') or arguments[0] == 'work-controls') and not server): raise SystemExit('Argument must be negative, create, --server gather, --server gather-synthesize, or --server gather-synthesize-shortage, or --server work-controls; omit to run the complete sequence')
+    if arguments[0] not in ('negative', 'create', 'gather', 'gather-synthesize', 'gather-synthesize-shortage', 'work-controls', 'roster', 'recipes') or ((arguments[0].startswith('gather') or arguments[0] == 'work-controls') and not server): raise SystemExit('Argument must be negative, create, --server gather, --server gather-synthesize, --server gather-synthesize-shortage, --server work-controls, --server roster, or --server recipes; omit to run the complete sequence')
     modes = ['negative', arguments[0]] if arguments[0] in ('gather-synthesize-shortage', 'work-controls') else [arguments[0]]
 passed = True
 try:
