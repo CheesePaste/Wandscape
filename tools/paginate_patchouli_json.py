@@ -21,12 +21,12 @@
     注意别按 13/24 估——那会把 17 行的页算成 15 行，直接导致缩字。
 
 用法：
-    python paginate_patchouli_json.py                          # 扫描并处理当前手册所有条目
-    python paginate_patchouli_json.py --dry-run                # 演练模式：仅检测并打印分页计划，不改动文件
-    python paginate_patchouli_json.py <file_or_dir>            # 处理指定 JSON 文件或目录
-    python paginate_patchouli_json.py --max-lines 12           # 覆写单页行数上限（默认 14/16/17，按页型）
-    python paginate_patchouli_json.py --keep-hints             # 保留“（展示图片，下一页）”等提示文字不作剔除
-    python paginate_patchouli_json.py --check                  # 只体检不改写：列出超容量页、奇数页条目、欠满页
+    python tools/paginate_patchouli_json.py                          # 扫描并处理当前手册所有条目
+    python tools/paginate_patchouli_json.py --dry-run                # 演练模式：仅检测并打印分页计划，不改动文件
+    python tools/paginate_patchouli_json.py <file_or_dir>            # 处理指定 JSON 文件或目录
+    python tools/paginate_patchouli_json.py --max-lines 12           # 覆写单页行数上限（默认 14/16/17，按页型）
+    python tools/paginate_patchouli_json.py --keep-hints             # 保留“（展示图片，下一页）”等提示文字不作剔除
+    python tools/paginate_patchouli_json.py --check                  # 只体检不改写：列出超容量页、奇数页条目、欠满页
 
 注意：gen_patchouli.py 生成条目时已经调用本模块的 paginate_data，
     「重新生成手册」一步到位；这里的手动入口主要给体检与单独排查用。

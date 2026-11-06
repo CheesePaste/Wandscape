@@ -45,7 +45,7 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-25.jdk/Contents/Home ./gradlew 
 
 ## 文案 · 资源 · 数据
 
-- **上屏文案只改 `lang_src/`**；`lang/*.json` 是 `gen_lang.py` 的生成物，手改会被整体覆盖。改完跑 `python gen_lang.py`，提交前 `python gen_lang.py --check`（退出码 0 不含漂移警告，警告视同失败）。
+- **上屏文案只改 `assets_src/lang/`**；`lang/*.json` 是 `tools/gen_lang.py` 的生成物，手改会被整体覆盖。改完跑 `python3 tools/gen_lang.py`，提交前 `python3 tools/gen_lang.py --check`（退出码 0 不含漂移警告，警告视同失败）。
 - 占位符在 Java 兜底串里**一律写 `%s`**；写 `%d` 不会被归一，玩家会直接看到字面量。
 - **上屏只留错误与完成反馈**，其余走 Log。
 - **禁 emoji 与装饰图标**：玩家可见文本（`lang/*`、`guide/**`、I18n、Screen 内联）与源码注释都不要，只留 →←↑↓ × ⌊⌋。
@@ -53,7 +53,7 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-25.jdk/Contents/Home ./gradlew 
 - `Config` 的 `.comment()` **每条中英双语**（中文原文 + 紧跟英文翻译）；新增键同样，这些注释会进玩家读到的 TOML。
 - **改数据格式要么带版本号迁移、要么断档**：不留「缺 key 补默认」分支、不留兼容别名；SavedData 顶层存 `version` 走显式迁移链。断档必须在 release 正文写明（见 `docs/checklists.md`）。
 - 帕秋莉手册页数**不必凑偶**；唯一排版硬指标是**一页不超容量**。
-- 内容管线生成器脚本放**仓库根**并入库（`tools/` 已被 gitignore）。
+- 内容管线生成器（工具本体）放 `tools/`、命令入口型验证脚本放 `scripts/`，均入库；手写内容源（lang 源、手册截图源）放 `assets_src/`；本地一次性工具放 `local/`（.gitignore 忽略）。
 
 ## 工作流与提交
 

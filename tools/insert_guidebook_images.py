@@ -13,8 +13,8 @@
 插在该页之后。之后再调整位置，直接改 JSON 或改下面的 PLACEMENTS 重跑。
 
 用法：
-    python insert_guidebook_images.py            # 落位并打印结果
-    python insert_guidebook_images.py --dry-run  # 只看会插到哪
+    python tools/insert_guidebook_images.py            # 落位并打印结果
+    python tools/insert_guidebook_images.py --dry-run  # 只看会插到哪
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import argparse
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "src/main/resources/assets/wandscape/patchouli_books/guide"
 TEX = "wandscape:textures/guidebook/%s.png"
 

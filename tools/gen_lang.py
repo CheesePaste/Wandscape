@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""gen_lang.py — 把 lang_src/ 下的分域源文件编译成 lang/zh_cn.json + lang/en_us.json。
+"""gen_lang.py — 把 assets_src/lang/ 下的分域源文件编译成 lang/zh_cn.json + lang/en_us.json。
 
 单一内容源
-    lang_src/**/*.json      键 → {"zh_cn": …, "en_us": …}
+    assets_src/lang/**/*.json      键 → {"zh_cn": …, "en_us": …}
 
 同一份源两处输出：游戏真正加载的只有 assets/wandscape/lang/<locale>.json（原版
 ClientLanguage 一个命名空间一个语言只读一个文件），所以源文件按域拆开、编译时合并。
@@ -22,9 +22,9 @@ review 时也一眼能看到两种语言的措辞对不对得上。
     其余按首段                → content/<seg>.json
 
 用法
-    python gen_lang.py            # 编译（覆盖 lang/*.json）
-    python gen_lang.py --check    # 只校验，不写文件
-    python gen_lang.py --split    # 首次：把现有 lang/*.json 拆成 lang_src/（已有内容则拒绝）
+    python tools/gen_lang.py            # 编译（覆盖 lang/*.json）
+    python tools/gen_lang.py --check    # 只校验，不写文件
+    python tools/gen_lang.py --split    # 首次：把现有 lang/*.json 拆成 assets_src/lang/（已有内容则拒绝）
 """
 
 import io
@@ -33,8 +33,8 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-SRC = ROOT / "lang_src"
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "assets_src" / "lang"
 OUT = ROOT / "src/main/resources/assets/wandscape/lang"
 LANGS = ("zh_cn", "en_us")
 
@@ -62,7 +62,7 @@ def format_slots(text):
 
 
 def target_file(key):
-    """键 → lang_src 下的相对路径。规则集中在这一个函数里，改拆分只改这里。"""
+    """键 → assets_src/lang 下的相对路径。规则集中在这一个函数里，改拆分只改这里。"""
     if key.startswith(NAMES_PREFIX):
         return "text/names.json"
     if key.startswith(BUBBLE_PREFIX):
@@ -85,9 +85,9 @@ def write_json(path, obj):
 
 
 def load_sources():
-    """lang_src/**/*.json → {key: {"zh_cn":…, "en_us":…}}，顺带查重复键。"""
+    """assets_src/lang/**/*.json → {key: {"zh_cn":…, "en_us":…}}，顺带查重复键。"""
     if not SRC.is_dir():
-        sys.exit("找不到 %s —— 先跑 python gen_lang.py --split" % SRC)
+        sys.exit("找不到 %s —— 先跑 python tools/gen_lang.py --split" % SRC)
     merged, origin, dup = {}, {}, []
     for path in sorted(SRC.rglob("*.json")):
         rel = path.relative_to(SRC).as_posix()
@@ -100,7 +100,7 @@ def load_sources():
     if dup:
         sys.exit("重复键：\n  " + "\n  ".join(dup))
     if not merged:
-        sys.exit("lang_src/ 里一个键都没有")
+        sys.exit("assets_src/lang/ 里一个键都没有")
     return merged, origin
 
 
@@ -134,15 +134,16 @@ def validate(merged):
 def cmd_check():
     merged, origin = load_sources()
     errors, warnings = validate(merged)
-    # 产物漂移：lang/*.json 是否还等于 lang_src 编译出来的结果（有人手改过产物就会不一致）
+    # 产物漂移：lang/*.json 是否还等于 assets_src/lang 编译出来的结果（有人手改过产物就会不一致）。
+    # --check 语义：漂移即失败——本脚本挂进 gradle check，「忘了跑生成器」必须被构建拦下。
     for lg in LANGS:
         path = OUT / ("%s.json" % lg)
         want = {k: v[lg] for k, v in sorted(merged.items())}
         got = read_json(path) if path.is_file() else {}
         if got != want:
             diff = sorted(set(want) ^ set(got)) or sorted(k for k in set(want) & set(got) if want[k] != got[k])
-            warnings.append("lang/%s.json 与 lang_src 不一致（例：%s）—— 跑一次 python gen_lang.py"
-                            % (lg, "、".join(diff[:3])))
+            errors.append("lang/%s.json 与 assets_src/lang 不一致（例：%s）—— 跑一次 python tools/gen_lang.py"
+                          % (lg, "、".join(diff[:3])))
     report(merged, origin, errors, warnings, written=False)
     return 1 if errors else 0
 

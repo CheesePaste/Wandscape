@@ -1,121 +1,58 @@
-### Gradle ###
-.gradle
+# ---- Build and runtime outputs (generated; delete and regenerate freely) ----
+.gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/**/build/
-freecam/
-### IntelliJ IDEA ###
+out/
+!**/src/**/out/
+bin/
+!**/src/**/bin/
+# Isolated Minecraft dev runs: saves, options and dumped logs.
+run/
+!**/src/**/run/
+**/src/generated/**/.cache/
+logs/
+tmp/
+
+# ---- IDE and editor files ----
 .idea/
 *.iws
 *.iml
 *.ipr
-out/
-!**/src/**/out/
-magicarchitecture/
-spec/
-### Claude (local working files, kept out of the repo) ###
-.claude/
-magiccircles/
-# 本地指令覆盖层（存云服务器凭据与 runbook）：CC 只读 CLAUDE.local.md，dsh 两个都读
-# （AGENTS.local.md + CLAUDE.local.md 都会被加载）。所以两个名字都必须挡住，别只留一个。
-CLAUDE.local.md
-AGENTS.local.md
-### Dev tools (maintained outside the repo) ###
-tools/
-ReForgedPlay/
-ReForgedPlay-1.21/
-.agents/
-### 平衡分析工作区（脚本/数据/模拟输出，不入库） ###
-/balance/
-
-### Root branding icons (kept local only) ###
-/wandscape-icon.png
-/wandscape-icon.svg
-/wandscape-icon-v2.png
-/wandscape-icon-v2-400.png
-/wandscape-icon-v2.svg
-
-### Icon source assets (svg 已应用进模组 resources，源文件不入库) ###
-assets_src/
-
-/assets/
-### Eclipse ###
+.vscode/
+# Eclipse workspace metadata.
 .apt_generated
 .classpath
 .eclipse/
 .factorypath
 .project
-.settings
+.settings/
 .springBeans
 .sts4-cache
-bin/
-!**/src/**/bin/
 
-### VS Code ###
-.vscode/
-
-### Mac OS ###
+# ---- OS and Python caches ----
 .DS_Store
-
-### Minecraft Modding ###
-run/
-!**/src/**/run/
-**/src/generated/**/.cache/
-repo/
-!**/src/**/repo/
-#AGENTS.md
-ref
-node_modules
-
-### Runtime / Generated ###
-logs/
-tmp/
-memory/
-analyse.csv
-TEMPLATE_LICENSE.txt
-
-### Reasonix (local per-machine config) ###
-reasonix.toml
-.reasonix/
-
-### Third-party reference examples (GPL-3.0, read-only, not part of the mod) ###
-_refs/magic/usefulmagic-examples/
-
-### Python cache ###
 __pycache__/
 *.pyc
 
-### Root-level helper scripts (not needed in repo) ###
-gen_icons.py
-fix_icons.py
-generate_icons.js
-analyze_ticks.py
-
-### PMD 死码扫描（local tooling, 不入库） ###
-.pmd/
-pmd-unused.txt
-pmd.sh
-pmd-deadcode.xml
-
-### 废弃的指南重写临时目录（已 revert，残留不入库） ###
-guide_rewrite_temp/
-
-### CurseForge / Modrinth description (local only, not part of the mod) ###
+# ---- Local-only files (intentionally not part of the repository) ----
+# Throwaway scripts and experiments; maintained tooling lives in tools/ and scripts/.
+local/
+# AI assistant session state.
+.claude/
+CLAUDE.local.md
+AGENTS.local.md
+# Shallow clones of third-party mods, kept locally for reading their code.
+_refs/
+# Build-only dependency jars (e.g. JEI flatDir); never shipped with the mod.
+/libs/
+# Balance analysis workspace: scripts, input data and simulation output.
+/balance/
+# Store listing descriptions for CurseForge/Modrinth, maintained outside the repo.
 curseforge-description.md
 modrinth-description.md
-
-### 本地 build-only 依赖 jar（如 JEI flatDir，不入库） ###
-/libs/
-
-### Curios API 参考源码（第三方 GPL-3.0，只读参考，不入库） ###
-/Curios/
-
-### 本地错误/崩溃报告 zip（调试用，不入库） ###
+# Brand icon source images.
+/wandscape-icon*
+# Crash and error report archives from local debugging.
 错误报告-*.zip
 crash-*.zip
-
-# 参考模组浅克隆（只读解剖用，不入库）
-_refs/
-/ideadeadcode.json
-# IDEA 全仓检查报告（4-5GB，不入库）
-/index.html

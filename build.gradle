@@ -158,6 +158,24 @@ test {
     useJUnitPlatform()
 }
 
+// 内容一致性检查：手写源（assets_src/）与已提交产物（src/main/resources）之间零漂移。
+// 忘跑生成器时 build 直接失败并列出漂移键；构建机需要 python3（CI ubuntu 自带）。
+tasks.register('checkLang', Exec) {
+    group = 'verification'
+    description = 'Verifies assets_src/lang still compiles to the committed lang/*.json (drift fails the build).'
+    commandLine 'python3', 'tools/gen_lang.py', '--check'
+}
+
+tasks.register('checkPatchouli', Exec) {
+    group = 'verification'
+    description = 'Verifies the committed Patchouli book JSON still matches the guidebook md sources.'
+    commandLine 'python3', 'tools/gen_patchouli.py', '--check'
+}
+
+tasks.named('check') {
+    dependsOn tasks.checkLang, tasks.checkPatchouli
+}
+
 // Explicit content-rule artifact for snapshot-based providers. These are the
 // same class files called by the game, with no loader or live Minecraft types.
 tasks.register('rulesJar', Jar) {

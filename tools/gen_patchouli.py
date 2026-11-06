@@ -21,10 +21,10 @@ md 语言目录 → Patchouli 语言目录：en → en_us，zh_cn → zh_cn。
 Patchouli 以 en_us 目录为枚举索引，因此两套目录都必须完整生成。
 
 用法（分页已含在这一步里，别再单独跑 paginate_patchouli_json.py——第二趟不幂等）
-    python gen_patchouli.py                # 编译手册 JSON + 运行期清单
-    python gen_patchouli.py --check        # 只校验：已提交的生成物是否与当前 md/结构表一致
-    python gen_patchouli.py textures       # 生成书皮图集（已存在则不覆盖）
-    python gen_patchouli.py textures --force
+    python tools/gen_patchouli.py                # 编译手册 JSON + 运行期清单
+    python tools/gen_patchouli.py --check        # 只校验：已提交的生成物是否与当前 md/结构表一致
+    python tools/gen_patchouli.py textures       # 生成书皮图集（已存在则不覆盖）
+    python tools/gen_patchouli.py textures --force
 """
 
 import json
@@ -39,14 +39,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paginate_patchouli_json as paginate_module  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 SRC_MD = ROOT / "src/main/resources/assets/wandscape/guidebook"
 OUT_DATA = ROOT / "src/main/resources/data/wandscape/patchouli_books/guide"
 OUT_ASSETS = ROOT / "src/main/resources/assets/wandscape/patchouli_books/guide"
 OUT_RUNTIME = SRC_MD / "runtime"
 BOOK_TEXTURE = ROOT / "src/main/resources/assets/wandscape/textures/gui/guidebook/book.png"
 # 着陆文案的唯一来源：book.json 的 landing_text 语言键（中英各一句，内嵌帕秋莉链接命令）
-LANDING_LANG_FILE = ROOT / "lang_src/content/wandscape.json"
+LANDING_LANG_FILE = ROOT / "assets_src/lang/content/wandscape.json"
 LANDING_LANG_KEY = "wandscape.guide_book.landing"
 
 NS = "wandscape"
@@ -54,7 +54,7 @@ BOOK_ID = "wandscape:guide"
 
 # md 语言目录 → Patchouli 语言目录
 LANGS = [("zh_cn", "zh_cn"), ("en", "en_us")]
-# md 语言目录 → lang_src 里的语言键后缀（两套命名不同，别混用）
+# md 语言目录 → assets_src/lang 里的语言键后缀（两套命名不同，别混用）
 LANG_KEY_SUFFIX = {"zh_cn": "zh_cn", "en": "en_us"}
 # 清单格式版本：Java 侧不认的版本一律走降级路径，不做「缺字段补默认」
 MANIFEST_VERSION = 1
@@ -811,7 +811,7 @@ def write_json(path, obj):
 
 # ---------------------------------------------------------------- 运行期清单
 def lang_value(key, md_lang, warn):
-    """读 lang_src 里的语言键（着陆文案与书名的唯一来源）。读不到就出声并返回空串。"""
+    """读 assets_src/lang 里的语言键（着陆文案与书名的唯一来源）。读不到就出声并返回空串。"""
     try:
         data = json.loads(LANDING_LANG_FILE.read_text(encoding="utf-8"))
         return data[key][LANG_KEY_SUFFIX[md_lang]]
@@ -821,7 +821,7 @@ def lang_value(key, md_lang, warn):
 
 
 def landing_markdown(md_lang, warn):
-    """着陆文案：lang_src 的帕秋莉语言键 → 兜底阅读器认的 md。
+    """着陆文案：assets_src/lang 的帕秋莉语言键 → 兜底阅读器认的 md。
 
     文案仍然只有一处来源（book.json 的 landing_text 指的那个键），这里只是把
     `$(l:…:分类/条目)标签$(/l)` 反解成 md 链接、`$(br2)` 反解成空行。其余命令一律出声，
@@ -1477,7 +1477,7 @@ def build_book_texture():
     需要自绘代码。图集坐标 (0,0) 与书本左上角 (bookLeft, bookTop) 重合；只有着陆页铭牌
     (0,180) 是例外——帕秋莉把它画在屏幕 (-8,12)，左侧 8px 落在书外。
 
-    槽位一览（权威表见 docs/plan/patchouli-art-asset-spec.md 一.3）：
+    槽位一览（权威表见 docs/guidebook.md §5.2）：
         (0,0)        272×180  双页本体（封皮 + 书脊 + 左右页）
         (0,180)      140×31   着陆页铭牌底条
         (140,180)    110×3    分隔条          (140,183)     99×14   搜索框

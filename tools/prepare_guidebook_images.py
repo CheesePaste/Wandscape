@@ -17,8 +17,8 @@
 左上角。帕秋莉的采样区正好覆盖这 200x200，屏幕上就是一张不变形的图。
 
 用法：
-    python prepare_guidebook_images.py                  # 处理 guidebook_screenshots/ 全部
-    python prepare_guidebook_images.py --only a.png b.png
+    python tools/prepare_guidebook_images.py                  # 处理 assets_src/screenshots/ 全部
+    python tools/prepare_guidebook_images.py --only a.png b.png
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ try:
 except ImportError:  # pragma: no cover - 只在没装 Pillow 时报错
     sys.exit("需要 Pillow：pip install Pillow")
 
-ROOT = Path(__file__).resolve().parent
-SRC_DIR = ROOT / "guidebook_screenshots"
+ROOT = Path(__file__).resolve().parents[1]
+SRC_DIR = ROOT / "assets_src" / "screenshots"
 OUT_DIR = ROOT / "src/main/resources/assets/wandscape/textures/guidebook"
 FULL_DIR = OUT_DIR / "full"
 

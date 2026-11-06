@@ -29,7 +29,7 @@ import java.util.Map;
  */
 public final class BlueprintDefaults {
 
-    /** 序列标签查的蓝图名键前缀：标签复用蓝图自己的名字（见 lang_src/content/blueprint.json）。 */
+    /** 序列标签查的蓝图名键前缀：标签复用蓝图自己的名字（见 assets_src/lang/content/blueprint.json）。 */
     private static final String BLUEPRINT_NAME_KEY = "blueprint.wandscape.";
 
     private BlueprintDefaults() {}
