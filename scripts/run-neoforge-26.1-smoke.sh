@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-/Library/Java/JavaVirtualMachines/zulu-25.jdk/Contents/Home}"
-exec "${WANDSCAPE_SMOKE_PYTHON:-/Users/flamingo/myvenv/bin/python}" - "$@" <<'PY'
+exec "${WANDSCAPE_SMOKE_PYTHON:-python3}" - "$@" <<'PY'
 import datetime, fcntl, hashlib, json, os, pathlib, signal, subprocess, sys, time, uuid
 import psutil
 

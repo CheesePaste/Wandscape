@@ -163,7 +163,7 @@ summary = {'runId':result['runId'], 'status':'PASS', 'assertions':len(result['as
            'maxObservedInitialNavigationStep':max_navigation_step, 'initialApproachHadOnlyPathfinding':True,
            'independentSnapshots':list(saved_reports), 'sourceFiles':len(inputs['sources']), 'compiledArtifacts':len(compiled['artifacts']),
            'runtimeJars':frozen['runtimeJarCount'], 'frozenRuntimeInputs':len(frozen['artifacts']), 'hashesIndependentlyRechecked':True,
-           'reloadVerified':False, 'receiptBoundary':'W bank/tasks/NPC persisted NBT only; no CC/DLC durable receipt', 'auditScriptSha256':sha(pathlib.Path(__file__))}
+           'reloadVerified':False, 'receiptBoundary':'W bank/tasks/NPC persisted NBT only; no durable receipt', 'auditScriptSha256':sha(pathlib.Path(__file__))}
 (base / 'independent-control-audit.json').write_text(json.dumps(summary,indent=2)+'\n')
 (base / 'independent-control-nbt.json').write_text(json.dumps(saved_reports,indent=2)+'\n')
 print(json.dumps(summary,indent=2))

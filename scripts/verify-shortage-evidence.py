@@ -125,7 +125,7 @@ report = {'runId': result['runId'], 'status': 'PASS', 'assertions': len(result['
           'independentlyRehashedFinalRuntime': True, 'independentlyRehashedSourcesAndCompiled': True,
           'sourceCount': len(json.loads((base / 'inputs.json').read_text())['sources']),
           'compiledArtifactCount': len(compiled['artifacts']),
-          'receiptBoundary': 'Wandscape task completion and bank NBT; no CompCore/DLC durable command receipt was created',
+          'receiptBoundary': 'Wandscape task completion and bank NBT; no durable command receipt was created',
           'auditScriptSha256': hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()}
 (base / 'independent-audit.json').write_text(json.dumps(report, indent=2) + '\n')
 (base / 'independent-bank-nbt.json').write_text(json.dumps({'rootName': root_name, 'root': nbt}, indent=2) + '\n')

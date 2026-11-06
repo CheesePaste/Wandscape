@@ -319,7 +319,7 @@ public class ColonySavedData extends SavedData {
      * Write the current colony state synchronously after previously queued SavedData IO.
      * The target is the same namespaced dimension path used by normal loading.
      * Failure keeps the state dirty for a later save. This is an ordinary game save,
-     * not a power-loss guarantee or a DreamLand handoff acknowledgement.
+     * not a power-loss guarantee or a handoff acknowledgement.
      *
      * @param level      the overworld (used to locate the data folder)
      * @param registries the server registry access

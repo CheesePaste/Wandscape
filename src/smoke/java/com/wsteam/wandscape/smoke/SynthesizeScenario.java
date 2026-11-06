@@ -244,7 +244,7 @@ final class SynthesizeScenario {
                 result.put("retryChannelElapsedTicks", restartedTick < 0 ? null : completedTick - restartedTick);
                 result.put("retryCountdownSamples", retryCountdownSamples); result.put("channelEpoch", task.channelEpoch);
                 result.put("wood", wood); result.put("oakLogs", oak); result.put("events", mutations);
-                result.put("durableReceipt", "This Wandscape path emits bank events and marks the GlobalTask completed; it creates no CompCore/DLC durable command receipt.");
+                result.put("durableReceipt", "This Wandscape path emits bank events and marks the GlobalTask completed; it creates no durable command receipt.");
                 result.put("controlBoundary", "Bank -56/+56 are explicit external competition/restock fixtures; task state, countdown, binding and all production effects are natural.");
                 observed.put("shortageRecoveryResult", result);
                 return true;

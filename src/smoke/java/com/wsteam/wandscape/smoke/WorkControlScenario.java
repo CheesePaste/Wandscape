@@ -108,7 +108,7 @@ final class WorkControlScenario {
             finally { origin = "production"; }
             observed.put("controlFixture", Map.of("colonyId", colony.toString(), "workerUuid", worker.getUUID().toString(), "workerEcsId", worker.ecsEntityId,
                     "stationId", station.getBuildingId().toString(), "warehouseId", warehouse.getBuildingId().toString(), "resourceOrigin", "explicit bank.addElement fixture: 224 wood; no gather or starter grant",
-                    "entry", "BuildingApi.enqueueWork -> BuildingTaskSource -> BuildingTaskPool -> GlobalTaskPool -> Scheduler", "arrivalScope", "W source XZ threshold only; not a DreamLand legal-path proof"));
+                    "entry", "BuildingApi.enqueueWork -> BuildingTaskSource -> BuildingTaskPool -> GlobalTaskPool -> Scheduler", "arrivalScope", "W source XZ threshold only; not a legal-path proof"));
             observed.put("controlPhases", phases);
             beginPhase(0, tick);
         }
@@ -227,7 +227,7 @@ final class WorkControlScenario {
                     verify.check("three successful completion events", completions.size() == 3, completions.toString());
                     verify.check("fixture never used starter grant", !ColonyItemBank.get(level).isSeeded(colony), ColonyItemBank.get(level).isSeeded(colony));
                     observed.put("controlResult", Map.of("wood", wood(), "oakLogs", oak(), "mutationCount", mutations.size(), "completedEvents", completions.size(), "finalTick", tick,
-                            "receiptBoundary", "source task events and bank NBT; no CompCore/DLC durable receipt", "reloadVerified", false));
+                            "receiptBoundary", "source task events and bank NBT; no durable receipt", "reloadVerified", false));
                     return true;
                 }
             }
