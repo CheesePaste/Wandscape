@@ -1,6 +1,6 @@
 # Wandscape 开发指南
 
-> Minecraft NeoForge 26.1.2 模组《魔法小镇》：殖民地自动化（NPC 法师经法杖执行建造/采集/合成）+ 模拟经营（短居游客沿道路入城，交互商店/服务建筑，元素利润循环）。迁移与 1.21.1 功能同步进度见 `docs/plan/neoforge-26.1-migration.md` 与 `docs/plan/26.1-sync-1211.md`。
+> Minecraft NeoForge 26.1.2 模组《魔法小镇》：殖民地自动化（NPC 法师经法杖执行建造/采集/合成）+ 模拟经营（短居游客沿道路入城，交互商店/服务建筑，元素利润循环）。
 > **本文件是项目准则的唯一真源**，Claude Code / Codex / Cursor / DeepSeek Harness 都读它。`CLAUDE.md` 只是一行 `@AGENTS.md` 指针，**别在那里写第二套规则**——文档多源漂移正是重构清过的痼疾。
 > 深层知识不写在这里：导航见 `docs/README.md`；动手改某个功能域前，先读 `docs/domain-notes.md` 对应小节 + `docs/adr.md` 相关决策。
 

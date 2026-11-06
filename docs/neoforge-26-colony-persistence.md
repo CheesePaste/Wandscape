@@ -1,12 +1,12 @@
 # NeoForge 26.1 小镇身份保存路径与写入顺序
 
-本修复属于 Wandscape 26.1 的普通存档行为。`ColonySavedData.saveNow` 没有 DreamLand 模块依赖；同一修复可用于上游 Wandscape 与派生 DLWandscape。
+本修复属于 Wandscape 26.1 的普通存档行为，`ColonySavedData.saveNow` 没有外部模块依赖。
 
 ## 实际观察
 
-2026-10-09，真实专服创建三个无玩家 founder 的小镇后正常保存退出，新 JVM 的 `ColonySavedData` 却读取为空。同步方法写入 `<world>/data/wandscape_colonies.dat` 后清除了 dirty；26.1 的 `SavedDataType` 则从当前维度存档目录内 `data/wandscape/wandscape_colonies.dat` 读取。本轮 overworld 实际路径为 `<world>/dimensions/minecraft/overworld/data/wandscape/wandscape_colonies.dat`。原始两份 NBT 分别包含三个身份和空列表。观察编号 DL-GATE-07，原始游戏 run `20261009T021341Z-069871c5`。
+2026-10-09，真实专服创建三个无玩家 founder 的小镇后正常保存退出，新 JVM 的 `ColonySavedData` 却读取为空。同步方法写入 `<world>/data/wandscape_colonies.dat` 后清除了 dirty；26.1 的 `SavedDataType` 则从当前维度存档目录内 `data/wandscape/wandscape_colonies.dat` 读取。本轮 overworld 实际路径为 `<world>/dimensions/minecraft/overworld/data/wandscape/wandscape_colonies.dat`。原始两份 NBT 分别包含三个身份和空列表。原始游戏 run `20261009T021341Z-069871c5`。
 
-另一个独立问题是直接同步写与 `SavedDataStorage` 既有异步队列没有排序。真实 `SavedDataStorage` 加真实 `ColonySavedData.save/load` 的独立进程探针先排队身份 A 的快照，再同步写 A+B，最后释放旧 IO：磁盘从两个身份回到一个，dirty 已为 false；新 JVM 只恢复 A。先等待实际 `pendingWriteFuture` 再同步写当前值的对照则恢复 A+B。观察编号 DL-GATE-09。这个探针操作真实存储和序列化，并不冒充直接调用需要 ServerLevel 的 `saveNow`。
+另一个独立问题是直接同步写与 `SavedDataStorage` 既有异步队列没有排序。真实 `SavedDataStorage` 加真实 `ColonySavedData.save/load` 的独立进程探针先排队身份 A 的快照，再同步写 A+B，最后释放旧 IO：磁盘从两个身份回到一个，dirty 已为 false；新 JVM 只恢复 A。先等待实际 `pendingWriteFuture` 再同步写当前值的对照则恢复 A+B。这个探针操作真实存储和序列化，并不冒充直接调用需要 ServerLevel 的 `saveNow`。
 
 ## 当前实现
 
@@ -27,6 +27,6 @@
 
 修后真实专服 run `20261009T022801Z-b7ec7d31` 创建三个小镇并进行三次新 JVM 重启，均从正常 SavedData 路径恢复真实 UUID；Python 独立读取小镇、账本、任务、建筑队列四份 NBT，确认保存值保持。同一真实 ServerLevel 场景另删除夹具自己的正常保存文件，将数据显式置为 clean 后调用 `saveNow`，独立读取 NBT 仍恢复三个身份，验证 clean 状态也执行当前值重写。该运行另有 authority 集成检查，其覆盖不算作本普通保存修复的权限能力。
 
-独立写入顺序探针包含 unordered、ordered 各自写进程与新 JVM readback，以及缺父目录负例，五次执行均 exit 0，输入与编译类 hash 前后相同。证据保存在 DreamLand 工作区 `authority-callsite-review/saveddata-order-probe/report.json`，完整根目录见本次交付报告。
+独立写入顺序探针包含 unordered、ordered 各自写进程与新 JVM readback，以及缺父目录负例，五次执行均 exit 0，输入与编译类 hash 前后相同。证据保存在独立探针目录 `saveddata-order-probe/report.json`。
 
 旧版已经写到错误根目录的身份数据仍需显式恢复方案。当前修复保证后续正确写入，不自动合并两个存档来源，也不会删除旧文件。
