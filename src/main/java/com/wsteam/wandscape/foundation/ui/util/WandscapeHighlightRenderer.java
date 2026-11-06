@@ -34,13 +34,13 @@ public final class WandscapeHighlightRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, WandscapeHighlightRenderer::onRenderLevelStage);
+        // 26.1 起基类为抽象事件，必须注册具体阶段子类（此前是注册基类 + instanceof 过滤）。
+        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterTranslucentBlocks.class, WandscapeHighlightRenderer::onRenderLevelStage);
         Log.info(TAG, "Wandscape highlight renderer registered");
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(RenderLevelStageEvent.AfterTranslucentBlocks event) {
         if (!WandscapePanelState.isPanelOpen() && !BuildingDebugClientState.isActive()) return;
-        if (!(event instanceof RenderLevelStageEvent.AfterTranslucentBlocks)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

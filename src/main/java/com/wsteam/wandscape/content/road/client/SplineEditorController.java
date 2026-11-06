@@ -64,7 +64,8 @@ public final class SplineEditorController {
         registered = true;
         var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         bus.addListener(ClientTickEvent.Post.class, SplineEditorController::onClientTickPost);
-        bus.addListener(net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, SplineEditorController::onRenderLevelStage);
+        // 26.1 起基类为抽象事件，必须注册具体阶段子类（此前是注册基类 + instanceof 过滤）。
+        bus.addListener(net.neoforged.neoforge.client.event.RenderLevelStageEvent.AfterSky.class, SplineEditorController::onRenderLevelStage);
         bus.addListener(net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent.class, SplineEditorController::onMouseScroll);
         bus.addListener(InputEvent.MouseButton.Pre.class, SplineEditorController::onMouseButtonPre);
         bus.addListener(MovementInputUpdateEvent.class, SplineEditorController::onMovementInputUpdate);
@@ -225,9 +226,8 @@ public final class SplineEditorController {
 
     private static long lastFrameNanos = 0;
 
-    static void onRenderLevelStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+    static void onRenderLevelStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent.AfterSky event) {
         if (!SplineEditorClientState.isEditing()) return;
-        if (!(event instanceof net.neoforged.neoforge.client.event.RenderLevelStageEvent.AfterSky)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;

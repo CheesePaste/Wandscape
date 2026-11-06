@@ -52,7 +52,8 @@ public final class OverviewRenderer {
     public static void register() {
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, OverviewRenderer::onRenderLevelStage);
+        // 26.1 起基类为抽象事件，必须注册具体阶段子类（此前是注册基类 + instanceof 过滤）。
+        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterTranslucentBlocks.class, OverviewRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Post.class, OverviewRenderer::onRenderGuiPost);
         Log.info(TAG, "Overview renderer registered");
     }
@@ -77,9 +78,8 @@ public final class OverviewRenderer {
                 (w - CROSSHAIR_SIZE) / 2, (h - CROSSHAIR_SIZE) / 2, CROSSHAIR_SIZE, CROSSHAIR_SIZE);
     }
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(RenderLevelStageEvent.AfterTranslucentBlocks event) {
         if (!OverviewClientState.isActive()) return;
-        if (!(event instanceof RenderLevelStageEvent.AfterTranslucentBlocks)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

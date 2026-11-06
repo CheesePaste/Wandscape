@@ -83,7 +83,8 @@ public final class OverviewFlightController {
         registered = true;
 
         var bus = NeoForge.EVENT_BUS;
-        bus.addListener(RenderLevelStageEvent.class, OverviewFlightController::onRenderLevelStage);
+        // 26.1 起基类为抽象事件，必须注册具体阶段子类（此前是注册基类 + instanceof 过滤）。
+        bus.addListener(RenderLevelStageEvent.AfterSky.class, OverviewFlightController::onRenderLevelStage);
         bus.addListener(ClientTickEvent.Post.class, OverviewFlightController::onClientTickPost);
         bus.addListener(MovementInputUpdateEvent.class, OverviewFlightController::onMovementInputUpdate);
         bus.addListener(InputEvent.MouseScrollingEvent.class, OverviewFlightController::onMouseScroll);
@@ -174,9 +175,8 @@ public final class OverviewFlightController {
     // ── Render-Level Stage: camera movement + ghost tracking ──
     // ═══════════════════════════════════════════════════════════════════
 
-    static void onRenderLevelStage(RenderLevelStageEvent event) {
+    static void onRenderLevelStage(RenderLevelStageEvent.AfterSky event) {
         if (!OverviewClientState.isActive()) return;
-        if (!(event instanceof RenderLevelStageEvent.AfterSky)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;

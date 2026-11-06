@@ -226,8 +226,11 @@ public final class SmokeClient {
         if (done) return;
         done = true;
         Minecraft mc = Minecraft.getInstance();
+        // 不在此处 mc.disconnect()：26.1 的 disconnect 会自旋 renderFrame 等待内置服退出，
+        // 而截图回调本身运行在 renderFrame→executePendingTasks 内，重入导致缓冲二次映射报
+        // GL 1282（证据 20261028T151338Z）。世界拆除交给 mc.stop() 后主循环退出的 destroy()
+        // ——其内部 level.disconnect + disconnectWithProgressScreen 在正常上下文执行。
         try {
-            if (mc.level != null) mc.disconnect(new TitleScreen(), false);
             Map<String, Object> report = new LinkedHashMap<>();
             report.put("schema", 1);
             report.put("runId", runId);

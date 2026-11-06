@@ -9,6 +9,7 @@ import com.wsteam.wandscape.foundation.ui.panel.WandscapePanelController;
 import com.wsteam.wandscape.foundation.ui.util.CursorGrab;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.input.MouseButtonInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -40,8 +41,11 @@ public abstract class MixinMouseHandler {
     @Shadow
     private boolean isMiddlePressed;
 
-    @Inject(method = "onPress", at = @At("HEAD"))
-    private void wandscape$onPress(long windowPointer, int button, int action, int modifiers, CallbackInfo ci) {
+    // 26.1 起 onPress(long,int,int,int) 改为 onButton(long,MouseButtonInfo,int)，
+    // 按钮号经 MouseButtonInfo.button() 读取；影子字段与语义不变。
+    @Inject(method = "onButton", at = @At("HEAD"))
+    private void wandscape$onButton(long windowPointer, MouseButtonInfo rawButtonInfo, int action, CallbackInfo ci) {
+        int button = rawButtonInfo.button();
         if (button == 0) this.isLeftPressed = (action != 0);
         if (button == 1) this.isRightPressed = (action != 0);
         if (button == 2) this.isMiddlePressed = (action != 0);
