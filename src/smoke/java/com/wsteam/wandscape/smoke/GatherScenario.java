@@ -15,6 +15,7 @@ import com.wsteam.wandscape.content.task.component.Position;
 import com.wsteam.wandscape.content.task.component.TaskExecutor;
 import com.wsteam.wandscape.content.task.engine.pool.GlobalTask;
 import com.wsteam.wandscape.content.task.engine.pool.TaskRequest;
+import com.wsteam.wandscape.content.task.runtime.ExecutorState;
 import com.wsteam.wandscape.content.task.runtime.TaskRuntime;
 import com.wsteam.wandscape.content.task.runtime.TaskState;
 import com.wsteam.wandscape.content.task.scheduler.TaskExecutionSystem;
@@ -78,7 +79,10 @@ final class GatherScenario {
             verify.check("worker UUID mapped to ECS", ecs != null && ecs == worker.ecsEntityId, String.valueOf(ecs));
             verify.check("ECS maps back to exact worker", EntityComponentBridge.INSTANCE.getWorker(ecs) == worker, ecs);
             verify.check("worker colony component matches", world.get(ecs, ColonyMember.class).colonyId().equals(colony), world.get(ecs, ColonyMember.class).toString());
-            verify.check("real worker is eligible", world.entityOps.isNpcAlive(ecs) && !world.entityOps.isFollowing(ecs) && !world.entityOps.isResting(ecs), worker.getUUID().toString());
+            TaskExecutor eligibility = world.get(ecs, TaskExecutor.class);
+            verify.check("real worker is eligible", world.entityOps.isNpcAlive(ecs) && !world.entityOps.isFollowing(ecs)
+                    && eligibility != null && eligibility.state == ExecutorState.IDLE
+                    && eligibility.npcQueue.isIdle() && eligibility.globalTaskId == null, worker.getUUID().toString());
             verify.check("effective work speed is one", world.entityOps.getWorkSpeed(ecs) == 1F, world.entityOps.getWorkSpeed(ecs));
 
             var config = BuildingConfigLoader.getInstance().get("nodewood");

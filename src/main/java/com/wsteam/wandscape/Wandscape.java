@@ -369,13 +369,13 @@ public class Wandscape {
 
     // ---- soulward charm: 守魂护符（法师饰品，Curios charm 槽；死亡不掉落并在复活时全额归还）----
     public static final DeferredItem<Item> SOULWARD_CHARM =
-            ITEMS.register("soulward_charm", () ->
-                    new com.wsteam.wandscape.content.items.charm.SoulwardCharmItem(new Item.Properties().stacksTo(1)));
+            ITEMS.register("soulward_charm", registryId ->
+                    new com.wsteam.wandscape.content.items.charm.SoulwardCharmItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(1)));
 
     // ---- blueprint: 物品图纸（开启宝箱/游客满满意度离场 5% 概率产出，右键打开配方面板自选解锁任意配方）----
     public static final DeferredItem<Item> ITEM_BLUEPRINT =
-            ITEMS.register("item_blueprint", () ->
-                    new com.wsteam.wandscape.content.production.BlueprintItem(new Item.Properties().stacksTo(64)));
+            ITEMS.register("item_blueprint", registryId ->
+                    new com.wsteam.wandscape.content.production.BlueprintItem(new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM, registryId)).stacksTo(64)));
 
     // ---- building-scanner blocks ----
     // Creative Building Scanner (full-featured, for creators) — renamed from building_scanner to
@@ -420,9 +420,9 @@ public class Wandscape {
     // 外表与原版液面齐平、但有支撑（见 SolidFluidBlock）。**故意不注册物品、不进创造栏**：
     // 它只该由 TerraformEffect 在人踩上液面前临时放下，走开/停止就换回真液体。
     public static final DeferredHolder<Block, Block> WORLD_RESPONSE_WATER = BLOCKS.register("world_response_water",
-            () -> new SolidFluidBlock(Fluids.WATER, liquidCloneProperties(false)));
+            registryId -> new SolidFluidBlock(Fluids.WATER, liquidCloneProperties(false).setId(net.minecraft.resources.ResourceKey.create(Registries.BLOCK, registryId))));
     public static final DeferredHolder<Block, Block> WORLD_RESPONSE_LAVA = BLOCKS.register("world_response_lava",
-            () -> new SolidFluidBlock(Fluids.LAVA, liquidCloneProperties(true)));
+            registryId -> new SolidFluidBlock(Fluids.LAVA, liquidCloneProperties(true).setId(net.minecraft.resources.ResourceKey.create(Registries.BLOCK, registryId))));
 
     /**
      * 液面替身的共同属性：不可破坏（玩家/爆炸都动不了，回滚才只需管我们自己）、不掉落、
