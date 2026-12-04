@@ -10,7 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -37,7 +36,7 @@ public final class ColonyLandProtectionHandler {
 
     /** 该方块所属建筑对应的殖民地（无建筑/unowned 返回 null）。 */
     @Nullable
-    private static UUID buildingColony(Level level, BlockPos pos) {
+    private static UUID buildingColony(ServerLevel level, BlockPos pos) {
         BuildingSavedData sd = BuildingSavedData.get(level);
         if (sd == null) return null;
         UUID bid = sd.getBuildingIdAt(pos);
@@ -47,7 +46,7 @@ public final class ColonyLandProtectionHandler {
         return st != null ? st.getColonyId() : null;
     }
 
-    private static boolean isClaimed(Level level, BlockPos pos) {
+    private static boolean isClaimed(ServerLevel level, BlockPos pos) {
         return buildingColony(level, pos) != null;
     }
 
@@ -66,16 +65,18 @@ public final class ColonyLandProtectionHandler {
 
     @SubscribeEvent
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
-        if (event.getPlayer() instanceof ServerPlayer player
-                && protect((ServerLevel) event.getLevel(), event.getPos(), player, "block", "方块")) {
+        if (event.getLevel() instanceof ServerLevel level
+                && event.getPlayer() instanceof ServerPlayer player
+                && protect(level, event.getPos(), player, "block", "方块")) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player
-                && protect((ServerLevel) event.getLevel(), event.getPos(), player, "block", "方块")) {
+        if (event.getLevel() instanceof ServerLevel level
+                && event.getEntity() instanceof ServerPlayer player
+                && protect(level, event.getPos(), player, "block", "方块")) {
             event.setCanceled(true);
         }
     }
@@ -87,15 +88,15 @@ public final class ColonyLandProtectionHandler {
      */
     @SubscribeEvent
     public static void onInteractBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide()) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
         BlockPos pos = event.getPos();
-        BlockState state = event.getLevel().getBlockState(pos);
+        BlockState state = level.getBlockState(pos);
         if (state.isAir()) return;
-        if (!(event.getLevel().getBlockEntity(pos) instanceof Container)) return;
+        if (!(level.getBlockEntity(pos) instanceof Container)) return;
 
-        if (protect((ServerLevel) event.getLevel(), pos, player, "container", "容器")) {
+        if (protect(level, pos, player, "container", "容器")) {
             event.setCanceled(true);
         }
     }
@@ -103,7 +104,7 @@ public final class ColonyLandProtectionHandler {
     /** 爆炸：只移除「属于殖民地建筑」的方块，保护小镇结构不被炸毁。 */
     @SubscribeEvent
     public static void onExplosion(ExplosionEvent.Detonate event) {
-        var level = event.getLevel();
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
         event.getAffectedBlocks().removeIf(pos -> isClaimed(level, pos));
     }
 }
