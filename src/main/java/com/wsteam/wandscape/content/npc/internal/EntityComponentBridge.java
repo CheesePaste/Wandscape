@@ -141,6 +141,10 @@ public final class EntityComponentBridge {
             // 刻意不碰 ColonyMember——见 onNpcJoinWorld 里的说明。
             world.addComponent(reconnected,
                     new Position(new GridPos(e.getBlockX(), e.getBlockY(), e.getBlockZ())));
+            TaskExecutor exec = world.get(reconnected, TaskExecutor.class);
+            if (exec != null) {
+                exec.wakeupBackoffUntilTick = 0;
+            }
             workerByEcsId.put(reconnected, worker);
             fillDeferredInventory(worker, world);
             return;
@@ -252,6 +256,8 @@ public final class EntityComponentBridge {
         if (ecsIdBoxed == null) return;
         long ecsId = ecsIdBoxed;
 
+        com.wsteam.wandscape.content.building.ChunkLoadManager.get().releaseWorkerChunk(ecsId);
+
         // 建筑委派解约：人没了，它专职的那座建筑不能留着一个永远不到岗的岗位
         //（否则那座建筑的任务会一直等它，谁都不许接）。
         com.wsteam.wandscape.content.building.internal.BuildingDelegation.onMageGone(worker.workerId());
@@ -339,6 +345,18 @@ public final class EntityComponentBridge {
     @Nullable
     public Long getEcsId(UUID uuid) {
         return ecsIdByUuid.get(uuid);
+    }
+
+    /**
+     * 工作者是否仍在世（含因区块卸载/玩家离线暂时离开加载区的实体；仅 KILLED/DISCARDED 判死）。
+     * 调度器、面板同步、NpcApi、复活全灭判据共用此唯一定义，避免「面板看不见但调度器仍派活」。
+     */
+    public static boolean isWorkerAlive(@Nullable ColonyWorker worker) {
+        if (worker == null) return false;
+        var e = worker.entity();
+        if (!e.isRemoved()) return e.isAlive();
+        var reason = e.getRemovalReason();
+        return reason != null && !reason.shouldDestroy();
     }
 
     /** 全部已映射工作者（含第三方）——任务面板等需要「并排显示」的场景用。 */

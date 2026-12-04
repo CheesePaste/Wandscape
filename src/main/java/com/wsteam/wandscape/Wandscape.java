@@ -735,6 +735,11 @@ public class Wandscape {
     }
 
     @SubscribeEvent
+    public void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        ChunkLoadManager.get().releaseAllWorkerChunks();
+    }
+
+    @SubscribeEvent
     public void onServerStopped(ServerStoppedEvent event) {
         Log.info(TAG, "Wandscape server stopped — resetting engine.");
         buildingApi.setLevel(null);

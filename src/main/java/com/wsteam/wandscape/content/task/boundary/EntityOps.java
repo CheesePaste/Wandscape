@@ -75,6 +75,15 @@ public interface EntityOps {
     boolean isNpcLoaded(long npcId);
 
     /**
+     * Ensure the chunk holding an actively working NPC (or its target stance
+     * while waking up) stays force-loaded so the worker does not unload mid-task.
+     */
+    default void ensureWorkerChunkLoaded(long npcId, @Nullable GridPos target) {}
+
+    /** Release any active-worker chunk lease held for {@code npcId}. */
+    default void releaseWorkerChunk(long npcId) {}
+
+    /**
      * Spawn a decoration entity (item frame, painting) from trimmed NBT during
      * building construction.
      *

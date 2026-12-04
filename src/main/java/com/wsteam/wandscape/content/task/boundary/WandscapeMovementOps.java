@@ -4,7 +4,6 @@ import com.wsteam.wandscape.content.npc.system.NavigationSystem;
 
 import com.wsteam.wandscape.content.task.boundary.MovementOps;
 import com.wsteam.wandscape.content.task.component.NavigationState;
-import com.wsteam.wandscape.content.task.component.Position;
 import com.wsteam.wandscape.content.task.ecs.World;
 import com.wsteam.wandscape.content.task.types.GridPos;
 import com.wsteam.wandscape.content.npc.worker.ColonyWorker;
@@ -61,9 +60,9 @@ public class WandscapeMovementOps implements MovementOps {
 
         if (isUnloaded) {
             // NPC 处于未加载区块：先临时租借其所在区块唤醒实体，随后 NavigationSystem 瞬移至现场施工
-            Position pos = world.get(npcId, Position.class);
-            int blockX = pos != null ? pos.pos().x() : worker.entity().getBlockX();
-            int blockZ = pos != null ? pos.pos().z() : worker.entity().getBlockZ();
+            // 优先使用实体自身最后的 MC 坐标（即落盘所在区块），避免 ECS Position 滞后导致租错区块
+            int blockX = worker.entity().getBlockX();
+            int blockZ = worker.entity().getBlockZ();
             int chunkX = SectionPos.blockToSectionCoord(blockX);
             int chunkZ = SectionPos.blockToSectionCoord(blockZ);
 
@@ -75,7 +74,7 @@ public class WandscapeMovementOps implements MovementOps {
             nav.wakeupWaitTicks = 0;
             nav.startTick = 0;
 
-            Log.info(TAG, "Worker {} in unloaded chunk ({}, {}) — acquired chunk lease, waiting for wakeup",
+            Log.debug(LogCategory.TASK, "move", "Worker {} in unloaded chunk ({}, {}) — acquired chunk lease, waiting for wakeup",
                     npcId, chunkX, chunkZ);
             return future;
         }

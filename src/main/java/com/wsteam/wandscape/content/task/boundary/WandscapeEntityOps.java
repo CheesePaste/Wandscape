@@ -83,21 +83,28 @@ public class WandscapeEntityOps implements EntityOps {
 
     @Override
     public boolean isNpcAlive(long npcId) {
-        ColonyWorker worker = EntityComponentBridge.INSTANCE.getWorker(npcId);
-        if (worker == null) return false;
-        var e = worker.entity();
-        if (e.isRemoved()) {
-            Entity.RemovalReason reason = e.getRemovalReason();
-            return reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
-                    || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER;
-        }
-        return e.isAlive();
+        return EntityComponentBridge.isWorkerAlive(EntityComponentBridge.INSTANCE.getWorker(npcId));
     }
 
     @Override
     public boolean isNpcLoaded(long npcId) {
         ColonyWorker worker = EntityComponentBridge.INSTANCE.getWorker(npcId);
         return worker != null && !worker.entity().isRemoved();
+    }
+
+    @Override
+    public void ensureWorkerChunkLoaded(long npcId, @Nullable GridPos target) {
+        ColonyWorker worker = EntityComponentBridge.INSTANCE.getWorker(npcId);
+        if (worker != null && !worker.entity().isRemoved()) {
+            ChunkLoadManager.get().leaseWorkerChunk(npcId, worker.entity().chunkPosition());
+        } else if (target != null) {
+            ChunkLoadManager.get().leaseWorkerChunk(npcId, new ChunkPos(target.x() >> 4, target.z() >> 4));
+        }
+    }
+
+    @Override
+    public void releaseWorkerChunk(long npcId) {
+        ChunkLoadManager.get().releaseWorkerChunk(npcId);
     }
 
     // ── 建筑委派读侧（真源在建筑存档 BuildingSavedData；主世界即权威层，与 BuildingApiImpl 一致）──

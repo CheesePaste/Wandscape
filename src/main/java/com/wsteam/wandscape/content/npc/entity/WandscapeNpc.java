@@ -74,6 +74,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -1457,7 +1458,8 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
         // Priority 3: 自动拾取掉落物（空闲时走向掉落物拾取，优先级低于跟随和自防御）
         this.goalSelector.addGoal(3, new AutoPickupItemGoal());
         // Priority 5: wander around when idle (suppressed when MovementOps controls navigation
-        // or the engine is busy / casting — casting no longer roots movement via tickCastingState)
+        // or the engine is busy / casting — casting no longer roots movement via tickCastingState;
+        // tethered to colony/post within IDLE_WANDER_RADIUS so idle mages do not drift into unloaded chunks)
         this.goalSelector.addGoal(5, new RandomStrollGoal(this, 0.6) {
             @Override
             public boolean canUse() {
@@ -1467,6 +1469,30 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
             @Override
             public boolean canContinueToUse() {
                 return !suppressWandering && !noIdleWander() && super.canContinueToUse();
+            }
+
+            @Override
+            @Nullable
+            protected Vec3 getPosition() {
+                if (followMode) {
+                    return super.getPosition();
+                }
+                BlockPos anchor = resolveWanderAnchor();
+                if (anchor == null) {
+                    return super.getPosition();
+                }
+                double maxSq = IDLE_WANDER_RADIUS * IDLE_WANDER_RADIUS;
+                double dx = getX() - (anchor.getX() + 0.5);
+                double dz = getZ() - (anchor.getZ() + 0.5);
+                if (dx * dx + dz * dz > maxSq) {
+                    return DefaultRandomPos.getPosTowards(
+                            WandscapeNpc.this, 10, 7, Vec3.atBottomCenterOf(anchor), Math.PI / 2);
+                }
+                Vec3 candidate = super.getPosition();
+                if (candidate == null) return null;
+                double cdx = candidate.x - (anchor.getX() + 0.5);
+                double cdz = candidate.z - (anchor.getZ() + 0.5);
+                return (cdx * cdx + cdz * cdz <= maxSq) ? candidate : null;
             }
 
             @Override
@@ -1481,6 +1507,45 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
                 super.stop();
             }
         });
+    }
+
+    private static final double IDLE_WANDER_RADIUS = 48.0;
+
+    /** 空闲游荡锚点：优先委派建筑 → 家小屋 → 小镇市政厅 / 首座建筑，防止闲逛漂出加载区。 */
+    @Nullable
+    private BlockPos resolveWanderAnchor() {
+        if (!isColonyNpc() || colonyId == null || EntityComponentBridge.PLACEHOLDER_COLONY.equals(colonyId)) {
+            return null;
+        }
+        var buildingApi = WandscapeApis.getBuildingApiSilently();
+        if (buildingApi == null) return null;
+
+        World world = World.getActive();
+        if (world != null && world.entityOps != null && ecsEntityId >= 0) {
+            UUID delegated = world.entityOps.delegatedBuildingOf(ecsEntityId);
+            if (delegated != null) {
+                var bd = buildingApi.getBuilding(delegated);
+                if (bd != null && bd.getAnchor() != null) {
+                    return bd.getAnchor();
+                }
+            }
+        }
+        if (homeHutId != null) {
+            var hut = buildingApi.getBuilding(homeHutId);
+            if (hut != null && hut.getAnchor() != null) {
+                return hut.getAnchor();
+            }
+        }
+        BlockPos townHall = com.wsteam.wandscape.content.colony.raid.RaidTownHall.findTownHall(colonyId);
+        if (townHall != null) {
+            return townHall;
+        }
+        for (var b : buildingApi.getColonyBuildings(colonyId)) {
+            if (b != null && b.getAnchor() != null) {
+                return b.getAnchor();
+            }
+        }
+        return null;
     }
 
     /** NavigationSystem（MovementOps 的唯一驱动者）是否正在为这只 NPC 导航：NavigationState 非 IDLE。 */

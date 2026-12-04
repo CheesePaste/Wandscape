@@ -4,6 +4,8 @@ import com.wsteam.wandscape.content.colony.roster.ColonyRole;
 import com.wsteam.wandscape.content.task.types.EntityId;
 
 import com.wsteam.wandscape.content.npc.entity.WandscapeNpc;
+import com.wsteam.wandscape.content.npc.internal.EntityComponentBridge;
+import com.wsteam.wandscape.content.task.ecs.World;
 import com.wsteam.wandscape.foundation.log.Log;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -58,7 +60,17 @@ public record MageModeActionPacket(
 
         var level = player.serverLevel();
         var entity = level.getEntity(packet.entityId);
-        if (!(entity instanceof WandscapeNpc npc)) {
+        WandscapeNpc npc = entity instanceof WandscapeNpc found ? found : null;
+        if (npc == null) {
+            for (WandscapeNpc candidate : EntityComponentBridge.INSTANCE.allNpcs().values()) {
+                if (candidate != null && candidate.getId() == packet.entityId
+                        && EntityComponentBridge.isWorkerAlive(candidate)) {
+                    npc = candidate;
+                    break;
+                }
+            }
+        }
+        if (npc == null) {
             Log.warn(TAG, "Target entity {} is not WandscapeNpc", packet.entityId);
             return;
         }
@@ -75,6 +87,13 @@ public record MageModeActionPacket(
                 if (packet.enabled) {
                     npc.setFollowMode(true);
                     npc.setFollowerUuid(player.getUUID());
+                    if (npc.isRemoved() && npc.ecsEntityId >= 0 && npc.isEngineIdle()) {
+                        World world = World.getActive();
+                        if (world != null && world.movementOps != null) {
+                            world.movementOps.navigateTo(
+                                    npc.ecsEntityId, player.getBlockX(), player.getBlockY(), player.getBlockZ());
+                        }
+                    }
                 } else {
                     npc.setFollowMode(false);
                     npc.setFollowerUuid(null);

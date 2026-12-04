@@ -51,7 +51,7 @@ public class NpcApiImpl implements NpcApi {
 
         for (var entry : EntityComponentBridge.INSTANCE.allNpcs().entrySet()) {
             WandscapeNpc npc = entry.getValue();
-            if (npc == null || npc.isRemoved()) continue;
+            if (!EntityComponentBridge.isWorkerAlive(npc)) continue;
 
             ColonyMember member = world.get(entry.getKey(), ColonyMember.class);
             if (member != null && colonyId.equals(member.colonyId())) {
@@ -86,7 +86,7 @@ public class NpcApiImpl implements NpcApi {
         Long ecsId = EntityComponentBridge.INSTANCE.getEcsId(npcId);
         if (ecsId == null) return null;
         WandscapeNpc npc = EntityComponentBridge.INSTANCE.getNpc(ecsId);
-        if (npc == null || npc.isRemoved()) return null;
+        if (!EntityComponentBridge.isWorkerAlive(npc)) return null;
         UUID colony = npc.colonyId;
         if (colony == null || EntityComponentBridge.PLACEHOLDER_COLONY.equals(colony)) return null;
         return colony;

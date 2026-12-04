@@ -99,10 +99,7 @@ public final class ReviveHandler {
 
     /** 桥条目是否代表一名在世法师（见 {@link #aliveCount} 的两条注意事项）。 */
     private static boolean isBridgeEntryAlive(WandscapeNpc npc) {
-        if (npc == null) return true;
-        if (!npc.isRemoved()) return npc.isAlive();
-        var reason = npc.getRemovalReason();
-        return reason != null && !reason.shouldDestroy(); // 仅卸载/跨维度：人还在，只是没加载
+        return npc == null || EntityComponentBridge.isWorkerAlive(npc); //实体引用丢失时保守算在世
     }
 
     /** 小镇待复活人数（死亡记录条数）。 */

@@ -57,6 +57,8 @@ public class TaskExecutionSystem implements EcsSystem {
     /** 到场容差平方：自传送落点搜索半径达 6 格（对角线约 8.5 格），因此到场判定给 8.5²≈72.25 容差，防止安全落点因对角线距离被误判未到场。 */
     private static final double NAV_ARRIVAL_TOLERANCE_SQ = 72.25;
     private static final RitualId ITEM_TELEPORT = new RitualId("item_teleport");
+    /** 未加载唤醒失败后的退避冷却（30 秒），防止调度器每拍重复指派给无法唤醒的 NPC。 */
+    private static final long WAKEUP_BACKOFF_TICKS = 600L;
 
     private final GlobalTaskPool taskPool;
     /** 派活方：任务完工、法师空出来时叫它下一 tick 立刻跑一轮，别让法师空等到心跳。 */
@@ -91,10 +93,11 @@ public class TaskExecutionSystem implements EcsSystem {
         }
 
         // ── 0.5 小镇冻结：创始人不在线且关闭离线运行 → NPC 原地冻结，不推进执行 ──
-        // 保留原状态（队列/步骤/async future），创始人上线后由同一路径恢复。
+        // 保留原状态（队列/步骤/async future），创始人上线后由同一路径恢复；释放工作者区块租约避免空占强加载。
         ColonyMember frozenMember = world.get(npcId, ColonyMember.class);
         if (frozenMember != null && world.entityOps != null
                 && !world.entityOps.isColonyActive(frozenMember.colonyId())) {
+            world.entityOps.releaseWorkerChunk(npcId);
             continue;
         }
 
@@ -104,6 +107,10 @@ public class TaskExecutionSystem implements EcsSystem {
         if (world.entityOps != null && !world.entityOps.isNpcAlive(npcId)) {
             releaseForPhantom(world, npcId, exec, queue);
             continue;
+        }
+
+        if (world.entityOps != null && world.entityOps.isNpcLoaded(npcId)) {
+            exec.wakeupBackoffUntilTick = 0;
         }
 
         // ── 0.7 未注册殖民地 NPC 防御：占位（刷怪蛋召唤在殖民地外）/陈旧（殖民地已删除）
@@ -117,6 +124,7 @@ public class TaskExecutionSystem implements EcsSystem {
             if (world.movementOps != null) {
                 world.movementOps.cancelNavigation(npcId);
             }
+            world.entityOps.releaseWorkerChunk(npcId);
             Log.debug(LogCategory.TASK, "exec", "NPC %d — unregistered colony (placeholder/stale): released global task", npcId);
             continue;
         }
@@ -134,6 +142,9 @@ public class TaskExecutionSystem implements EcsSystem {
                 world.movementOps.cancelNavigation(npcId);
                 exec.pendingFuture = null;
                 exec.pendingFutureIsNav = false;
+            }
+            if (world.entityOps != null) {
+                world.entityOps.releaseWorkerChunk(npcId);
             }
             continue;
         }
@@ -192,7 +203,13 @@ public class TaskExecutionSystem implements EcsSystem {
                         exec.releaseGlobalTask();
                     }
                     queue.clearCurrentWithoutResume();
+                    if (world.entityOps != null) {
+                        world.entityOps.releaseWorkerChunk(npcId);
+                    }
                 } else {
+                    if (wasNav && world.entityOps != null && !world.entityOps.isNpcLoaded(npcId)) {
+                        exec.wakeupBackoffUntilTick = worldTick(world) + WAKEUP_BACKOFF_TICKS;
+                    }
                     releaseToGlobalPool(exec, queue, npcId, world);
                 }
                 exec.state = ExecutorState.IDLE;
@@ -225,6 +242,9 @@ public class TaskExecutionSystem implements EcsSystem {
                     exec.initialNavDone = true;
                 } else {
                     Log.warn(LogCategory.TASK, "exec", "NPC %d — initial nav completed but NPC not at target or not loaded! Releasing task.", npcId);
+                    if (world.entityOps != null && !world.entityOps.isNpcLoaded(npcId)) {
+                        exec.wakeupBackoffUntilTick = worldTick(world) + WAKEUP_BACKOFF_TICKS;
+                    }
                     releaseToGlobalPool(exec, queue, npcId, world);
                     exec.state = ExecutorState.IDLE;
                     exec.currentOpTarget = null;
@@ -267,6 +287,9 @@ public class TaskExecutionSystem implements EcsSystem {
                     double dx = pos.pos().x() - navTarget.x();
                     double dz = pos.pos().z() - navTarget.z();
                     if (!loaded || dx * dx + dz * dz > NAV_RANGE_SQ) {
+                        if (exec.globalTaskId != null && world.entityOps != null) {
+                            world.entityOps.ensureWorkerChunkLoaded(npcId, navTarget);
+                        }
                         MovementOps mov = world.movementOps;
                         CompletableFuture<Void> navFuture = mov.navigateTo(
                                 npcId, navTarget.x(), navTarget.y(), navTarget.z());
@@ -288,6 +311,7 @@ public class TaskExecutionSystem implements EcsSystem {
         // ── 4. Execute op loop (pure ops 连续批处理；旁路 op 按工作速度给每 tick 额度，不受距离限制) ──
         if (world.entityOps != null && !world.entityOps.isNpcLoaded(npcId)) {
             Log.warn(LogCategory.TASK, "exec", "NPC %d — not loaded when attempting to execute ops; releasing task", npcId);
+            exec.wakeupBackoffUntilTick = worldTick(world) + WAKEUP_BACKOFF_TICKS;
             releaseToGlobalPool(exec, queue, npcId, world);
             exec.state = ExecutorState.IDLE;
             exec.currentOpTarget = null;
@@ -295,6 +319,9 @@ public class TaskExecutionSystem implements EcsSystem {
             exec.activePackageSource = null;
             exec.initialNavDone = false;
             return;
+        }
+        if (exec.globalTaskId != null && world.entityOps != null) {
+            world.entityOps.ensureWorkerChunkLoaded(npcId, exec.stance != null ? exec.stance : exec.currentOpTarget);
         }
         // 一格方块就是一个 op，所以「一拍放几格」＝「一拍执行几个拍内完成的旁路 op」：额度见 instantOpBudget。
         int sideEffectBudget = -1; // 懒算：本 tick 还剩几个旁路 op 的额度（<0 表示还没算过）
@@ -463,6 +490,9 @@ public class TaskExecutionSystem implements EcsSystem {
             exec.currentOpKind = null;
             exec.activePackageSource = null;
             exec.initialNavDone = false;
+            if (world.entityOps != null) {
+                world.entityOps.releaseWorkerChunk(npcId);
+            }
         }
     }
 
@@ -509,6 +539,9 @@ public class TaskExecutionSystem implements EcsSystem {
         exec.currentOpKind = null;
         exec.activePackageSource = null;
         exec.initialNavDone = false;
+        if (world.entityOps != null) {
+            world.entityOps.releaseWorkerChunk(npcId);
+        }
     }
 
     /**
@@ -581,6 +614,9 @@ public class TaskExecutionSystem implements EcsSystem {
         }
         queue.dropGlobalPackages();
         exec.releaseGlobalTask();
+        if (world.entityOps != null) {
+            world.entityOps.releaseWorkerChunk(npcId);
+        }
     }
 
     /**
@@ -617,6 +653,9 @@ public class TaskExecutionSystem implements EcsSystem {
      * 首次清理后无残留（globalTaskId 空且无 global 包）即空转，不刷日志。
      */
     private void releaseForPhantom(World world, long npcId, TaskExecutor exec, NpcTaskQueue queue) {
+        if (world.entityOps != null) {
+            world.entityOps.releaseWorkerChunk(npcId);
+        }
         if (exec.globalTaskId == null && !queue.hasGlobalPackage()) return;
         releaseBoundGlobalTask(world, npcId, exec, queue);
         if (world.movementOps != null) {
@@ -761,8 +800,8 @@ public class TaskExecutionSystem implements EcsSystem {
         return (int) Math.floor(work);
     }
 
-    /** Approximate tick counter from system time (for lastWorkTick tracking). */
-    private static long worldTick(World world) {
+    /** Approximate tick counter from system time (for lastWorkTick and wakeup backoff tracking). */
+    public static long worldTick(World world) {
         return java.lang.System.currentTimeMillis() / 50;
     }
 

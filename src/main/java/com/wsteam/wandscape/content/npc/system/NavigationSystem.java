@@ -384,6 +384,9 @@ public class NavigationSystem implements EcsSystem {
             if (e.level() instanceof ServerLevel serverLevel && nav.target != null) {
                 Vec3 dest = WandscapeRitualOps.findSafeLandingWithFallback(serverLevel, nav.target);
                 double fromX = e.getX(), fromY = e.getY(), fromZ = e.getZ();
+                // 瞬移前先租借目标区块，防止立即释放唤醒区块后 dest 区块（如建筑边缘 minX-2 或道路）
+                // 在下一拍被原版卸载，导致 TaskExecutionSystem 判未加载并释放任务进入死循环。
+                ChunkLoadManager.get().leaseWorkerChunk(npcId, new ChunkPos(BlockPos.containing(dest)));
                 WandscapeRitualOps.teleportAndSync(e, dest);
                 worker.stopNavigation();
 
@@ -391,7 +394,7 @@ public class NavigationSystem implements EcsSystem {
                 WandscapeRitualOps.spawnPortalBurst(e.level(), dest.x, dest.y, dest.z);
 
                 world.addComponent(npcId, new Position(new GridPos((int) Math.floor(dest.x), (int) Math.floor(dest.y), (int) Math.floor(dest.z))));
-                Log.info(TAG, "Worker {} woke up from chunk and teleported to ({},{},{})",
+                Log.debug(LogCategory.NPC, "nav", "Worker {} woke up from chunk and teleported to ({},{},{})",
                         npcId, (int) dest.x, (int) dest.y, (int) dest.z);
             }
             if (nav.hasWakeupChunk) {

@@ -85,11 +85,14 @@ public class TaskExecutor {
     @Nullable
     public String activePackageSource = null;
 
-    /**
-     * Whether the initial navigation toward the task stance/target has completed.
-     * When true, task ops execute without distance checks.
-     */
+    /** Whether the initial navigation toward the task stance/target has completed. */
     public boolean initialNavDone = false;
+
+    /**
+     * Unloaded-wakeup retry backoff deadline (in {@code System.currentTimeMillis() / 50} ticks).
+     * Prevents an unreachable unloaded NPC from looping wakeups every scheduler heartbeat.
+     */
+    public long wakeupBackoffUntilTick = 0;
 
     /** Reset all state. */
     public void reset() {
@@ -107,6 +110,7 @@ public class TaskExecutor {
         state = ExecutorState.IDLE;
         activePackageSource = null;
         initialNavDone = false;
+        wakeupBackoffUntilTick = 0;
     }
 
     /** Clear global task state (used when task is interrupted or completes). */

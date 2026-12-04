@@ -219,7 +219,7 @@ public final class TaskPanelSyncTracker {
         for (Map.Entry<Long, ColonyWorker> entry : EntityComponentBridge.INSTANCE.allWorkers().entrySet()) {
             long ecsId = entry.getKey();
             ColonyWorker worker = entry.getValue();
-            if (worker == null || worker.entity().isRemoved()) continue;
+            if (!EntityComponentBridge.isWorkerAlive(worker)) continue;
 
             ColonyMember member = world.get(ecsId, ColonyMember.class);
             if (member == null || !colonyId.equals(member.colonyId())) continue;
@@ -393,6 +393,7 @@ public final class TaskPanelSyncTracker {
         if (task.state == TaskState.PENDING_ASSIGN) {
             int idleMages = 0;
             for (Map.Entry<Long, ColonyWorker> entry : EntityComponentBridge.INSTANCE.allWorkers().entrySet()) {
+                if (!EntityComponentBridge.isWorkerAlive(entry.getValue())) continue;
                 ColonyMember m = world.get(entry.getKey(), ColonyMember.class);
                 if (m != null && colonyId.equals(m.colonyId())) {
                     TaskExecutor exec = world.get(entry.getKey(), TaskExecutor.class);

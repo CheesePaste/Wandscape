@@ -38,10 +38,12 @@ public final class ChunkLoadManager {
     @Nullable
     private ServerLevel level;
 
-    /** chunk → refcount across all leased buildings. */
+    /** chunk → refcount across all leased buildings and active workers. */
     private final Map<ChunkPos, Integer> refs = new HashMap<>();
     /** buildingId → footprint chunks currently leased. */
     private final Map<UUID, Set<ChunkPos>> leases = new HashMap<>();
+    /** ecsId → work/stance chunk held while an NPC is executing an active task. */
+    private final Map<Long, ChunkPos> workerChunks = new HashMap<>();
 
     private ChunkLoadManager() {
         NeoForge.EVENT_BUS.addListener(BuildingRemovedEvent.class, this::onBuildingRemoved);
@@ -68,6 +70,7 @@ public final class ChunkLoadManager {
         this.level = serverLevel;
         refs.clear();
         leases.clear();
+        workerChunks.clear();
         int released;
         try {
             released = releaseStaleForceLoads();
@@ -109,6 +112,7 @@ public final class ChunkLoadManager {
         level = null;
         refs.clear();
         leases.clear();
+        workerChunks.clear();
     }
 
     // ---- Building-level lease ----
@@ -162,6 +166,41 @@ public final class ChunkLoadManager {
     /** Release a {@link #acquireChunk(ChunkPos)} lease. */
     public void releaseChunk(ChunkPos cp) {
         release(cp);
+    }
+
+    // ---- Active-worker stance/execution chunk lease ----
+
+    /**
+     * Hold a refcounted forced-chunk lease for an actively working NPC so its
+     * stance/destination chunk (which may sit outside a building footprint, e.g.
+     * {@code minX - 2} or road/terrain sites) does not unload mid-task.
+     */
+    public void leaseWorkerChunk(long npcId, ChunkPos cp) {
+        if (level == null || cp == null) return;
+        ChunkPos prev = workerChunks.get(npcId);
+        if (cp.equals(prev)) return;
+        acquire(cp);
+        workerChunks.put(npcId, cp);
+        if (prev != null) {
+            release(prev);
+        }
+    }
+
+    /** Release the chunk lease held on behalf of {@code npcId}, if any. */
+    public void releaseWorkerChunk(long npcId) {
+        ChunkPos prev = workerChunks.remove(npcId);
+        if (prev != null) {
+            release(prev);
+        }
+    }
+
+    /** Release all active worker chunk leases cleanly before world save/shutdown. */
+    public void releaseAllWorkerChunks() {
+        if (workerChunks.isEmpty()) return;
+        for (ChunkPos cp : workerChunks.values()) {
+            release(cp);
+        }
+        workerChunks.clear();
     }
 
     // ---- Chunk-level refcount ----
