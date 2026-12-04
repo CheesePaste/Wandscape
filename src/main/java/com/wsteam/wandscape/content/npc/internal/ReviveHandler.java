@@ -170,9 +170,16 @@ public final class ReviveHandler {
 
     /** 在指定位置生成新 NPC，恢复死亡快照，删除记录。返回是否成功生成（失败保留记录，可重试）。 */
     public static boolean spawnFromRecordAt(ServerLevel level, DeathRecord rec, BlockPos desiredPos) {
+        ColonyDeathRegistry registry = ColonyDeathRegistry.get(level);
+        // 先原子摘除记录再生成实体，防止同 tick 多路复活（双祭坛/API/市政厅并发）把同一份快照刷出两份装备
+        if (!registry.remove(rec)) {
+            Log.warn(TAG, "复活中止：死亡记录 {} 已被消费", rec.name());
+            return false;
+        }
         BlockPos spawnPos = resolveSpawnPos(level, desiredPos);
         WandscapeNpc npc = Wandscape.WANDSCAPE_NPC.get().spawn(level, spawnPos, MobSpawnType.COMMAND);
         if (npc == null) {
+            registry.add(rec);
             Log.warn(TAG, "复活失败：无法在 {} 生成 NPC（记录保留，可重试）", spawnPos.toShortString());
             return false;
         }
@@ -205,7 +212,6 @@ public final class ReviveHandler {
         restoreEquippedMagic(npc, rec);
         // 恢复守魂护符保护的随身物品（主手法杖、盔甲、背包、饰品）
         restorePreservedItems(npc, rec, level.registryAccess());
-        ColonyDeathRegistry.get(level).remove(rec);
         com.wsteam.wandscape.content.task.network.TaskPanelSyncTracker.markDirty();
 
         spawnReviveBurst(level, spawnPos.getX() + 0.5, spawnPos.getY() + 1.0, spawnPos.getZ() + 0.5);

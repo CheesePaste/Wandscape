@@ -81,6 +81,7 @@ public class NpcMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        if (npc != null && (npc.isRemoved() || !npc.isAlive())) return ItemStack.EMPTY;
         Slot slot = this.slots.get(index);
         if (slot == null || !slot.hasItem()) return ItemStack.EMPTY;
         ItemStack result = slot.getItem().copy();
@@ -127,8 +128,9 @@ public class NpcMenu extends AbstractContainerMenu {
     /** 任意槽操作（拾取/放置/Shift/拖拽）后同步装备态到 NPC 实体。 */
     @Override
     public void clicked(int slotId, int dragType, net.minecraft.world.inventory.ClickType clickType, Player player) {
+        if (npc != null && (npc.isRemoved() || !npc.isAlive())) return;
         super.clicked(slotId, dragType, clickType, player);
-        if (npc == null || npc.isRemoved()) return;
+        if (npc == null || npc.isRemoved() || !npc.isAlive()) return;
         ItemStack stack = wandContainer.getItem(0);
         if (stack.isEmpty()) {
             npc.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Wandscape.WAND.get()));

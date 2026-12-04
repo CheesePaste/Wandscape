@@ -50,14 +50,18 @@ public class ColonyDeathRegistry extends SavedData {
     // ── 查询 ──
 
     public void add(DeathRecord record) {
+        records.removeIf(r -> r.npcId().equals(record.npcId()));
         records.add(record);
         setDirty();
     }
 
-    /** 移除一条记录（复活成功后调用）。 */
-    public void remove(DeathRecord record) {
-        records.remove(record);
-        setDirty();
+    /** 移除一条记录（复活前原子占位；返回是否确实存在并移除）。 */
+    public boolean remove(DeathRecord record) {
+        boolean removed = records.remove(record);
+        if (removed) {
+            setDirty();
+        }
+        return removed;
     }
 
     /** 范围内最近的死亡记录（3D 距离，含 Y）；无则 null。 */

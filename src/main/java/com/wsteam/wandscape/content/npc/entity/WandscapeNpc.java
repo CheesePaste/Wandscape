@@ -1334,11 +1334,28 @@ public class WandscapeNpc extends PathfinderMob implements PlayerLike, ColonyWor
     private boolean dismissing = false;
 
     @Override
-    protected void dropCustomDeathLoot(ServerLevel level, net.minecraft.world.damagesource.DamageSource damageSource, boolean recentlyHit) {
-        if (!dismissing && com.wsteam.wandscape.content.items.charm.SoulwardCharmItem.isSoulwardActive(this)) {
-            return;
+    public void die(DamageSource damageSource) {
+        super.die(damageSource);
+        // 守魂护符生效且实体确实已死亡：待 super.die 完成 LivingDeathEvent 与掉落事件判定后，
+        // 清空死亡尸体上的装备、背包与饰品，杜绝 20 tick 死亡动画期间或第三方尸体/掉落模组二次读取造成刷装备。
+        if (!level().isClientSide && this.dead && isColonyNpc()
+                && com.wsteam.wandscape.content.items.charm.SoulwardCharmItem.isSoulwardActive(this)) {
+            setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            for (int i = 0; i < ARMOR_SLOT_COUNT; i++) {
+                setItemSlot(ARMOR_VANILLA_SLOTS[i], ItemStack.EMPTY);
+            }
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                inventory.setItem(i, ItemStack.EMPTY);
+            }
+            com.wsteam.wandscape.compat.curios.CuriosCompat.clearCurios(this);
         }
-        super.dropCustomDeathLoot(level, damageSource, recentlyHit);
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, net.minecraft.world.damagesource.DamageSource damageSource, boolean recentlyHit) {
+        // 装备掉落全部由 dropEquipment() 精确托管（排除默认自带法杖，且受守魂护符门控）；
+        // 不再调用 super.dropCustomDeathLoot，避免 Mob 原版按随机掉率额外掉出免费默认法杖或打损盔甲耐久。
     }
 
     @Override

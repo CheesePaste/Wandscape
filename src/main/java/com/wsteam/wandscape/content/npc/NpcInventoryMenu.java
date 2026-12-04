@@ -77,6 +77,7 @@ public class NpcInventoryMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        if (npc != null && (npc.isRemoved() || !npc.isAlive())) return ItemStack.EMPTY;
         Slot slot = this.slots.get(index);
         if (slot == null || !slot.hasItem()) return ItemStack.EMPTY;
         ItemStack result = slot.getItem().copy();

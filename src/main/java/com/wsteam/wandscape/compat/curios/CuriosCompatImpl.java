@@ -195,6 +195,20 @@ public final class CuriosCompatImpl {
         });
     }
 
+    /** 清空实体全部 Curios 槽位，避免死亡动画期间或跨模组事件从尸体读取到已封存的饰品。 */
+    public static void clearCurios(LivingEntity entity) {
+        CuriosApi.getCuriosInventory(entity).ifPresent(handler -> {
+            for (ICurioStacksHandler stacksHandler : handler.getCurios().values()) {
+                IDynamicStackHandler stacks = stacksHandler.getStacks();
+                for (int i = 0; i < stacks.getSlots(); i++) {
+                    if (!stacks.getStackInSlot(i).isEmpty()) {
+                        stacks.setStackInSlot(i, ItemStack.EMPTY);
+                    }
+                }
+            }
+        });
+    }
+
     /** 服务端钩子：饰品槽变化 → 重建铁魔法饰品属性桥；守魂护符掉落豁免。
      *  法师槽位映射由数据包 {@code data/curios/curios/entities/wandscape_npc.json} 声明，
      *  Curios 自带 datapack reload 与 sync 分发，无须任何运行时镜像。 */

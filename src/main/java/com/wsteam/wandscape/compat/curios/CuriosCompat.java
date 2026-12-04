@@ -110,4 +110,10 @@ public final class CuriosCompat {
         if (!loaded || entity == null || tag == null) return;
         CuriosCompatImpl.restoreCurios(entity, tag, registries);
     }
+
+    /** 清空实体的全部 Curios 饰品槽位（守魂护符封存后清理死亡尸体残留用）。 */
+    public static void clearCurios(LivingEntity entity) {
+        if (!loaded || entity == null) return;
+        CuriosCompatImpl.clearCurios(entity);
+    }
 }
