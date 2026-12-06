@@ -239,6 +239,7 @@ public class TouristMoveGoal extends Goal {
             currentMode = MoveMode.VISITING_BUILDING;
         } else {
             currentMode = decideNextMode(null);
+            tourist.applyState(mapModeToState(currentMode));
         }
         dispatchStart();
     }
@@ -340,6 +341,25 @@ public class TouristMoveGoal extends Goal {
         // If no commute target, try to plan one
         if (tourist.getCommuteTarget() == null) {
             planNextBuilding();
+        } else if (entryPoint == null && tourist.getTargetBuildingId() != null) {
+            // Hydrated from shadow (shadow sets commuteTarget to indoor spot without entryPoint):
+            // resolve entryPoint/interactPoint so outdoor nav enters via the door and exit works.
+            UUID bid = tourist.getTargetBuildingId();
+            ServerLevel sl = serverLevel();
+            BuildingApi api = getBuildingApi();
+            entryPoint = api != null ? api.getEntryPoint(bid) : null;
+            if (entryPoint == null && api != null) {
+                var data = api.getBuilding(bid);
+                if (data != null) entryPoint = data.getPosition();
+            }
+            if (sl != null) {
+                interactPoint = TouristSimulation.spotWorldPos(sl, bid, 0);
+            }
+            if (interactPoint == null) interactPoint = entryPoint;
+            if (entryPoint != null && !isInsideBuilding(bid)) {
+                tourist.setCommuteTarget(entryPoint);
+            }
+            syncDebugData();
         }
         if (tourist.getCommuteTarget() == null) {
             // No buildings available → fall back to wandering
@@ -433,9 +453,8 @@ public class TouristMoveGoal extends Goal {
         lastPos = pos;
     }
 
-    // 卡死判定：硬超时在水中放宽——渡水是合法慢移动，游泳前进的游客不该被 600 tick 硬上限
-    // 强制传送；水中只认水平不动（noMoveTicks，见 sameHorizontal 注释）。
-    if (noMoveTicks > 100 || (totalNavTicks > 600 && !tourist.isInWater())) {
+    // 卡死判定：硬超时在水中放宽（1200 tick = 60 秒）——渡水允许慢游，但水中两格来回抖动仍能脱困。
+    if (noMoveTicks > 100 || totalNavTicks > (tourist.isInWater() ? 1200 : 600)) {
         // 卡死 → 作废当前路径（停导航、清 waypoint），**直接传送到目标入口**（不作废目标，
         // 由到达判定接管，避免反复重走同一卡死点）。不再等三轮 / 先传当前位置附近安全点。
         noMoveTicks = 0;
@@ -545,7 +564,7 @@ public class TouristMoveGoal extends Goal {
         lastPos = pos;
     }
 
-    if (noMoveTicks > 100 || (totalNavTicks > 400 && !tourist.isInWater())) {
+    if (noMoveTicks > 100 || totalNavTicks > (tourist.isInWater() ? 1200 : 400)) {
         noMoveTicks = 0;
         totalNavTicks = 0;
         lastPos = null;
@@ -793,6 +812,8 @@ public class TouristMoveGoal extends Goal {
     private void startQueueing() {
     queueing = true;
     queueTicks = 0;
+    noMoveTicks = 0;
+    lastPos = null;
     tourist.setCurrentActivity(Activity.QUEUE);
     tourist.setFrozenYaw(null);
     ServerLevel level = serverLevel();
@@ -829,9 +850,12 @@ public class TouristMoveGoal extends Goal {
     }
     // 已到位且目标没变：首次到达时精确对齐站位中心与地面高度，之后保持静止防高频抖动，
     // 朝向与 spot 的 facing 一致（和交互游客同向）
+    BlockPos pos = tourist.blockPosition();
     boolean sameTarget = target.equals(queueNavTarget);
-    boolean arrived = tourist.blockPosition().distSqr(target) <= QUEUE_ARRIVE_DIST_SQ;
+    boolean arrived = pos.distSqr(target) <= QUEUE_ARRIVE_DIST_SQ;
     if (sameTarget && arrived) {
+        noMoveTicks = 0;
+        lastPos = pos;
         tourist.getNavigation().stop();
         if (tourist.getFrozenYaw() == null) {
             double floorY = TouristSimulation.getFloorSurfaceY(level, target);
@@ -843,18 +867,41 @@ public class TouristMoveGoal extends Goal {
         }
         return;
     }
-    // 需移动：队序前移（目标变化）换目标，或导航已结束（被撞开/寻路失败）重新引导
+    // 未到位期间卡死检测：如果被柜台/墙角挡住 5 秒无法前进，站位合法则直接对齐，否则放弃排队
+    if (lastPos != null && sameHorizontal(pos, lastPos)) {
+        if (++noMoveTicks > 100) {
+            noMoveTicks = 0;
+            lastPos = null;
+            tourist.getNavigation().stop();
+            BlockPos stand = TouristTeleport.findGroundNear(level, target.getX(), target.getY(), target.getZ(),
+                    1, 2, level.getMinBuildHeight(), level.getMaxBuildHeight());
+            if (stand != null) {
+                double floorY = TouristSimulation.getFloorSurfaceY(level, stand);
+                tourist.setPos(stand.getX() + 0.5, floorY, stand.getZ() + 0.5);
+                tourist.resetFallDistance();
+                tourist.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                queueNavTarget = target;
+                float yaw = TouristSimulation.spotFacing(level, buildingId, queueSpotIndex).toYRot();
+                tourist.setFrozenYaw(yaw);
+            } else {
+                abandonBuildingVisit();
+            }
+            return;
+        }
+    } else {
+        noMoveTicks = 0;
+        lastPos = pos;
+    }
+    // 需移动：队序前移（目标变化）换目标，或导航已结束（被撞开/寻路失败）重新引导；
+    // 全距离走 Navigation（已受 allowRepath() 20 tick 节流），避免近距 MoveControl 直线撞墙
     tourist.setFrozenYaw(null);
     if (!sameTarget || (tourist.getNavigation().isDone() && allowRepath())) {
-        queueNavTarget = target;
-        double distSq = tourist.blockPosition().distSqr(target);
-        if (distSq <= 9.0) {
-            // 近距离队列移动（1~3格）：直接使用 MoveControl 逼近，避免触发原版 A* 寻路风暴
-            tourist.getMoveControl().setWantedPosition(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, touristSpeed);
-        } else {
-            // 远距离入队：常规导航
-            tourist.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, touristSpeed);
+        if (!sameTarget) {
+            noMoveTicks = 0;
+            lastPos = pos;
         }
+        queueNavTarget = target;
+        tourist.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, touristSpeed);
     }
     }
 
@@ -1281,6 +1328,7 @@ public class TouristMoveGoal extends Goal {
         lastPos = null;
         lastNodeIndex = -1;
         stuckFallbacks = 0;
+        tourist.setWanderAnchor(null);
         syncDebugData();
 
         switchMode(MoveMode.WANDERING);
@@ -1316,7 +1364,7 @@ public class TouristMoveGoal extends Goal {
                 lastPos = pos;
             }
 
-            if (noMoveTicks > 100 || (totalNavTicks > 400 && !tourist.isInWater())) {
+            if (noMoveTicks > 100 || totalNavTicks > (tourist.isInWater() ? 1200 : 400)) {
                 // 卡死 → 作废路径（停导航），**直接传送到该 POI 目标**（不作废目标，不等三轮）。
                 noMoveTicks = 0;
                 totalNavTicks = 0;
@@ -1462,6 +1510,9 @@ public class TouristMoveGoal extends Goal {
                     noMoveTicks++;
                 } else {
                     noMoveTicks = 0;
+                    if (lastPos != null && !sameHorizontal(pos, lastPos)) {
+                        wanderFailTicks = 0;
+                    }
                     lastNodeIndex = idx;
                     lastPos = pos;
                 }
@@ -1471,52 +1522,36 @@ public class TouristMoveGoal extends Goal {
                     noMoveTicks++;
                 } else {
                     noMoveTicks = 0;
+                    if (lastPos != null) {
+                        wanderFailTicks = 0;
+                    }
                     lastPos = pos;
                 }
             }
             if (noMoveTicks > WANDER_STUCK_TICKS) {
-                BlockPos tp = TouristTeleport.findSafeSpot(serverLevel(), pos, tourist.getColonyId(), null);
-                nav.stop();
-                noMoveTicks = 0;
-                lastNodeIndex = -1;
-                lastPos = null;
-                if (tp != null) {
-                    tourist.setPos(tp.getX() + 0.5, tp.getY(), tp.getZ() + 0.5);
-                    tourist.resetFallDistance();
-                    tourist.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-                }
+                rescueWander(pos);
                 return;
             }
         } else {
             noMoveTicks = 0;
         }
 
-        // ── 失败寻路兜底：导航已 done 但仍离目标远（nav.moveTo 找不到路 → 人与目的点隔墙/断崖）。
-        //    node-index 与位移判定在 nav.isDone 时都被短路，这里单独累计「到不了目标」的站定，超时传回锚点重挑，
-        //    避免游客面无朝向死钉在固定点（也不在交互位/队列上）。 ──
+        // ── 失败寻路兜底：导航已 done 但仍未抵达（或目标不可达/被卡在远端无法折返）。
+        //    注意：重选闲逛目标时不清空 wanderFailTicks（仅路径真实推进或抵达时清零），否则
+        //    WANDER_RECHOOSE_TICKS(80) < WANDER_STUCK_TICKS(120) 会让本计数永远清零、永不触发。 ──
         if (nav.isDone()) {
             BlockPos wTarget = wanderNavTarget;
-            boolean nearTarget = wTarget != null && pos.distSqr(wTarget) <= 16.0;
-            if (wTarget != null && !nearTarget) {
+            boolean outOfOrigin = wanderOrigin != null
+                    && pos.distSqr(wanderOrigin) > WANDER_MAX_ORIGIN_DIST * WANDER_MAX_ORIGIN_DIST;
+            boolean unreachableTarget = wTarget != null && pos.distSqr(wTarget) > 4.0;
+            if (unreachableTarget || manDist > radius + 3 || outOfOrigin) {
                 if (++wanderFailTicks > WANDER_STUCK_TICKS) {
-                    wanderFailTicks = 0;
-                    wanderNavTarget = null;
-                    nav.stop();
-                    BlockPos tp = TouristTeleport.findSafeSpot(serverLevel(), anchor, tourist.getColonyId(), null);
-                    if (tp != null) {
-                        tourist.setPos(tp.getX() + 0.5, tp.getY(), tp.getZ() + 0.5);
-                        tourist.resetFallDistance();
-                        tourist.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-                    }
-                    lastNodeIndex = -1;
-                    lastPos = null;
+                    rescueWander(anchor);
                     return;
                 }
             } else {
                 wanderFailTicks = 0;
             }
-        } else {
-            wanderFailTicks = 0;
         }
 
         // ── Hard cap: never drift more than WANDER_MAX_ORIGIN_DIST from where this
@@ -1531,12 +1566,12 @@ public class TouristMoveGoal extends Goal {
             }
             if (back != null) {
                 tourist.setWanderAnchor(back);
-                if (allowRepath()) {
+                if (nav.isDone() && allowRepath()) {
+                    wanderNavTarget = back;
                     nav.moveTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5, wanderSpeed);
                 }
             }
-            noMoveTicks = 0;
-            lastNodeIndex = -1;
+            tickWanderEvaluate();
             return;
         }
 
@@ -1552,8 +1587,10 @@ public class TouristMoveGoal extends Goal {
 
         // Too far from anchor → head back
         if (manDist > radius + 3) {
-            if (nav.isDone() && allowRepath())
+            if (nav.isDone() && allowRepath()) {
+                wanderNavTarget = anchor;
                 nav.moveTo(anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5, wanderSpeed);
+            }
             tickWanderEvaluate();
             return;
         }
@@ -1574,11 +1611,30 @@ public class TouristMoveGoal extends Goal {
             if (g != null) {
                 stampRepath();
                 wanderNavTarget = g;
-                wanderFailTicks = 0;
                 nav.moveTo(g.getX() + 0.5, g.getY(), g.getZ() + 0.5, wanderSpeed);
             }
             wanderCooldown = 60 + tourist.getRandom().nextInt(120);
         }
+    }
+
+    /** 闲逛卡死脱困：传到安全点并把锚点与会话起点同步到落点，防止传送后立刻触发越界回拉死循环。 */
+    private void rescueWander(BlockPos targetCenter) {
+        tourist.getNavigation().stop();
+        BlockPos tp = TouristTeleport.findSafeSpot(serverLevel(), targetCenter, tourist.getColonyId(), null);
+        if (tp != null) {
+            tourist.setPos(tp.getX() + 0.5, tp.getY(), tp.getZ() + 0.5);
+            tourist.resetFallDistance();
+            tourist.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        }
+        BlockPos landed = tourist.blockPosition();
+        tourist.setWanderAnchor(landed);
+        wanderOrigin = landed;
+        wanderNavTarget = null;
+        wanderFailTicks = 0;
+        noMoveTicks = 0;
+        lastNodeIndex = -1;
+        lastPos = null;
+        wanderCooldown = 0;
     }
 
     /**
@@ -2167,17 +2223,7 @@ public class TouristMoveGoal extends Goal {
     @Nullable
     private BlockPos findGround(int x, int baseY, int z) {
         var lvl = tourist.level();
-        int startY = Math.min(lvl.getMaxBuildHeight() - 1, baseY + 3);
-        int endY = Math.max(lvl.getMinBuildHeight(), baseY - 6);
-        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos(x, startY, z);
-        while (mp.getY() >= endY) {
-            if (lvl.getBlockState(mp).isAir()
-                    && lvl.getBlockState(mp.below()).isSolid()) {
-                return mp.immutable();
-            }
-            mp.move(0, -1, 0);
-        }
-        return null;
+        return TouristTeleport.findGroundNear(lvl, x, baseY, z, 3, 6, lvl.getMinBuildHeight(), lvl.getMaxBuildHeight());
     }
 
     /** 水平原地判定：x/z 相同即视为未前进（y 上下跳动不算移动）。贴墙反复跳时三维 distSqr

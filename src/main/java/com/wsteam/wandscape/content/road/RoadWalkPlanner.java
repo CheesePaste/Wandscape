@@ -4,9 +4,13 @@ import com.wsteam.wandscape.content.road.algorithm.RoadRouter;
 import com.wsteam.wandscape.content.road.core.*;
 import com.wsteam.wandscape.content.road.engine.RoadSavedData;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -76,8 +80,9 @@ public final class RoadWalkPlanner {
                 int bx = (int) Math.floor(p.x());
                 int bz = (int) Math.floor(p.z());
 
-                // Find surface standing height
-                int by = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+                // Find standing height: for on-road legs keep the spline Y if standable (avoids jumping onto
+                // tree canopies or roofs above the road); otherwise use MOTION_BLOCKING_NO_LEAVES.
+                int by = resolveWaypointY(level, bx, (int) Math.round(p.y()), bz, !leg.offRoad());
                 BlockPos wp = new BlockPos(bx, by, bz);
 
                 if (waypoints.isEmpty()) {
@@ -100,5 +105,40 @@ public final class RoadWalkPlanner {
         }
 
         return waypoints;
+    }
+
+    /**
+     * Resolve waypoint Y at (x, z): for on-road legs, probe near the spline Y first so
+     * roads passing beneath roofs, bridges, or trees do not snap to the overhead structure.
+     */
+    private static int resolveWaypointY(Level level, int x, int splineY, int z, boolean onRoad) {
+        if (onRoad) {
+            int top = Math.min(level.getMaxBuildHeight() - 2, splineY + 3);
+            int bot = Math.max(level.getMinBuildHeight() + 1, splineY - 3);
+            BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos(x, top, z);
+            while (mp.getY() >= bot) {
+                if (isStandableRoadSpot(level, mp)) {
+                    return mp.getY();
+                }
+                mp.move(0, -1, 0);
+            }
+        }
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+    }
+
+    private static boolean isStandableRoadSpot(Level level, BlockPos feet) {
+        if (!level.getFluidState(feet).isEmpty() || !level.getFluidState(feet.above()).isEmpty()) {
+            return false;
+        }
+        BlockState foot = level.getBlockState(feet);
+        boolean footPassable = foot.isAir()
+                || (foot.isPathfindable(PathComputationType.LAND)
+                        && foot.getCollisionShape(level, feet).max(Direction.Axis.Y) <= 0.5);
+        if (!footPassable) return false;
+        if (!level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()) {
+            return false;
+        }
+        VoxelShape belowShape = level.getBlockState(feet.below()).getCollisionShape(level, feet.below());
+        return !belowShape.isEmpty() && belowShape.max(Direction.Axis.Y) <= 1.0 && level.getFluidState(feet.below()).isEmpty();
     }
 }

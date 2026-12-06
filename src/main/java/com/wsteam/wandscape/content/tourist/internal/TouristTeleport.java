@@ -13,9 +13,14 @@ import com.wsteam.wandscape.content.building.data.BuildingData;
 import com.wsteam.wandscape.foundation.log.Log;
 import com.wsteam.wandscape.api.WandscapeApis;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -253,17 +258,16 @@ public final class TouristTeleport {
         return api.getEntryPoint(buildingId);
     }
 
-    /** Scan from the world surface down; returns the first air-above-solid with two solid below. */
+    /** Scan from the world surface down; returns the first standable spot with two solid blocks below. */
     @Nullable
     private static BlockPos findGround(ServerLevel level, int x, int baseY, int z) {
         int topY = Math.max(level.getMinBuildHeight(),
                 Math.min(level.getMaxBuildHeight() - 1,
                         level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)));
         BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos(x, topY, z);
-        while (mp.getY() > level.getMinBuildHeight()) {
-            if (level.getBlockState(mp).isAir()
-                    && level.getBlockState(mp.below()).isSolid()
-                    && level.getBlockState(mp.below(2)).isSolid()) {
+        while (mp.getY() > level.getMinBuildHeight() + 1) {
+            if (isStandable(level, mp)
+                    && hasSolidSupport(level, mp.below(2))) {
                 return mp.immutable();
             }
             mp.move(0, -1, 0);
@@ -271,10 +275,56 @@ public final class TouristTeleport {
         return null;
     }
 
+    /**
+     * Find a standable ground spot at (x, z) within [baseY - down, baseY + up].
+     * Requires passable foot space, clear 1-block headroom above, and solid non-fence support below.
+     */
+    @Nullable
+    static BlockPos findGroundNear(BlockGetter level, int x, int baseY, int z,
+            int up, int down, int minY, int maxY) {
+        int startY = Math.min(maxY - 2, baseY + up);
+        int endY = Math.max(minY + 1, baseY - down);
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos(x, startY, z);
+        while (mp.getY() >= endY) {
+            if (isStandable(level, mp)) {
+                return mp.immutable();
+            }
+            mp.move(0, -1, 0);
+        }
+        return null;
+    }
+
+    /** True when a 2-block-tall tourist can stand at {@code feet} (passable feet + clear headroom + solid support). */
+    static boolean isStandable(BlockGetter level, BlockPos feet) {
+        return isPassableFoot(level, feet)
+                && isClearHead(level, feet.above())
+                && hasSolidSupport(level, feet.below());
+    }
+
+    private static boolean isPassableFoot(BlockGetter level, BlockPos pos) {
+        if (!level.getFluidState(pos).isEmpty()) return false;
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) return true;
+        if (!state.isPathfindable(PathComputationType.LAND)) return false;
+        VoxelShape shape = state.getCollisionShape(level, pos);
+        return shape.isEmpty() || shape.max(Direction.Axis.Y) <= 0.5;
+    }
+
+    private static boolean isClearHead(BlockGetter level, BlockPos pos) {
+        if (!level.getFluidState(pos).isEmpty()) return false;
+        return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
+    private static boolean hasSolidSupport(BlockGetter level, BlockPos pos) {
+        if (!level.getFluidState(pos).isEmpty()) return false;
+        VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+        return !shape.isEmpty() && shape.max(Direction.Axis.Y) <= 1.0;
+    }
+
     /** True when {@code feet} stands on a solid block with open air directly beneath (roof / shelf). */
     private static boolean isFloatingSurface(ServerLevel level, BlockPos feet) {
-        if (!level.getBlockState(feet).isAir()) return false;
-        if (!level.getBlockState(feet.below()).isSolid()) return false;
+        if (!isPassableFoot(level, feet)) return false;
+        if (!hasSolidSupport(level, feet.below())) return false;
         return level.getBlockState(feet.below(2)).isAir();
     }
 
